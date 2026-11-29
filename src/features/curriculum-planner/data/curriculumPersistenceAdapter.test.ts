@@ -230,3 +230,33 @@ it('records a confirmed creation before a course-link failure so retry can updat
     expect.any(Function),
   )
 })
+
+it('does not write course links twice when the structure response confirms the desired links', async () => {
+  const current = {
+    id: 10,
+    name: 'Plano',
+    isFavorite: false,
+    selection: {
+      catalogProgramId: null,
+      catalogProgramVariantId: null,
+      languageId: null,
+    },
+    planningStart: null,
+    currentPeriodId: null,
+    periods: [{ id: '50', position: 1 }],
+    courses: [{ courseId: '101', periodId: '50' }],
+  }
+  patchCurriculum.mockReset().mockResolvedValue(current)
+  await persistCurriculumState({
+    userId: 1,
+    current,
+    state: {
+      revision: 0,
+      selection: {},
+      plan: { periods: [{ id: '50', items: [{ courseId: '101' }] }] },
+      academicRecord: { completedCourseIds: [] },
+    } as never,
+    getAccessToken: () => Promise.resolve('token'),
+  })
+  expect(patchCurriculum).toHaveBeenCalledOnce()
+})

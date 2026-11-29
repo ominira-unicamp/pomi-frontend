@@ -582,3 +582,29 @@ describe('createInMemoryCurriculumPlanner', () => {
     })
   })
 })
+
+it('refreshes academic data without replacing the editable curriculum state', async () => {
+  const refreshed = {
+    ...staticData,
+    courses: staticData.courses.map((course) => ({
+      ...course,
+      name: `${course.name} atualizado`,
+    })),
+  }
+  const load = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, value: staticData })
+    .mockResolvedValueOnce({ ok: true, value: refreshed })
+  const planner = createInMemoryCurriculumPlanner({
+    staticDataSource: { load },
+    initialState,
+  })
+  const before = await planner.getSnapshot()
+  const result = await planner.getStaticData({ refresh: true })
+  expect(result).toEqual({ ok: true, value: refreshed })
+  const after = await planner.getSnapshot()
+  expect(before.ok && after.ok && after.value.plan).toEqual(
+    before.ok && before.value.plan,
+  )
+  expect(load).toHaveBeenCalledTimes(2)
+})

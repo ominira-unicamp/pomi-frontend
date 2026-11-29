@@ -25,12 +25,15 @@ export function CatalogProgramSearchPage({
   const navigate = useNavigate()
   const catalogQuery = useQuery({
     queryKey: publicQueryKeys.curriculumCatalog(),
+    meta: {
+      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
+    },
     queryFn: async () => {
       const result = await loadCurriculumCatalog()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    staleTime: Infinity,
+    staleTime: 0,
   })
   const legacyProgramId =
     search.programId ??

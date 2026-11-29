@@ -451,7 +451,9 @@ export type CurriculumPlannerCommand =
     }>
 
 export interface CurriculumPlanner {
-  getStaticData: () => Promise<PlannerResult<CurriculumPlannerStaticData>>
+  getStaticData: (
+    options?: Readonly<{ refresh?: boolean }>,
+  ) => Promise<PlannerResult<CurriculumPlannerStaticData>>
   getSnapshot: () => Promise<PlannerResult<CurriculumPlannerSnapshot>>
   dispatch: (
     command: CurriculumPlannerCommand,

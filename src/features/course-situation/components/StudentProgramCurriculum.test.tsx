@@ -206,7 +206,13 @@ describe('saved program curriculum', () => {
     expect(
       await screen.findByRole('dialog', { name: 'MC102 — Algoritmos' }),
     ).toBeTruthy()
-    await waitFor(() => expect(mocks.details).toHaveBeenCalledWith(10, 2023))
+    await waitFor(() =>
+      expect(mocks.details).toHaveBeenCalledWith(
+        10,
+        2023,
+        expect.any(AbortSignal),
+      ),
+    )
     expect(document.activeElement?.textContent).toBe('MC102 — Algoritmos')
     expect(screen.getByText('6 créditos · Catálogo 2023')).toBeTruthy()
   })

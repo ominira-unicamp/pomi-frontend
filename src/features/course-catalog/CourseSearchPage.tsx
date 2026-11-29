@@ -4,15 +4,38 @@ import { useEffect, useState } from 'react'
 import type { NavigationOptions } from '@/lib/navigation'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 
-import { EmptyState, ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
-import { AppliedFilters, FilterPropertyList, FilterViewHeader, FiltersButton } from '@/components/patterns/AppliedFilters'
+import {
+  AppliedFilters,
+  FilterPropertyList,
+  FilterViewHeader,
+  FiltersButton,
+} from '@/components/patterns/AppliedFilters'
 import { ResponsiveFilterSurface } from '@/components/patterns/ResponsiveFilterSurface'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { listCatalogs, listCategories, listCourses, listTags, listUnits } from '@/catalog/data/courseCatalogApi'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  listCatalogs,
+  listCategories,
+  listCourses,
+  listTags,
+  listUnits,
+} from '@/catalog/data/courseCatalogApi'
 
 export type CourseSearch = Readonly<{
   q?: string
@@ -46,27 +69,31 @@ export function CourseSearchPage({
 
   const unitsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'units'],
-    queryFn: listUnits,
+    queryFn: () => listUnits(),
+    enabled: filtersOpen || search.unitId != null,
     staleTime: 30 * 60 * 1000,
   })
   const catalogsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'catalogs'],
-    queryFn: listCatalogs,
+    queryFn: () => listCatalogs(),
+    enabled: filtersOpen || search.catalogYear != null,
     staleTime: 30 * 60 * 1000,
   })
   const categoriesQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'categories'],
     queryFn: listCategories,
+    enabled: filtersOpen || search.tagId != null,
     staleTime: 30 * 60 * 1000,
   })
   const tagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'tags'],
     queryFn: listTags,
+    enabled: filtersOpen || search.tagId != null,
     staleTime: 30 * 60 * 1000,
   })
   const coursesQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'search', search],
-    queryFn: () => listCourses(search),
+    queryFn: ({ signal }) => listCourses(search, signal),
   })
   const totalPages = Math.max(
     1,

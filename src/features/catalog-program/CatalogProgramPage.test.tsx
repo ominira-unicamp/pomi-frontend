@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogProgramPage } from './CatalogProgramPage'
 import { CatalogProgramSearchPage } from './CatalogProgramSearchPage'
 
-import type { CatalogId, CatalogProgramId, CatalogProgramVariantId, CourseId, CurriculumPlannerStaticData, LanguageId, ProgramId } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogId,
+  CatalogProgramId,
+  CatalogProgramVariantId,
+  CourseId,
+  CurriculumPlannerStaticData,
+  LanguageId,
+  ProgramId,
+} from '@pomi/planner-domain/curriculum'
 import type { ReactNode } from 'react'
 
 const {
@@ -25,6 +33,18 @@ const {
   listStudentCourseAttempts: vi.fn(),
   useOptionalAuth: vi.fn(),
   useStudentAcademicProfile: vi.fn(),
+}))
+
+vi.mock('@/catalog/data/publicCatalogResources', async (original) => ({
+  ...(await original<object>()),
+  loadPublicCatalogCourses: (_catalogId: number, ids: ReadonlyArray<number>) =>
+    Promise.resolve(
+      ids.map((id) => ({
+        courseId: id,
+        code: `MU${String(id).padStart(3, '0')}`,
+        name: `Disciplina de Música ${id}`,
+      })),
+    ),
 }))
 
 vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
@@ -640,7 +660,11 @@ describe('CatalogProgramPage', () => {
     expect(
       screen.getByRole('button', { name: 'Reportar dado incorreto' }),
     ).toBeTruthy()
-    expect(getCatalogCourseDetails).toHaveBeenCalledWith(1, 2026)
+    expect(getCatalogCourseDetails).toHaveBeenCalledWith(
+      1,
+      2026,
+      expect.anything(),
+    )
   })
 
   it('links prerequisite courses to their full discipline page', async () => {
@@ -652,7 +676,9 @@ describe('CatalogProgramPage', () => {
       }),
     )
 
-    expect(await screen.findByRole('link', { name: /MU000/ })).toBeTruthy()
+    expect(
+      await screen.findByRole('link', { name: /MU000/ }, { timeout: 5000 }),
+    ).toBeTruthy()
   })
 
   it('marks the authenticated student’s approved courses as completed', async () => {
@@ -724,7 +750,11 @@ describe('CatalogProgramPage', () => {
         name: 'MU010 — Disciplina de Música 10',
       }),
     ).toBeTruthy()
-    expect(getCatalogCourseDetails).toHaveBeenCalledWith(10, 2026)
+    expect(getCatalogCourseDetails).toHaveBeenCalledWith(
+      10,
+      2026,
+      expect.anything(),
+    )
   })
 
   it('keeps basic course information when catalog details are unavailable', async () => {

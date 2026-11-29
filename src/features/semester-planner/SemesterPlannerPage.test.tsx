@@ -8,11 +8,14 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SemesterPlannerPage } from './SemesterPlannerPage'
 import { ThemeProvider } from '@/components/ThemeProvider'
 
 const mocks = vi.hoisted(() => ({
+  offersFetching: false,
+  offersError: false,
+  offersUpdatedAt: 0,
   patch: vi.fn(),
   refetch: vi.fn(),
   token: vi.fn(() => Promise.resolve('token')),
@@ -44,6 +47,7 @@ const query = (value: unknown) => ({
   isLoading: false,
   isFetching: false,
   isError: false,
+  dataUpdatedAt: Date.now(),
   refetch: mocks.refetch,
 })
 vi.mock('@/auth/AuthProvider', () => ({
@@ -57,7 +61,14 @@ vi.mock('@/auth/AuthProvider', () => ({
 vi.mock('./hooks/useSemesterPlannerQueries', () => ({
   useSemesterPlannerQueries: () => ({
     userId: 7,
-    query: query(data),
+    query: {
+      ...query(data),
+      isFetching: mocks.offersFetching,
+      isError: mocks.offersError,
+      dataUpdatedAt: mocks.offersUpdatedAt || Date.now(),
+    },
+    refreshOffers: mocks.refetch,
+    catalogListQuery: query([]),
     studentProfileQuery: query(undefined),
     plansQuery: query([plan]),
     courseAttemptsQuery: query([]),
@@ -85,6 +96,22 @@ vi.mock('./data/semesterPlanningApi', async (original) => ({
   ...(await original<object>()),
   patchSemesterPlanning: mocks.patch,
 }))
+beforeEach(() => {
+  mocks.offersFetching = false
+  mocks.offersError = false
+  mocks.offersUpdatedAt = 0
+  mocks.refetch.mockClear()
+  vi.mocked(window.matchMedia).mockImplementation((mediaQuery: string) => ({
+    matches: false,
+    media: mediaQuery,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+})
 afterEach(() => vi.restoreAllMocks())
 
 it('keeps the edited name visible after a failed save and confirms it only after retry', async () => {
@@ -132,8 +159,58 @@ it('keeps the edited name visible after a failed save and confirms it only after
     await screen.findByText('Todas as alterações foram salvas.'),
   ).toBeTruthy()
   await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+  expect(mocks.refetch).not.toHaveBeenCalled()
   expect(mocks.patch.mock.calls.map((call) => call[2].name)).toEqual([
     'Nome editado',
     'Nome editado',
   ])
 })
+
+for (const state of ['fetching', 'error', 'expired'] as const) {
+  it(`preserves the saved document and blocks offer-dependent editing while offers are ${state}`, async () => {
+    mocks.offersFetching = state === 'fetching'
+    mocks.offersError = state === 'error'
+    mocks.offersUpdatedAt =
+      state === 'expired' ? Date.now() - 300_001 : Date.now()
+    const root = createRootRoute({ component: Outlet })
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: '/planejamentos-de-semestre/$planejamentoId',
+      component: () => <SemesterPlannerPage planningId="9" />,
+    })
+    const router = createRouter({
+      routeTree: root.addChildren([route]),
+      history: createMemoryHistory({
+        initialEntries: ['/planejamentos-de-semestre/9'],
+      }),
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider>
+          <RouterProvider router={router} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Meu semestre' }),
+    ).toBeTruthy()
+    expect(
+      await screen.findByText(
+        'O planejamento salvo foi preservado. Aguarde a atualização antes de alterar turmas ou o guia.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Tentar novamente',
+      }).disabled,
+    ).toBe(state === 'fetching')
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Modo do guia curricular',
+      }).disabled,
+    ).toBe(true)
+    mocks.offersFetching = false
+    mocks.offersError = false
+    mocks.offersUpdatedAt = 0
+  })
+}

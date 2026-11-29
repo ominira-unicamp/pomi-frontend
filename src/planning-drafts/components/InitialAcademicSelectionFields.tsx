@@ -15,23 +15,27 @@ export function InitialAcademicSelectionFields({
   staticData,
   value,
   onChange,
+  catalogOptions,
   showSpecialization = true,
   showLanguage = true,
 }: {
   staticData: CurriculumPlannerStaticData
   value: InitialAcademicSelection
   onChange: (value: InitialAcademicSelection) => void
+  catalogOptions?: ReadonlyArray<{ value: string; label: string }>
   showSpecialization?: boolean
   showLanguage?: boolean
 }) {
-  const catalogs = [
-    ...new Map(
-      staticData.catalogPrograms.map((item) => [
-        item.catalog.id,
-        { value: item.catalog.id, label: `Catálogo ${item.catalog.year}` },
-      ]),
-    ).values(),
-  ].sort((left, right) => right.label.localeCompare(left.label))
+  const catalogs =
+    catalogOptions ??
+    [
+      ...new Map(
+        staticData.catalogPrograms.map((item) => [
+          item.catalog.id,
+          { value: item.catalog.id, label: `Catálogo ${item.catalog.year}` },
+        ]),
+      ).values(),
+    ].sort((left, right) => right.label.localeCompare(left.label))
   const programs = [
     ...new Map(
       staticData.catalogPrograms.map((item) => [item.program.id, item.program]),

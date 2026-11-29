@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogProgramId } from '@pomi/planner-domain/curriculum'
+import { publicResources } from '@/lib/publicResourceCache'
 import { loadCurriculumSuggestions } from '@/catalog/data/curriculumSuggestionApi'
+
+beforeEach(() => publicResources.clear())
 
 describe('loadCurriculumSuggestions', () => {
   afterEach(() => vi.unstubAllGlobals())

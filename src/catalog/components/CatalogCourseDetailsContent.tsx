@@ -1,4 +1,5 @@
 import type { CatalogCourseDetails } from '@/catalog/data/courseDetailsApi'
+import { usePrerequisiteLabels } from '@/catalog/data/usePrerequisiteLabels'
 import { CatalogPrerequisiteItemView } from '@/catalog/components/CatalogPrerequisiteItem'
 
 export function CatalogCourseDetailsContent({
@@ -8,6 +9,7 @@ export function CatalogCourseDetailsContent({
   details: CatalogCourseDetails
   showPrerequisites?: boolean
 }) {
+  const labels = usePrerequisiteLabels(details, showPrerequisites)
   const prerequisiteGroups = details.prerequisites.any
 
   return (
@@ -43,6 +45,11 @@ export function CatalogCourseDetailsContent({
                       {itemIndex > 0 && <span className="mx-2">e</span>}
                       <CatalogPrerequisiteItemView
                         item={item}
+                        label={
+                          item.type === 'COURSE'
+                            ? labels.data?.get(item.course.courseId!)
+                            : undefined
+                        }
                         catalogYear={details.catalogYear}
                       />
                     </span>

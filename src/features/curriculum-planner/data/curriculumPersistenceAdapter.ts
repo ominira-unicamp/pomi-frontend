@@ -1,6 +1,11 @@
 import type { CurriculumPlannerState } from '@pomi/planner-domain/curriculum'
 import type { CurriculumDocument } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
-import { createCurriculum, documentFromState, patchBodyFromState, patchCurriculum } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
+import {
+  createCurriculum,
+  documentFromState,
+  patchBodyFromState,
+  patchCurriculum,
+} from '@/features/curriculum-planner/data/curriculumPersistenceApi'
 
 function coursesForDocument(
   document: CurriculumDocument,
@@ -42,6 +47,26 @@ function withPersistedPeriodIds(
   }
 }
 
+function sameCourseLinks(
+  document: CurriculumDocument,
+  courses: ReturnType<typeof coursesForDocument>,
+) {
+  const previous = new Map(
+    document.courses.map((course) => [
+      Number(course.courseId),
+      course.periodId === null ? null : Number(course.periodId),
+    ]),
+  )
+  return (
+    previous.size === courses.length &&
+    courses.every(
+      (course) =>
+        previous.has(course.courseId) &&
+        previous.get(course.courseId) === course.periodId,
+    )
+  )
+}
+
 export async function persistCurriculumState({
   userId,
   current,
@@ -63,10 +88,12 @@ export async function persistCurriculumState({
     const draft = documentFromState(state, name)
     const created = await createCurriculum(userId, draft, getAccessToken)
     onStructurePersisted?.(created)
+    const links = coursesForDocument(draft, created)
+    if (sameCourseLinks(created, links)) return created
     return patchCurriculum(
       userId,
       created.id!,
-      { courses: { upsert: coursesForDocument(draft, created) } },
+      { courses: { upsert: links } },
       getAccessToken,
     )
   }
@@ -79,10 +106,12 @@ export async function persistCurriculumState({
   )
   onStructurePersisted?.(updated)
   const document = documentFromState(persistedState, current.name)
+  const links = coursesForDocument(document, updated)
+  if (sameCourseLinks(updated, links)) return updated
   return patchCurriculum(
     userId,
     updated.id!,
-    { courses: { upsert: coursesForDocument(document, updated) } },
+    { courses: { upsert: links } },
     getAccessToken,
   )
 }

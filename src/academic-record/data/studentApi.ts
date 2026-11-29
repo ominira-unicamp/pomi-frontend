@@ -1,5 +1,25 @@
-import type { ClassTransport, ClassSchedule as GeneratedClassSchedule, StudyPeriod as GeneratedStudyPeriod } from '@ominira/pomi-sdk/generated/data'
-import type { CourseAttemptClass, CourseAttemptStudyPeriod, PendingProfessorEvaluation as GeneratedPendingProfessorEvaluation, ProfessorEvaluation as GeneratedProfessorEvaluation, ProfessorEvaluationEligibility as GeneratedProfessorEvaluationEligibility, Student as GeneratedStudent, StudentCourseAttempt as GeneratedStudentCourseAttempt, StudentHistoryImportSummary as GeneratedStudentHistoryImportSummary, createStudentCourseAttemptsInput, createStudentHistoryInput, createStudentsInput, updateProfessorEvaluationInput, updateStudentCourseAttemptsInput, updateStudentsInput } from '@ominira/pomi-sdk/generated/app'
+import type {
+  ClassTransport,
+  ClassSchedule as GeneratedClassSchedule,
+  StudyPeriod as GeneratedStudyPeriod,
+} from '@ominira/pomi-sdk/generated/data'
+import type {
+  CourseAttemptClass,
+  CourseAttemptStudyPeriod,
+  PendingProfessorEvaluation as GeneratedPendingProfessorEvaluation,
+  ProfessorEvaluation as GeneratedProfessorEvaluation,
+  ProfessorEvaluationEligibility as GeneratedProfessorEvaluationEligibility,
+  Student as GeneratedStudent,
+  StudentCourseAttempt as GeneratedStudentCourseAttempt,
+  StudentHistoryImportSummary as GeneratedStudentHistoryImportSummary,
+  createStudentCourseAttemptsInput,
+  createStudentHistoryInput,
+  createStudentsInput,
+  updateProfessorEvaluationInput,
+  updateStudentCourseAttemptsInput,
+  updateStudentsInput,
+} from '@ominira/pomi-sdk/generated/app'
+import { loadPublicStudyPeriods } from '@/catalog/data/publicCatalogResources'
 import { pomiSdk } from '@/api/client'
 
 export type StudentProfile = Pick<
@@ -86,7 +106,7 @@ export function patchStudentProfile(
 }
 
 export function listStudyPeriods() {
-  return pomiSdk.data.studyPeriods.listAll({})
+  return loadPublicStudyPeriods()
 }
 
 export async function getCourseEvaluationForStudyPeriod(

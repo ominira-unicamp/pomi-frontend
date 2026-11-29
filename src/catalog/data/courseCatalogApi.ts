@@ -1,6 +1,26 @@
-import type { Category, Tag, TagRelatedCourse } from '@ominira/pomi-sdk/generated/app'
-import type { Catalog, CatalogCourse, Class, ClassSchedule, Course, Page, StudyPeriod, Unit, listCoursesInput } from '@ominira/pomi-sdk/generated/data'
-import { pomiSdk } from '@/api/client'
+import type {
+  Category,
+  Tag,
+  TagRelatedCourse,
+} from '@ominira/pomi-sdk/generated/app'
+import type {
+  Catalog,
+  CatalogCourse,
+  Class,
+  ClassSchedule,
+  Course,
+  Page,
+  StudyPeriod,
+  Unit,
+  listCoursesInput,
+} from '@ominira/pomi-sdk/generated/data'
+import { appApiUrl, pomiSdk } from '@/api/client'
+import {
+  loadPublicCatalogs,
+  loadPublicStudyPeriods,
+  loadPublicUnits,
+} from '@/catalog/data/publicCatalogResources'
+import { publicDataLifetime, publicResources } from '@/lib/publicResourceCache'
 
 export type CoursePage = Page<Course>
 export type CourseClass = Class
@@ -38,12 +58,12 @@ function courseSearchInput(input: CourseSearchInput): listCoursesInput {
   }
 }
 
-export const listCourses = (input: CourseSearchInput) =>
-  pomiSdk.data.courses.list(courseSearchInput(input))
+export const listCourses = (input: CourseSearchInput, signal?: AbortSignal) =>
+  pomiSdk.data.courses.list(courseSearchInput(input), { signal })
 export const getCourse = (courseId: number) =>
   pomiSdk.data.courses.get(courseId)
-export const listUnits = () => pomiSdk.data.units.listAll({})
-export const listCatalogs = () => pomiSdk.data.catalogs.listAll({})
+export const listUnits = loadPublicUnits
+export const listCatalogs = loadPublicCatalogs
 export const listCategories = () => pomiSdk.app.categories.listAll({})
 export const listTags = () => pomiSdk.app.tags.listAll({})
 export const listCourseTags = (courseId: number) =>
@@ -54,7 +74,7 @@ export const listCatalogCourses = (courseId: number) =>
     pageSize: 100,
     filter: { courseId },
   })
-export const listStudyPeriods = () => pomiSdk.data.studyPeriods.listAll({})
+export const listStudyPeriods = loadPublicStudyPeriods
 export const listCourseClasses = (courseId: number, studyPeriodId: number) =>
   pomiSdk.data.classes.listAll({
     page: 1,
@@ -71,9 +91,17 @@ export const listCourseSchedules = (courseId: number, studyPeriodId: number) =>
     },
   })
 export const listRelatedCourses = (tagId: number) =>
-  pomiSdk.app.courseTags.listCoursesForTagAll(tagId, {
-    page: 1,
-    pageSize: 100,
+  publicResources.load({
+    origin: appApiUrl,
+    name: 'tag-related-courses',
+    parameters: { tagId },
+    lifetime: publicDataLifetime.offers,
+    load: (signal) =>
+      pomiSdk.app.courseTags.listCoursesForTagAll(
+        tagId,
+        { page: 1, pageSize: 100 },
+        { signal },
+      ),
   })
 export const putCourseTag = (
   courseId: number,

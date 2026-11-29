@@ -98,3 +98,20 @@ it('updates schedule data without discarding pending edits', async () => {
   expect(session.getState().confirmed.name).toBe('Original')
   expect(save).toHaveBeenCalledOnce()
 })
+
+it('preserves selected class IDs when refreshed offers no longer contain a selected class', async () => {
+  const selected = { ...document, studyPeriodId: 1, classIds: [10] }
+  const session = createSemesterPlanningSession({
+    data: {
+      ...data,
+      classes: [
+        { id: 10, code: 'A', courseId: 1, courseCode: 'MC102', professors: [] },
+      ],
+    },
+    document: selected,
+  })
+  await vi.waitFor(() => expect(session.getState().snapshot).toBeDefined())
+  await session.updateData(data)
+  expect(session.getState().snapshot?.document.classIds).toEqual([10])
+  expect(session.getState().confirmed.classIds).toEqual([10])
+})

@@ -17,6 +17,7 @@ import { classConflictsWithSelection } from '@/features/semester-planner/model/s
 import { Button } from '@/components/ui/button'
 
 export function ClassesGuidePanel({
+  canEdit = true,
   courses,
   classes,
   allClasses,
@@ -28,6 +29,7 @@ export function ClassesGuidePanel({
   onPreview,
   onSelectedClassClick,
 }: {
+  canEdit?: boolean
   courses: ReadonlyArray<SemesterCourse>
   classes: ReadonlyArray<SemesterClass>
   allClasses: ReadonlyArray<SemesterClass>
@@ -128,6 +130,7 @@ export function ClassesGuidePanel({
               </div>
               <Button
                 size="sm"
+                disabled={!canEdit && !selected}
                 variant={
                   selected ? 'ghost' : currentClass ? 'outline' : 'default'
                 }

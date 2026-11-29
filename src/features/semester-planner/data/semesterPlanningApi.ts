@@ -1,322 +1,46 @@
+import type { loadPublicProfessorSummaries } from '@/catalog/data/publicCatalogResources'
 import type {
-  ClassMeeting,
   SemesterClass,
-  SemesterCourse,
   SemesterPlannerStaticData,
   SemesterPlanningGuide,
-  StudyPeriod,
 } from '@pomi/planner-domain/semester'
 import type {
   components as AppComponents,
   PeriodPlanning,
 } from '@ominira/pomi-sdk/generated/app'
 
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
 import { pomiSdk } from '@/api/client'
-import { publicStaticDataCache } from '@/lib/publicStaticDataCache'
+import {
+  loadPublicClasses,
+  loadPublicCourses,
+  loadPublicMeetings,
+  loadPublicStudyPeriods,
+  readPersistedPublicResource,
+} from '@/catalog/data/publicCatalogResources'
 
-type ApiClass = Readonly<{
-  reservationPrograms?: SemesterClass['reservationPrograms']
-  id: number
-  code: string
-  courseId: number
-  courseCode: string
-  professors: ReadonlyArray<Readonly<{ id: number; name: string }>>
-}>
-
-export type ProfessorEvaluationSummary = Readonly<{
-  professor: Readonly<{ id: number; name: string }>
-  responseCount: number
-  wouldTakeAgain: number
-  fairness: number
-  clarity: number
-  difficulty: number
-}>
-
-type ApiMeeting = Readonly<{
-  id: number
-  classId: number
-  dayOfWeek: ClassMeeting['dayOfWeek']
-  start: string
-  end: string
-  roomCode: string
-}>
-
-let cachedStudyPeriods: ReadonlyArray<StudyPeriod> | undefined
-let studyPeriodsLoad: Promise<ReadonlyArray<StudyPeriod>> | undefined
-let studyPeriodsCacheLoaded = false
-let studyPeriodsRefreshed = false
-let cachedCourses: ReadonlyArray<SemesterCourse> | undefined
-let coursesLoad: Promise<ReadonlyArray<SemesterCourse>> | undefined
-let coursesCacheLoaded = false
-let coursesRefreshed = false
-const classesByStudyPeriod = new Map<number, ReadonlyArray<ApiClass>>()
-const classesLoadByStudyPeriod = new Map<
-  number,
-  Promise<ReadonlyArray<ApiClass>>
->()
-const classesCacheLoadedByStudyPeriod = new Set<number>()
-const refreshedClassStudyPeriods = new Set<number>()
-const meetingsByStudyPeriod = new Map<number, ReadonlyArray<ApiMeeting>>()
-const meetingsLoadByStudyPeriod = new Map<
-  number,
-  Promise<ReadonlyArray<ApiMeeting>>
->()
-const meetingsCacheLoadedByStudyPeriod = new Set<number>()
-const refreshedMeetingStudyPeriods = new Set<number>()
-let cachedProfessorEvaluationSummaries:
-  | ReadonlyArray<ProfessorEvaluationSummary>
-  | undefined
-let professorEvaluationSummariesLoad:
-  | Promise<ReadonlyArray<ProfessorEvaluationSummary>>
-  | undefined
-let professorEvaluationSummariesCacheLoaded = false
-let professorEvaluationSummariesRefreshed = false
-
-const studyPeriodsCacheKey = 'semester-planner:study-periods'
-const coursesCacheKey = 'semester-planner:courses'
-const classesCachePrefix = 'semester-planner:classes:v3:'
-const meetingsCachePrefix = 'semester-planner:meetings:'
-const professorEvaluationSummariesCacheKey =
-  'semester-planner:professor-evaluation-summaries'
-const cachedStudyPeriodLimit = 2
-
-function refreshInBackground(operation: Promise<unknown>) {
-  void operation.catch(() => undefined)
-}
-
-async function refreshStudyPeriods() {
-  studyPeriodsRefreshed = true
-  if (!studyPeriodsLoad) {
-    studyPeriodsLoad = pomiSdk.data.studyPeriods
-      .listAll({})
-      .then(async (studyPeriods) => {
-        cachedStudyPeriods = studyPeriods
-        await publicStaticDataCache.write(studyPeriodsCacheKey, studyPeriods)
-        return studyPeriods
-      })
-      .finally(() => {
-        studyPeriodsLoad = undefined
-      })
-  }
-  return studyPeriodsLoad
-}
-
-async function loadCachedStudyPeriods() {
-  if (cachedStudyPeriods) {
-    if (!studyPeriodsRefreshed) refreshInBackground(refreshStudyPeriods())
-    return cachedStudyPeriods
-  }
-  if (!studyPeriodsCacheLoaded) {
-    studyPeriodsCacheLoaded = true
-    const cached =
-      await publicStaticDataCache.read<ReadonlyArray<StudyPeriod>>(
-        studyPeriodsCacheKey,
-      )
-    if (cached) {
-      cachedStudyPeriods = cached
-      if (!studyPeriodsRefreshed) refreshInBackground(refreshStudyPeriods())
-      return cached
-    }
-  }
-  return refreshStudyPeriods()
-}
-
-async function refreshCourses() {
-  coursesRefreshed = true
-  if (!coursesLoad) {
-    coursesLoad = pomiSdk.data.courses
-      .listAll({ page: 1, pageSize: 1000 })
-      .then(async (courses) => {
-        cachedCourses = courses
-        await publicStaticDataCache.write(coursesCacheKey, courses)
-        return courses
-      })
-      .finally(() => {
-        coursesLoad = undefined
-      })
-  }
-  return coursesLoad
-}
-
-async function loadCachedCourses() {
-  if (cachedCourses) {
-    if (!coursesRefreshed) refreshInBackground(refreshCourses())
-    return cachedCourses
-  }
-  if (!coursesCacheLoaded) {
-    coursesCacheLoaded = true
-    const cached =
-      await publicStaticDataCache.read<ReadonlyArray<SemesterCourse>>(
-        coursesCacheKey,
-      )
-    if (cached) {
-      cachedCourses = cached
-      if (!coursesRefreshed) refreshInBackground(refreshCourses())
-      return cached
-    }
-  }
-  return refreshCourses()
-}
-
-async function refreshClasses(studyPeriodId: number) {
-  refreshedClassStudyPeriods.add(studyPeriodId)
-  let loading = classesLoadByStudyPeriod.get(studyPeriodId)
-  if (!loading) {
-    loading = pomiSdk.data.classes
-      .listAll({
-        page: 1,
-        pageSize: 1000,
-        filter: { studyPeriodId },
-      })
-      .then(async (classes) => {
-        classesByStudyPeriod.set(studyPeriodId, classes)
-        await publicStaticDataCache.write(
-          `${classesCachePrefix}${studyPeriodId}`,
-          classes,
-        )
-        await publicStaticDataCache.prune(
-          classesCachePrefix,
-          cachedStudyPeriodLimit,
-        )
-        return classes
-      })
-    classesLoadByStudyPeriod.set(studyPeriodId, loading)
-  }
-  try {
-    return await loading
-  } finally {
-    classesLoadByStudyPeriod.delete(studyPeriodId)
-  }
-}
-
-async function loadCachedClasses(studyPeriodId: number) {
-  const cached = classesByStudyPeriod.get(studyPeriodId)
-  if (cached) {
-    if (!refreshedClassStudyPeriods.has(studyPeriodId))
-      refreshInBackground(refreshClasses(studyPeriodId))
-    return cached
-  }
-  if (!classesCacheLoadedByStudyPeriod.has(studyPeriodId)) {
-    classesCacheLoadedByStudyPeriod.add(studyPeriodId)
-    const persisted = await publicStaticDataCache.read<ReadonlyArray<ApiClass>>(
-      `${classesCachePrefix}${studyPeriodId}`,
-    )
-    if (persisted) {
-      classesByStudyPeriod.set(studyPeriodId, persisted)
-      if (!refreshedClassStudyPeriods.has(studyPeriodId))
-        refreshInBackground(refreshClasses(studyPeriodId))
-      return persisted
-    }
-  }
-  return refreshClasses(studyPeriodId)
-}
-
-async function refreshMeetings(studyPeriodId: number) {
-  refreshedMeetingStudyPeriods.add(studyPeriodId)
-  let loading = meetingsLoadByStudyPeriod.get(studyPeriodId)
-  if (!loading) {
-    loading = pomiSdk.data.classSchedules
-      .listAll({
-        page: 1,
-        pageSize: 1000,
-        filter: { studyPeriod: { id: studyPeriodId } },
-      })
-      .then(async (meetings) => {
-        meetingsByStudyPeriod.set(studyPeriodId, meetings)
-        await publicStaticDataCache.write(
-          `${meetingsCachePrefix}${studyPeriodId}`,
-          meetings,
-        )
-        await publicStaticDataCache.prune(
-          meetingsCachePrefix,
-          cachedStudyPeriodLimit,
-        )
-        return meetings
-      })
-    meetingsLoadByStudyPeriod.set(studyPeriodId, loading)
-  }
-  try {
-    return await loading
-  } finally {
-    meetingsLoadByStudyPeriod.delete(studyPeriodId)
-  }
-}
-
-async function loadCachedMeetings(studyPeriodId: number) {
-  const cached = meetingsByStudyPeriod.get(studyPeriodId)
-  if (cached) {
-    if (!refreshedMeetingStudyPeriods.has(studyPeriodId))
-      refreshInBackground(refreshMeetings(studyPeriodId))
-    return cached
-  }
-  if (!meetingsCacheLoadedByStudyPeriod.has(studyPeriodId)) {
-    meetingsCacheLoadedByStudyPeriod.add(studyPeriodId)
-    const persisted = await publicStaticDataCache.read<
-      ReadonlyArray<ApiMeeting>
-    >(`${meetingsCachePrefix}${studyPeriodId}`)
-    if (persisted) {
-      meetingsByStudyPeriod.set(studyPeriodId, persisted)
-      if (!refreshedMeetingStudyPeriods.has(studyPeriodId))
-        refreshInBackground(refreshMeetings(studyPeriodId))
-      return persisted
-    }
-  }
-  return refreshMeetings(studyPeriodId)
-}
-
-async function refreshProfessorEvaluationSummaries() {
-  professorEvaluationSummariesRefreshed = true
-  if (!professorEvaluationSummariesLoad) {
-    professorEvaluationSummariesLoad = pomiSdk.app.evaluationSummaries
-      .listByProfessorAll({ page: 1, pageSize: 100 })
-      .then(async (summaries) => {
-        cachedProfessorEvaluationSummaries = summaries
-        await publicStaticDataCache.write(
-          professorEvaluationSummariesCacheKey,
-          summaries,
-        )
-        return summaries
-      })
-      .finally(() => {
-        professorEvaluationSummariesLoad = undefined
-      })
-  }
-  return professorEvaluationSummariesLoad
-}
-
-export async function loadProfessorEvaluationSummaries() {
-  if (cachedProfessorEvaluationSummaries) {
-    if (!professorEvaluationSummariesRefreshed)
-      refreshInBackground(refreshProfessorEvaluationSummaries())
-    return cachedProfessorEvaluationSummaries
-  }
-  if (!professorEvaluationSummariesCacheLoaded) {
-    professorEvaluationSummariesCacheLoaded = true
-    const cached = await publicStaticDataCache.read<
-      ReadonlyArray<ProfessorEvaluationSummary>
-    >(professorEvaluationSummariesCacheKey)
-    if (cached) {
-      cachedProfessorEvaluationSummaries = cached
-      if (!professorEvaluationSummariesRefreshed)
-        refreshInBackground(refreshProfessorEvaluationSummaries())
-      return cached
-    }
-  }
-  return refreshProfessorEvaluationSummaries()
-}
+export { loadPublicProfessorSummaries as loadProfessorEvaluationSummaries } from '@/catalog/data/publicCatalogResources'
 
 export async function loadSemesterPlannerStaticData(
   studyPeriodId?: number,
-): Promise<SemesterPlannerStaticData> {
+  options?: PublicLoadOptions,
+): Promise<SemesterPlannerStaticData & { offersUpdatedAt: number }> {
   const [studyPeriods, courses, classes, meetings] = await Promise.all([
-    loadCachedStudyPeriods(),
-    loadCachedCourses(),
-    studyPeriodId ? loadCachedClasses(studyPeriodId) : Promise.resolve([]),
-    studyPeriodId ? loadCachedMeetings(studyPeriodId) : Promise.resolve([]),
+    loadPublicStudyPeriods(options),
+    studyPeriodId ? loadPublicCourses(options) : Promise.resolve([]),
+    studyPeriodId
+      ? loadPublicClasses(studyPeriodId, options)
+      : Promise.resolve([]),
+    studyPeriodId
+      ? loadPublicMeetings(studyPeriodId, options)
+      : Promise.resolve([]),
   ])
+  const cached = await readCachedSemesterPlannerData(studyPeriodId)
   return {
+    offersUpdatedAt: cached?.updatedAt ?? Date.now(),
     studyPeriods,
     courses,
+    meetings,
     classes: classes.map(
       (item): SemesterClass => ({
         id: item.id,
@@ -327,7 +51,6 @@ export async function loadSemesterPlannerStaticData(
         reservationPrograms: item.reservationPrograms,
       }),
     ),
-    meetings,
   }
 }
 
@@ -454,4 +177,49 @@ export function deleteSemesterPlanning(
   return pomiSdk.app.periodPlans.delete(userId, planId, {
     getAccessToken,
   })
+}
+
+export type ProfessorEvaluationSummary = Awaited<
+  ReturnType<typeof loadPublicProfessorSummaries>
+>[number]
+
+export async function readCachedSemesterPlannerData(studyPeriodId?: number) {
+  const [periods, courses, classes, meetings] = await Promise.all([
+    readPersistedPublicResource<SemesterPlannerStaticData['studyPeriods']>(
+      'study-periods',
+    ),
+    readPersistedPublicResource<SemesterPlannerStaticData['courses']>(
+      'courses',
+    ),
+    studyPeriodId
+      ? readPersistedPublicResource<SemesterPlannerStaticData['classes']>(
+          'classes',
+          { studyPeriodId },
+        )
+      : undefined,
+    studyPeriodId
+      ? readPersistedPublicResource<SemesterPlannerStaticData['meetings']>(
+          'class-schedules',
+          { studyPeriodId },
+        )
+      : undefined,
+  ])
+  if (!periods || (studyPeriodId && (!courses || !classes || !meetings)))
+    return undefined
+  return {
+    data: {
+      offersUpdatedAt: Math.min(
+        classes?.updatedAt ?? periods.updatedAt,
+        meetings?.updatedAt ?? periods.updatedAt,
+      ),
+      studyPeriods: periods.value,
+      courses: courses?.value ?? [],
+      classes: classes?.value ?? [],
+      meetings: meetings?.value ?? [],
+    },
+    updatedAt: Math.min(
+      classes?.updatedAt ?? periods.updatedAt,
+      meetings?.updatedAt ?? periods.updatedAt,
+    ),
+  }
 }

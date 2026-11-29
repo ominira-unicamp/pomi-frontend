@@ -16,35 +16,24 @@ export const publicQueryKeys = {
     ] as const,
   semesterPlannerProfessorEvaluationSummaries: () =>
     ['public', 'semester-planner', 'professor-evaluation-summaries'] as const,
-  courseSituationStaticData: () =>
-    ['public', 'course-situation', 'static-data'] as const,
+  courseSituationStaticData: () => ['public', 'curriculum-catalog'] as const,
   exchangePlaces: () => ['public', 'exchange', 'places'] as const,
   exchangeNotices: (query: unknown = {}) =>
     ['public', 'exchange', 'notices', query] as const,
   curriculumSuggestions: (catalogProgramId: string | number) =>
-    ['public', 'curriculum-suggestions', catalogProgramId] as const,
+    ['public', 'curriculum-suggestions', String(catalogProgramId)] as const,
   courseDetails: (courseId: string, catalogYear: number) =>
     ['public', 'curriculum', 'course-details', courseId, catalogYear] as const,
   semesterPlannerAnonymousCurriculumData: () =>
     ['public', 'semester-planner', 'anonymous-curriculum-data'] as const,
   semesterPlannerAnonymousSuggestions: (catalogProgramId: string) =>
-    [
-      'public',
-      'semester-planner',
-      'anonymous-curriculum-suggestions',
-      catalogProgramId,
-    ] as const,
+    ['public', 'curriculum-suggestions', String(catalogProgramId)] as const,
   semesterPlannerCreationStaticData: () =>
     ['public', 'semester-planner', 'creation-static-data'] as const,
   semesterPlannerCreationSuggestions: (catalogProgramId: string) =>
-    [
-      'public',
-      'semester-planner',
-      'creation-suggestions',
-      catalogProgramId,
-    ] as const,
+    ['public', 'curriculum-suggestions', String(catalogProgramId)] as const,
   plannerCreationSuggestions: (catalogProgramId: string) =>
-    ['public', 'curriculum', 'creation-suggestions', catalogProgramId] as const,
+    ['public', 'curriculum-suggestions', String(catalogProgramId)] as const,
 }
 
 export const privateQueryKeys = {

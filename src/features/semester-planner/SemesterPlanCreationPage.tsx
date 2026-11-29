@@ -10,10 +10,11 @@ import type { CatalogProgramId } from '@pomi/planner-domain/curriculum'
 import type { InitialAcademicSelection } from '@/planning-drafts/components/InitialAcademicSelectionFields'
 import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
 import type { SemesterPlanningDocument } from '@pomi/planner-domain/semester'
+import { loadPublicCatalogs } from '@/catalog/data/publicCatalogResources'
 import { isApiError } from '@/api/errors'
 import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
-import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
+import { loadProgramOptions } from '@/catalog/data/curriculumCatalogApi'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { CreationWizard } from '@/components/CreationWizard'
 import {
@@ -85,22 +86,39 @@ export function SemesterPlanCreationPage() {
   )
   const staticQuery = useQuery({
     queryKey: publicQueryKeys.semesterPlannerCreationStaticData(),
-    queryFn: () => loadSemesterPlannerStaticData(),
-    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      loadSemesterPlannerStaticData(undefined, { signal }),
+    staleTime: 60 * 60_000,
+  })
+  const needsPrograms =
+    step >= 1 &&
+    guideMode !== 'none' &&
+    (guideMode === 'program' || curriculumSource === 'suggestion')
+  const selectedCatalogId =
+    guideMode === 'program' ? programValues.catalogId : selection.catalogId
+  const catalogListQuery = useQuery({
+    queryKey: ['public', 'catalogs'],
+    queryFn: () => loadPublicCatalogs(),
+    enabled: needsPrograms,
+    staleTime: 0,
+    meta: { publicResources: ['catalogs'] },
   })
   const catalogQuery = useQuery({
-    queryKey: publicQueryKeys.curriculumCatalog(),
+    queryKey: ['public', 'program-options', selectedCatalogId],
     queryFn: async () => {
-      const result = await loadCurriculumCatalog()
+      const result = await loadProgramOptions({
+        catalogId: Number(selectedCatalogId),
+      })
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    staleTime: Infinity,
+    staleTime: 0,
+    enabled: needsPrograms && Boolean(selectedCatalogId),
   })
   const curriculaQuery = useQuery({
     queryKey: privateQueryKeys.curricula(sessionSubject, userId),
     queryFn: () => listCurricula(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
+    enabled: step >= 1 && guideMode === 'curriculum' && Boolean(userId),
     retry: false,
   })
   const suggestionsQuery = useQuery({
@@ -110,9 +128,16 @@ export function SemesterPlanCreationPage() {
     queryFn: () =>
       loadCurriculumSuggestions(selection.catalogProgramId as CatalogProgramId),
     enabled:
-      curriculumSource === 'suggestion' && Boolean(selection.catalogProgramId),
+      step >= 1 &&
+      guideMode === 'curriculum' &&
+      curriculumSource === 'suggestion' &&
+      Boolean(selection.catalogProgramId),
     retry: false,
   })
+  const programsData = catalogQuery.data ?? { catalogPrograms: [], courses: [] }
+  const catalogOptions = (catalogListQuery.data ?? [])
+    .map((item) => ({ value: String(item.id), label: `Catálogo ${item.year}` }))
+    .sort((a, b) => b.label.localeCompare(a.label))
   const suggestions = suggestionsQuery.data ?? []
   const suggestion = suggestions.find((item) => item.id === suggestionId)
 
@@ -134,6 +159,15 @@ export function SemesterPlanCreationPage() {
       setSuggestionId('')
   }, [suggestionId, suggestions])
 
+  useEffect(() => {
+    const profile = profileQuery.data
+    if (!profile || selection.catalogId) return
+    setSelection((current) => ({
+      ...current,
+      catalogId: String(profile.catalogId),
+      programId: String(profile.programId),
+    }))
+  }, [profileQuery.data, selection.catalogId])
   useEffect(() => {
     const profile = profileQuery.data
     if (!profile || selection.catalogProgramId || !catalogQuery.data) return
@@ -160,6 +194,30 @@ export function SemesterPlanCreationPage() {
     })
   }, [catalogQuery.data, profileQuery.data, selection.catalogProgramId])
 
+  useEffect(() => {
+    if (!catalogQuery.data) return
+    const reconcile = (
+      current: InitialAcademicSelection,
+    ): InitialAcademicSelection => {
+      if (!current.catalogId || !current.programId || current.catalogProgramId)
+        return current
+      const program = catalogQuery.data.catalogPrograms.find(
+        (item) =>
+          item.catalog.id === current.catalogId &&
+          item.program.id === current.programId,
+      )
+      return program
+        ? {
+            ...current,
+            catalogProgramId: program.id,
+            catalogProgramVariantId:
+              catalogProgramVariantForSelection(program)?.id ?? '',
+          }
+        : current
+    }
+    setSelection(reconcile)
+    setProgramSelection((current) => (current ? reconcile(current) : current))
+  }, [catalogQuery.data])
   const validFirstStep = Boolean(name.trim() && studyPeriodId)
   const programSelectionComplete =
     !programSelection?.catalogProgramId ||
@@ -286,13 +344,13 @@ export function SemesterPlanCreationPage() {
     }
   }
 
-  if (staticQuery.isLoading || catalogQuery.isLoading)
+  if (staticQuery.isLoading)
     return (
       <PageContainer>
         <LoadingState label="Carregando opções do planejamento" />
       </PageContainer>
     )
-  if (!staticQuery.data || !catalogQuery.data)
+  if (!staticQuery.data)
     return (
       <PageContainer>
         <ErrorState
@@ -305,7 +363,7 @@ export function SemesterPlanCreationPage() {
   const selectedPeriod = staticQuery.data.studyPeriods.find(
     (item) => String(item.id) === studyPeriodId,
   )
-  const selectedCatalogProgram = catalogQuery.data.catalogPrograms.find(
+  const selectedCatalogProgram = catalogQuery.data?.catalogPrograms.find(
     (item) => item.id === selection.catalogProgramId,
   )
   return (
@@ -405,6 +463,30 @@ export function SemesterPlanCreationPage() {
                 onClick={() => setGuideMode('none')}
               />
             </div>
+            {guideMode !== 'none' &&
+              (catalogQuery.isLoading || catalogListQuery.isLoading) && (
+                <LoadingState label="Carregando programas" />
+              )}
+            {guideMode !== 'none' && catalogListQuery.isError && (
+              <ErrorState
+                title="Não foi possível carregar os catálogos"
+                description="Suas escolhas foram preservadas."
+                action={{
+                  label: 'Tentar novamente',
+                  onClick: () => void catalogListQuery.refetch(),
+                }}
+              />
+            )}
+            {guideMode !== 'none' && catalogQuery.isError && (
+              <ErrorState
+                title="Não foi possível carregar os programas"
+                description="Suas escolhas foram preservadas."
+                action={{
+                  label: 'Tentar novamente',
+                  onClick: () => void catalogQuery.refetch(),
+                }}
+              />
+            )}
             {guideMode === 'curriculum' && (
               <div className="space-y-5 border-t border-strong-border/30 pt-5">
                 {auth.isAuthenticated &&
@@ -451,7 +533,8 @@ export function SemesterPlanCreationPage() {
                 ) : (
                   <>
                     <InitialAcademicSelectionFields
-                      staticData={catalogQuery.data}
+                      staticData={programsData}
+                      catalogOptions={catalogOptions}
                       value={selection}
                       showSpecialization={false}
                       showLanguage={false}
@@ -492,7 +575,8 @@ export function SemesterPlanCreationPage() {
             {guideMode === 'program' && (
               <div className="border-t border-strong-border/30 pt-5">
                 <InitialAcademicSelectionFields
-                  staticData={catalogQuery.data}
+                  staticData={programsData}
+                  catalogOptions={catalogOptions}
                   value={programValues}
                   onChange={setProgramSelection}
                 />

@@ -5,19 +5,17 @@ import { useSemesterEligibility } from './useSemesterEligibility'
 import type { ReactNode } from 'react'
 
 const sdk = vi.hoisted(() => ({ catalog: vi.fn(), courses: vi.fn() }))
-vi.mock('@/api/client', () => ({
-  pomiSdk: {
-    data: {
-      catalogs: { get: sdk.catalog },
-      catalogCourses: { listAll: sdk.courses },
-    },
-  },
+vi.mock('@/catalog/data/publicCatalogResources', () => ({
+  loadPublicCatalogs: () =>
+    sdk.catalog().then(() => [
+      { id: 5, year: 2018 },
+      { id: 6, year: 2019 },
+    ]),
+  loadPublicCatalogCourses: sdk.courses,
 }))
 beforeEach(() => {
   vi.clearAllMocks()
-  sdk.catalog.mockImplementation((id: number) =>
-    Promise.resolve({ id, year: 2018 }),
-  )
+  sdk.catalog.mockImplementation(() => Promise.resolve({ id: 18, year: 2018 }))
   sdk.courses.mockResolvedValue([{ courseId: 1, prerequisites: { any: [] } }])
 })
 const data = {
@@ -63,16 +61,12 @@ it('loads the academic catalog ID, not the planning year, and reacts to profile 
     { wrapper: setup(), initialProps: { catalogId: 5, programId: 20 } },
   )
   await waitFor(() => expect(result.current.prerequisitesReady).toBe(true))
-  expect(sdk.catalog).toHaveBeenCalledWith(5)
-  expect(sdk.courses).toHaveBeenCalledWith({
-    page: 1,
-    pageSize: 1000,
-    filter: { catalogId: 5 },
-  })
+  expect(sdk.catalog).toHaveBeenCalled()
+  expect(sdk.courses).toHaveBeenCalledWith(5)
   expect(result.current.prerequisiteHint).toContain('2018')
   expect(result.current.matchedClassIds.has(10)).toBe(true)
   rerender({ catalogId: 6, programId: 30 })
-  await waitFor(() => expect(sdk.catalog).toHaveBeenCalledWith(6))
+  await waitFor(() => expect(sdk.catalog).toHaveBeenCalled())
   expect(result.current.matchedClassIds.has(10)).toBe(false)
 })
 it('does not substitute a catalog for a missing profile or enable the history filter', () => {

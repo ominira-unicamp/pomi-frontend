@@ -70,6 +70,8 @@ export function SemesterPlannerWorkspace({
   const {
     auth,
     query,
+    refreshOffers,
+    offersEditable,
     plansQuery,
     curriculaQuery,
     curriculumQuery,
@@ -178,6 +180,8 @@ export function SemesterPlannerWorkspace({
   if (query.isLoading) {
     return (
       <PageContainer size="wide">
+        <h1 className="text-xl font-bold">{document.name}</h1>
+        <p>{document.classIds.length} turmas no planejamento salvo.</p>
         <LoadingState label="Carregando planejamento de semestre" />
       </PageContainer>
     )
@@ -190,14 +194,20 @@ export function SemesterPlannerWorkspace({
   ) {
     return (
       <PageContainer size="wide">
+        <h1 className="text-xl font-bold">{document.name}</h1>
+        <p>{document.classIds.length} turmas no planejamento salvo.</p>
         <LoadingState label="Carregando planejamento de semestre" />
       </PageContainer>
     )
   }
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
       <PageContainer size="wide">
         Não foi possível carregar as ofertas do período.
+        <p>
+          {document.name} · {document.classIds.length} turmas salvas.
+        </p>
+        <Button onClick={() => void refreshOffers()}>Tentar novamente</Button>
       </PageContainer>
     )
   }
@@ -303,7 +313,7 @@ export function SemesterPlannerWorkspace({
       <Button
         className="w-full"
         size="sm"
-        disabled={!selectedAnonymousSuggestion}
+        disabled={!offersEditable || !selectedAnonymousSuggestion}
         onClick={applyAnonymousSuggestion}
       >
         Usar sugestão
@@ -838,7 +848,38 @@ export function SemesterPlannerWorkspace({
         </div>
       )}
 
+      {!offersEditable && (
+        <Alert>
+          <AlertTitle>
+            {query.isError
+              ? 'Ofertas indisponíveis para edição'
+              : 'Atualizando turmas e horários'}
+          </AlertTitle>
+          <AlertDescription>
+            O planejamento salvo foi preservado. Aguarde a atualização antes de
+            alterar turmas ou o guia.
+          </AlertDescription>
+          <Button
+            disabled={query.isFetching}
+            onClick={() => void refreshOffers()}
+          >
+            Tentar novamente
+          </Button>
+        </Alert>
+      )}
+      {document.classIds.some((id) => !classById.has(id)) && (
+        <Alert>
+          <AlertTitle>Turmas indisponíveis nas ofertas atuais</AlertTitle>
+          <AlertDescription>
+            As seleções foram preservadas:{' '}
+            {document.classIds.filter((id) => !classById.has(id)).join(', ')}.
+          </AlertDescription>
+        </Alert>
+      )}
       <SemesterPlanningHeader
+        canEditOffers={offersEditable}
+        refreshingOffers={query.isFetching}
+        onRefreshOffers={() => void refreshOffers()}
         name={document.name}
         planningId={planningId}
         activePlanId={activePlanId}
@@ -849,6 +890,7 @@ export function SemesterPlannerWorkspace({
         isSaving={isSaving}
         onPeriodChange={changePeriod}
         onGuideModeChange={(mode) => {
+          if (!offersEditable) return
           setGuideMode(mode)
           void dispatch({
             type: 'setGuide',
@@ -1122,6 +1164,7 @@ export function SemesterPlannerWorkspace({
                   <Button
                     className="w-full"
                     disabled={
+                      !offersEditable ||
                       !manualCourseId ||
                       manualCourseIds.includes(Number(manualCourseId))
                     }
@@ -1148,6 +1191,7 @@ export function SemesterPlannerWorkspace({
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
               {guideTab === 'classes' ? (
                 <ClassesGuidePanel
+                  canEdit={offersEditable}
                   courses={query.data.courses}
                   classes={filteredGuideClasses}
                   allClasses={query.data.classes}
@@ -1514,6 +1558,7 @@ export function SemesterPlannerWorkspace({
         onSave={() => void saveVisibility()}
       />
       <SelectedClassDialog
+        canEdit={offersEditable}
         classItem={selectedClassDetails}
         course={
           selectedClassDetails

@@ -6,7 +6,10 @@ import {
   evaluateSemesterPrerequisites,
   evaluateSemesterReservations,
 } from '@/features/semester-planner/model/semesterEligibility'
-import { pomiSdk } from '@/api/client'
+import {
+  loadPublicCatalogCourses,
+  loadPublicCatalogs,
+} from '@/catalog/data/publicCatalogResources'
 import { ruleFromApi } from '@/catalog/data/curriculumPrerequisiteApi'
 
 export function useSemesterEligibility({
@@ -23,20 +26,21 @@ export function useSemesterEligibility({
   studyPeriodId?: number
 }) {
   const catalogQuery = useQuery({
-    queryKey: ['semester-prerequisites', catalogId ?? 'none'],
+    queryKey: ['public', 'semester-prerequisites', catalogId ?? 'none'],
+    meta: { publicResources: ['catalogs', 'catalog-courses'] },
     queryFn: async () => {
       const [catalog, courses] = await Promise.all([
-        pomiSdk.data.catalogs.get(catalogId!),
-        pomiSdk.data.catalogCourses.listAll({
-          page: 1,
-          pageSize: 1000,
-          filter: { catalogId: catalogId! },
+        loadPublicCatalogs().then((catalogs) => {
+          const selected = catalogs.find((item) => item.id === catalogId)
+          if (!selected) throw new Error('Catálogo indisponível')
+          return selected
         }),
+        loadPublicCatalogCourses(catalogId!),
       ])
       return { catalog, courses }
     },
     enabled: catalogId != null,
-    staleTime: 5 * 60_000,
+    staleTime: 0,
     retry: false,
   })
   const catalogData = catalogQuery.isError ? undefined : catalogQuery.data

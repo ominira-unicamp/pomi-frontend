@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   emptyGuide,
@@ -148,10 +148,13 @@ export function useSemesterPlanner({
     },
   )
   const [error, setError] = useState<string>()
+  const flushPending = useRef<(() => Promise<boolean>) | undefined>(undefined)
   const {
     userId,
     studentProfileQuery,
     query,
+    refreshOffers,
+    catalogListQuery,
     plansQuery,
     courseAttemptsQuery,
     professorEvaluationSummariesQuery,
@@ -167,18 +170,62 @@ export function useSemesterPlanner({
     guideCurriculumId,
     anonymousCatalogProgramId,
     planningId,
+    needsCurricula:
+      guideConfigurationOpen && configurationMode === 'curriculum',
+    needsSavedCurriculum: guideMode === 'curriculum' && guideSource === 'saved',
+    needsPrograms:
+      guideConfigurationOpen ||
+      guideMode === 'program' ||
+      (guideMode === 'curriculum' && guideSource === 'suggestion'),
+    programsCatalogId:
+      numericId(
+        (
+          guideConfigurationOpen
+            ? configurationMode === 'program'
+            : guideMode === 'program'
+        )
+          ? programCatalogId
+          : anonymousCatalogId,
+      ) ?? undefined,
+    savedProgramId:
+      numericId(programCatalogProgramId || anonymousCatalogProgramId) ??
+      undefined,
+    beforeRefresh: async () => {
+      if (flushPending.current && !(await flushPending.current()))
+        throw new Error(
+          'Salve as alterações pendentes antes de atualizar as ofertas.',
+        )
+    },
   })
   const { session, state: sessionState } = useSemesterPlanningSession({
     data: query.data,
     initialDocument,
     identity: `${sessionSubject}:${planningId}`,
+    sessionSubject,
     userId,
     planningId: activePlanId,
     getAccessToken: auth.getAccessToken,
-    onConfirmed: () => {
-      void plansQuery.refetch()
-    },
+    onConfirmed: () => undefined,
   })
+  flushPending.current = session ? () => session.flush() : undefined
+  const offersUpdatedAt = query.data?.offersUpdatedAt ?? query.dataUpdatedAt
+  const [freshnessTime, setFreshnessTime] = useState(Date.now())
+  useEffect(() => {
+    const delay = Math.max(0, offersUpdatedAt + 5 * 60_000 - Date.now())
+    const timer = window.setTimeout(
+      () => setFreshnessTime(Date.now()),
+      delay + 10,
+    )
+    return () => window.clearTimeout(timer)
+  }, [offersUpdatedAt])
+  const offersEditable =
+    !studyPeriodId ||
+    Boolean(
+      query.data &&
+      !query.isFetching &&
+      !query.isError &&
+      offersUpdatedAt + 5 * 60_000 > Math.max(freshnessTime, Date.now()),
+    )
   const document = sessionState?.snapshot?.document ?? initialDocument
   const snapshot = sessionState?.snapshot
   useEffect(() => {
@@ -263,24 +310,31 @@ export function useSemesterPlanner({
     )
     setManualCourseIds(guide.manualCourseIds)
   }, [document.guide])
+  useEffect(() => {
+    const profile = studentProfileQuery.data
+    if (!profile) return
+    if (!anonymousCatalogId) setAnonymousCatalogId(String(profile.catalogId))
+    if (!programCatalogId && !programCatalogTouched)
+      setProgramCatalogId(String(profile.catalogId))
+  }, [
+    studentProfileQuery.data,
+    anonymousCatalogId,
+    programCatalogId,
+    programCatalogTouched,
+  ])
   const anonymousCatalogPrograms = useMemo(
     () => anonymousCurriculumDataQuery.data?.catalogPrograms ?? [],
     [anonymousCurriculumDataQuery.data?.catalogPrograms],
   )
   const anonymousCatalogs = useMemo(
     () =>
-      [
-        ...new Map(
-          anonymousCatalogPrograms.map((catalogProgram) => [
-            catalogProgram.catalog.id,
-            {
-              value: catalogProgram.catalog.id,
-              label: `Catálogo ${catalogProgram.catalog.year}`,
-            },
-          ]),
-        ).values(),
-      ].sort((left, right) => right.label.localeCompare(left.label)),
-    [anonymousCatalogPrograms],
+      (catalogListQuery.data ?? [])
+        .map((item) => ({
+          value: String(item.id),
+          label: `Catálogo ${item.year}`,
+        }))
+        .sort((a, b) => b.label.localeCompare(a.label)),
+    [catalogListQuery.data],
   )
   const anonymousPrograms = useMemo(
     () =>
@@ -373,6 +427,10 @@ export function useSemesterPlanner({
     )
   }, [selectedAnonymousSuggestion])
   function updateGuide(next: SemesterPlanningGuide) {
+    if (!offersEditable) {
+      setError('Atualize as ofertas antes de alterar o guia.')
+      return
+    }
     setGuideMode(next.mode)
     setGuideCurriculumId(next.curriculum.curriculumId)
     setGuideSource(next.curriculum.source ?? 'suggestion')
@@ -469,6 +527,16 @@ export function useSemesterPlanner({
   )
   async function dispatch(command: SemesterPlannerCommand) {
     if (!session) return
+    if (
+      !offersEditable &&
+      command.type !== 'rename' &&
+      command.type !== 'selectStudyPeriod'
+    ) {
+      setError(
+        'Aguarde a atualização das turmas e horários antes de editar o planejamento.',
+      )
+      return
+    }
     const result = await session.dispatch(command)
     if (!result.ok) {
       setError(
@@ -551,8 +619,8 @@ export function useSemesterPlanner({
   }
   function selectPlan(planId: number) {
     const plan =
-      plansQuery.data?.find((item) => item.id === planId) ??
-      (planQuery.data?.id === planId ? planQuery.data : undefined)
+      (planQuery.data?.id === planId ? planQuery.data : undefined) ??
+      plansQuery.data?.find((item) => item.id === planId)
     if (!plan) return
     setActivePlanId(plan.id)
     setVisibility(plan.visibility)
@@ -667,6 +735,8 @@ export function useSemesterPlanner({
     resources: {
       auth,
       query,
+      refreshOffers,
+      offersEditable,
       plansQuery,
       curriculaQuery,
       curriculumQuery,

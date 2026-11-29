@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SemesterPlanCreationPage } from './SemesterPlanCreationPage'
 import { ApiError } from '@/api/errors'
 
+vi.mock('@/catalog/data/publicCatalogResources', () => ({
+  loadPublicCatalogs: () => Promise.resolve([]),
+}))
+
 const mocks = vi.hoisted(() => ({
   create: vi.fn().mockResolvedValue({ id: 9 }),
   navigate: vi.fn(),
@@ -21,7 +25,7 @@ vi.mock('@/features/identity/identityApi', () => ({
   requireCurrentUserId: mocks.ensure,
 }))
 vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
-  loadCurriculumCatalog: () =>
+  loadProgramOptions: () =>
     Promise.resolve({
       ok: true,
       value: { catalogPrograms: [] },

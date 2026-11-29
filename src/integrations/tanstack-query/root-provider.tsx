@@ -1,16 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
+import { publicResourceClient } from '@/lib/publicResourceCache'
 
 export function getContext() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: 60_000,
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: true,
-      },
-    },
-  })
+  const queryClient = publicResourceClient
   return {
     queryClient,
   }

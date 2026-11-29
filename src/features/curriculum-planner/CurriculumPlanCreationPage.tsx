@@ -2,9 +2,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { catalogProgramVariantForSelection, planningFromSuggestion, suggestionForAcademicSelection, suggestionLabel } from '@pomi/planner-domain/curriculum'
+import {
+  catalogProgramVariantForSelection,
+  planningFromSuggestion,
+  suggestionForAcademicSelection,
+  suggestionLabel,
+} from '@pomi/planner-domain/curriculum'
 import type { CurriculumDocument } from './data/curriculumPersistenceApi'
-import type { CatalogProgramId, CourseId, CurriculumPlannerState, CurriculumPlannerStaticData, PlannerRevision, PlanningPeriodId } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogProgramId,
+  CourseId,
+  CurriculumPlannerState,
+  CurriculumPlannerStaticData,
+  PlannerRevision,
+  PlanningPeriodId,
+} from '@pomi/planner-domain/curriculum'
 import type { InitialAcademicSelection } from '@/planning-drafts/components/InitialAcademicSelectionFields'
 import type { CurriculumDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
@@ -13,7 +25,12 @@ import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { CreationWizard } from '@/components/CreationWizard'
-import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
@@ -21,9 +38,15 @@ import { InitialAcademicSelectionFields } from '@/planning-drafts/components/Ini
 import { persistCurriculumState } from '@/features/curriculum-planner/data/curriculumPersistenceAdapter'
 import { curriculumDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { loadCurriculumSuggestions } from '@/catalog/data/curriculumSuggestionApi'
-import { isApprovedStudentCourseAttempt, listStudentCourseAttempts } from '@/academic-record/data/studentApi'
+import {
+  isApprovedStudentCourseAttempt,
+  listStudentCourseAttempts,
+} from '@/academic-record/data/studentApi'
 import { useStudentAcademicProfile } from '@/features/student/hooks/useStudentAcademicProfile'
-import { privateQueryKeys, publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
+import {
+  privateQueryKeys,
+  publicQueryKeys,
+} from '@/integrations/tanstack-query/queryKeys'
 
 const steps = ['Base acadêmica', 'Identificação', 'Revisão']
 const currentYear = new Date().getFullYear()
@@ -61,12 +84,15 @@ export function CurriculumPlanCreationPage() {
   const planningStartTouched = useRef(false)
   const staticQuery = useQuery({
     queryKey: publicQueryKeys.curriculumCatalog(),
+    meta: {
+      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
+    },
     queryFn: async () => {
       const result = await loadCurriculumCatalog()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    staleTime: Infinity,
+    staleTime: 0,
   })
   const sessionSubject = auth.sessionSubject ?? 'anonymous-session'
   const lifetime = useMemo(() => ({ active: true }), [sessionSubject])

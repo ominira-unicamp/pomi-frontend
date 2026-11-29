@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { publicResources } from '@/lib/publicResourceCache'
 import { listClassSchedulesByStudyPeriod } from '@/academic-record/data/studentApi'
+
+beforeEach(() => publicResources.clear())
 
 describe('listClassSchedulesByStudyPeriod', () => {
   afterEach(() => vi.unstubAllGlobals())

@@ -5,16 +5,31 @@ import { catalogProgramVariantForSelection } from '@pomi/planner-domain/curricul
 import type { CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { useOptionalAuth } from '@/auth/AuthProvider'
-import { EmptyState, ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Field, FieldLabel } from '@/components/patterns/Field'
 import { Card, CardContent } from '@/components/ui/card'
 import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
-import { isApprovedStudentCourseAttempt, listStudentCourseAttempts } from '@/academic-record/data/studentApi'
+import {
+  isApprovedStudentCourseAttempt,
+  listStudentCourseAttempts,
+} from '@/academic-record/data/studentApi'
 import { useStudentAcademicProfile } from '@/features/student/hooks/useStudentAcademicProfile'
-import { privateQueryKeys, publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
+import {
+  privateQueryKeys,
+  publicQueryKeys,
+} from '@/integrations/tanstack-query/queryKeys'
 
-import { CatalogProgramDetails, CompletedCoursesToggle } from '@/features/catalog-program/CatalogProgramDetails'
+import {
+  CatalogProgramDetails,
+  CompletedCoursesToggle,
+} from '@/features/catalog-program/CatalogProgramDetails'
 
 export type CatalogProgramTab = 'full' | 'proposal' | 'dependencies' | 'about'
 
@@ -66,12 +81,15 @@ export function CatalogProgramPage({
   )
   const catalogQuery = useQuery({
     queryKey: publicQueryKeys.curriculumCatalog(),
+    meta: {
+      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
+    },
     queryFn: async () => {
       const result = await loadCurriculumCatalog()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    staleTime: Infinity,
+    staleTime: 0,
   })
   const staticData = catalogQuery.data
 

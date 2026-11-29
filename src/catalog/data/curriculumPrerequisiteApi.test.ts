@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CurrentCatalogUnavailableError, currentCatalogYear, loadCurrentYearPrerequisites } from '@/catalog/data/curriculumPrerequisiteApi'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { publicResources } from '@/lib/publicResourceCache'
+import {
+  CurrentCatalogUnavailableError,
+  currentCatalogYear,
+  loadCurrentYearPrerequisites,
+} from '@/catalog/data/curriculumPrerequisiteApi'
+
+beforeEach(() => publicResources.clear())
 
 describe('curriculumPrerequisiteApi', () => {
   afterEach(() => vi.unstubAllGlobals())

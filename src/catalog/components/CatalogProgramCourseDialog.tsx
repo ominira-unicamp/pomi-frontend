@@ -3,8 +3,20 @@ import { ExternalLink, MessageSquareWarning } from 'lucide-react'
 import { useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { useFeedbackReport } from '@/integrations/feedback/FeedbackReportContext'
 import { CatalogCourseDetailsContent } from '@/catalog/components/CatalogCourseDetailsContent'
@@ -51,9 +63,10 @@ export function CatalogProgramCourseDialog({
       course ? String(course.id) : 'none',
       catalogYear,
     ),
-    queryFn: () => getCatalogCourseDetails(courseId!, catalogYear),
+    queryFn: ({ signal }) =>
+      getCatalogCourseDetails(courseId!, catalogYear, signal),
     enabled: courseId !== undefined,
-    staleTime: Infinity,
+    staleTime: 24 * 60 * 60_000,
   })
 
   if (!course) return null

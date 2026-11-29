@@ -1,8 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { createCurriculumCatalogDataSource } from '@/catalog/data/curriculumCatalogApi'
-import { privateQueryKeys, publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
-import { getCourseEvaluationForStudyPeriod, listClassesForStudentCourseAttempt, listStudentCourseAttempts, listStudyPeriods } from '@/academic-record/data/studentApi'
+import {
+  privateQueryKeys,
+  publicQueryKeys,
+} from '@/integrations/tanstack-query/queryKeys'
+import {
+  getCourseEvaluationForStudyPeriod,
+  listClassesForStudentCourseAttempt,
+  listStudentCourseAttempts,
+  listStudyPeriods,
+} from '@/academic-record/data/studentApi'
 import { useStudentAcademicProfile } from '@/features/student/hooks/useStudentAcademicProfile'
 
 const staticSource = createCurriculumCatalogDataSource()
@@ -28,17 +36,20 @@ export function useCourseSituationQueries({
   const periodsQuery = useQuery({
     queryKey: publicQueryKeys.studyPeriods(),
     queryFn: listStudyPeriods,
-    staleTime: Infinity,
+    staleTime: 0,
     enabled: auth.isAuthenticated,
   })
   const staticQuery = useQuery({
     queryKey: publicQueryKeys.courseSituationStaticData(),
+    meta: {
+      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
+    },
     queryFn: async () => {
       const result = await staticSource.load()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    staleTime: Infinity,
+    staleTime: 0,
     enabled: auth.isAuthenticated,
   })
   const classesQuery = useQuery({
@@ -72,7 +83,7 @@ export function useCourseSituationQueries({
         selectedAttemptPeriod!.year,
       ),
     enabled: attemptDialogOpen && Boolean(courseId && selectedAttemptPeriod),
-    staleTime: Infinity,
+    staleTime: 0,
   })
 
   return {

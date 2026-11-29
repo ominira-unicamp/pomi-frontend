@@ -146,7 +146,7 @@ function planningStartFromCalendarIndex(
 ): { year: number; semester: 1 | 2; semesterNumber: number } {
   return {
     year: Math.floor(index / 2),
-    semester: (index % 2 === 0 ? 1 : 2),
+    semester: index % 2 === 0 ? 1 : 2,
     semesterNumber,
   }
 }
@@ -194,7 +194,10 @@ function executeCommand(
     }
     case 'selectCatalogProgramVariant': {
       if (command.catalogProgramVariantId === null) {
-        next.selection = { ...next.selection, catalogProgramVariantId: undefined }
+        next.selection = {
+          ...next.selection,
+          catalogProgramVariantId: undefined,
+        }
         return ok(next)
       }
       if (
@@ -783,10 +786,12 @@ function isCurriculumPlannerImport(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.selection)) return false
   const selection = value.selection
   if (
-    !['catalogProgramId', 'catalogProgramVariantId', 'languageId'].every((field) => {
-      const id = selection[field]
-      return id === undefined || typeof id === 'string'
-    }) ||
+    !['catalogProgramId', 'catalogProgramVariantId', 'languageId'].every(
+      (field) => {
+        const id = selection[field]
+        return id === undefined || typeof id === 'string'
+      },
+    ) ||
     !Array.isArray(value.periods) ||
     (value.currentPeriodPosition !== undefined &&
       (typeof value.currentPeriodPosition !== 'number' ||
@@ -993,7 +998,8 @@ export function createInMemoryCurriculumPlanner({
   }
 
   return {
-    getStaticData: async () => {
+    getStaticData: async (options) => {
+      if (options?.refresh) staticDataPromise = undefined
       const result = await loadStaticData()
       return result.ok ? ok(clone(result.value)) : result
     },

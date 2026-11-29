@@ -1,6 +1,6 @@
 import { isCompatiblePublicStaticData } from '@/lib/publicStaticDataValidation'
 
-type CacheRecord = Readonly<{
+export type CacheRecord = Readonly<{
   key: string
   schemaVersion: number
   savedAt: number
@@ -9,7 +9,7 @@ type CacheRecord = Readonly<{
 
 const databaseName = 'pomi-public-static-data'
 const storeName = 'static-data'
-const schemaVersion = 1
+const schemaVersion = 2
 
 function requestResult<T>(request: IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
@@ -27,6 +27,7 @@ function transactionDone(transaction: IDBTransaction) {
 }
 
 export type PublicStaticDataCache = Readonly<{
+  readRecord: (key: string) => Promise<CacheRecord | undefined>
   read: <T>(key: string) => Promise<T | undefined>
   write: <T>(key: string, value: T) => Promise<void>
   remove: (key: string) => Promise<void>
@@ -49,6 +50,7 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
         request.onupgradeneeded = () => {
           if (!request.result.objectStoreNames.contains(storeName))
             request.result.createObjectStore(storeName, { keyPath: 'key' })
+          else request.transaction?.objectStore(storeName).clear()
         }
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => resolve(undefined)
@@ -60,34 +62,43 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
     return database
   }
 
-  async function read<T>(key: string): Promise<T | undefined> {
+  async function readRecord(key: string): Promise<CacheRecord | undefined> {
     const db = await openDatabase()
     try {
-      const record = db
-        ? await requestResult<CacheRecord | undefined>(
-            db
-              .transaction(storeName, 'readonly')
-              .objectStore(storeName)
-              .get(key),
-          )
-        : memory.get(key)
+      const record =
+        (db
+          ? await requestResult<CacheRecord | undefined>(
+              db
+                .transaction(storeName, 'readonly')
+                .objectStore(storeName)
+                .get(key),
+            )
+          : undefined) ?? memory.get(key)
       if (
         !record ||
         record.schemaVersion !== schemaVersion ||
+        !Number.isFinite(record.savedAt) ||
+        record.savedAt > Date.now() ||
         !isCompatiblePublicStaticData(key, record.value)
       ) {
         if (record) await remove(key)
         return undefined
       }
-      return record.value as T
+      return record
     } catch {
       const cached = memory.get(key)
       return cached &&
         cached.schemaVersion === schemaVersion &&
+        Number.isFinite(cached.savedAt) &&
+        cached.savedAt <= Date.now() &&
         isCompatiblePublicStaticData(key, cached.value)
-        ? (cached.value as T)
+        ? cached
         : undefined
     }
+  }
+
+  async function read<T>(key: string): Promise<T | undefined> {
+    return (await readRecord(key))?.value as T | undefined
   }
 
   async function write<T>(key: string, value: T) {
@@ -139,7 +150,7 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
     await Promise.all(expired.map((record) => remove(record.key)))
   }
 
-  return { read, write, remove, prune }
+  return { readRecord, read, write, remove, prune }
 }
 
 export const publicStaticDataCache = createPublicStaticDataCache()

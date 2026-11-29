@@ -1,11 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { invalidatePublicResources } from '@/lib/publicResourceCache'
 
 export const taxonomyKeys = {
   categories: ['public', 'tag-taxonomy', 'categories'] as const,
   tags: ['public', 'tag-taxonomy', 'tags'] as const,
 }
 
-export function invalidateTagConsumers(client: QueryClient) {
+export async function invalidateTagConsumers(client: QueryClient) {
+  await invalidatePublicResources(['tag-related-courses'], {
+    discardPersisted: true,
+  })
   return Promise.all([
     client.invalidateQueries({ queryKey: ['public', 'tag-taxonomy'] }),
     client.invalidateQueries({ queryKey: ['public', 'course-catalog'] }),

@@ -1,7 +1,15 @@
 import { prerequisiteAlternativeKey } from '@pomi/planner-domain/curriculum'
-import type { CourseId, CoursePrerequisiteRule, PrerequisiteItem } from '@pomi/planner-domain/curriculum'
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import type {
+  CourseId,
+  CoursePrerequisiteRule,
+  PrerequisiteItem,
+} from '@pomi/planner-domain/curriculum'
 import type { CatalogCourse } from '@ominira/pomi-sdk/generated/data'
-import { pomiSdk } from '@/api/client'
+import {
+  loadPublicCatalogCourses,
+  loadPublicCatalogs,
+} from '@/catalog/data/publicCatalogResources'
 
 type CurriculumApiCatalogCourse = CatalogCourse
 type CurriculumApiPrerequisiteItem =
@@ -20,8 +28,6 @@ export class CurrentCatalogUnavailableError extends Error {
     this.name = 'CurrentCatalogUnavailableError'
   }
 }
-
-const loadsByYear = new Map<number, Promise<CurrentYearPrerequisites>>()
 
 export function currentCatalogYear(date = new Date()) {
   return Number(
@@ -82,15 +88,14 @@ export function ruleFromApi(
   }
 }
 
-async function loadForYear(year: number): Promise<CurrentYearPrerequisites> {
-  const catalogs = await pomiSdk.data.catalogs.listAll({ filter: { year } })
+async function loadForYear(
+  year: number,
+  options?: PublicLoadOptions,
+): Promise<CurrentYearPrerequisites> {
+  const catalogs = await loadPublicCatalogs(options)
   const catalog = catalogs.find((item) => item.year === year)
   if (!catalog) throw new CurrentCatalogUnavailableError(year)
-  const courses = await pomiSdk.data.catalogCourses.listAll({
-    page: 1,
-    pageSize: 1000,
-    filter: { catalogId: catalog.id },
-  })
+  const courses = await loadPublicCatalogCourses(catalog.id, undefined, options)
   return {
     catalogId: catalog.id,
     year,
@@ -102,15 +107,11 @@ async function loadForYear(year: number): Promise<CurrentYearPrerequisites> {
   }
 }
 
-export function loadCatalogPrerequisites(year: number) {
-  const current = loadsByYear.get(year)
-  if (current) return current
-  const loading = loadForYear(year).catch((error) => {
-    loadsByYear.delete(year)
-    throw error
-  })
-  loadsByYear.set(year, loading)
-  return loading
+export function loadCatalogPrerequisites(
+  year: number,
+  options?: PublicLoadOptions,
+) {
+  return loadForYear(year, options)
 }
 
 export function loadCurrentYearPrerequisites(date = new Date()) {

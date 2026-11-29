@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { specialRequirementCode } from '@pomi/planner-domain/curriculum'
 
 import type { CatalogCourse } from '@/catalog/data/courseCatalogApi'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
-import { getCourse } from '@/catalog/data/courseCatalogApi'
 
 type CatalogPrerequisite =
   CatalogCourse['prerequisites']['any'][number]['all'][number]
@@ -34,7 +32,9 @@ function specialRequirementLabel(
 export function CatalogPrerequisiteItemView({
   item,
   catalogYear,
+  label,
 }: {
+  label?: string
   item: CatalogPrerequisite
   catalogYear: number
 }) {
@@ -62,25 +62,24 @@ export function CatalogPrerequisiteItemView({
     )
   }
 
-  return <LinkedCatalogPrerequisite item={item} catalogYear={catalogYear} />
+  return (
+    <LinkedCatalogPrerequisite
+      item={item}
+      catalogYear={catalogYear}
+      label={label}
+    />
+  )
 }
 
 function LinkedCatalogPrerequisite({
   item,
   catalogYear,
+  label,
 }: {
+  label?: string
   item: LinkedCoursePrerequisite
   catalogYear: number
 }) {
-  const query = useQuery({
-    queryKey: ['public', 'course-catalog', 'course', item.course.courseId],
-    queryFn: () => getCourse(item.course.courseId),
-    staleTime: Infinity,
-  })
-  const label = query.data
-    ? `${query.data.code} — ${query.data.name}`
-    : `Disciplina ${item.course.courseId}`
-
   return (
     <Link
       className="font-mono font-black text-primary underline-offset-4 hover:underline"
@@ -93,7 +92,7 @@ function LinkedCatalogPrerequisite({
           : 'Pré-requisito com integralização integral'
       }
     >
-      {label}
+      {label ?? `Disciplina ${item.course.courseId}`}
       <span className="ml-1 text-xs font-sans font-semibold text-muted-foreground">
         ({fulfillmentLabels[item.course.fulfillment]})
       </span>

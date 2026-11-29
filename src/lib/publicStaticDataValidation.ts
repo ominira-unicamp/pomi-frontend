@@ -53,6 +53,77 @@ export function isCompatiblePublicStaticData(
   key: string,
   value: unknown,
 ): boolean {
+  if (key.startsWith('["public","resource-v2",')) {
+    try {
+      const parts: unknown = JSON.parse(key)
+      if (!Array.isArray(parts)) return false
+      const name: unknown = parts[3]
+      if (name === 'courses') return list(value, course)
+      if (name === 'study-periods')
+        return isCompatiblePublicStaticData(
+          'semester-planner:study-periods',
+          value,
+        )
+      if (name === 'classes')
+        return isCompatiblePublicStaticData(
+          'semester-planner:classes:v3',
+          value,
+        )
+      if (name === 'class-schedules')
+        return isCompatiblePublicStaticData(
+          'semester-planner:meetings:v3',
+          value,
+        )
+      if (name === 'professor-summaries')
+        return isCompatiblePublicStaticData(
+          'semester-planner:professor-evaluation-summaries',
+          value,
+        )
+      if (name === 'catalogs')
+        return list(
+          value,
+          (item) =>
+            entity(item) && record(item) && typeof item.year === 'number',
+        )
+      if (name === 'units')
+        return list(
+          value,
+          (item) =>
+            entity(item) && record(item) && typeof item.code === 'string',
+        )
+      if (name === 'catalog-program')
+        return (
+          entity(value) &&
+          record(value) &&
+          record(value.base) &&
+          Array.isArray(value.variants)
+        )
+      if (name === 'catalog-programs')
+        return list(
+          value,
+          (item) =>
+            entity(item) &&
+            record(item) &&
+            record(item.base) &&
+            Array.isArray(item.variants),
+        )
+      if (name === 'catalog-courses')
+        return list(
+          value,
+          (item) =>
+            entity(item) &&
+            record(item) &&
+            typeof item.courseId === 'number' &&
+            typeof item.code === 'string' &&
+            record(item.prerequisites) &&
+            Array.isArray(item.prerequisites.any),
+        )
+      if (name === 'suggestions' || name === 'tag-related-courses')
+        return list(value, entity)
+    } catch {
+      return false
+    }
+  }
   if (key === 'curriculum-planner:static-data')
     return (
       record(value) &&

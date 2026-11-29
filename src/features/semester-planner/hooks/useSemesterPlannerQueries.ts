@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CatalogProgramId } from '@pomi/planner-domain/curriculum'
-import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
+import { loadPublicCatalogs } from '@/catalog/data/publicCatalogResources'
+import { loadProgramOptions } from '@/catalog/data/curriculumCatalogApi'
 import {
   getCurriculum,
   listCurricula,
@@ -13,6 +15,7 @@ import {
   listSemesterPlannings,
   loadProfessorEvaluationSummaries,
   loadSemesterPlannerStaticData,
+  readCachedSemesterPlannerData,
 } from '@/features/semester-planner/data/semesterPlanningApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -27,6 +30,12 @@ export function useSemesterPlannerQueries({
   guideCurriculumId,
   anonymousCatalogProgramId,
   planningId,
+  needsPrograms = false,
+  needsCurricula = false,
+  needsSavedCurriculum = false,
+  programsCatalogId,
+  savedProgramId,
+  beforeRefresh,
 }: {
   getAccessToken: () => Promise<string>
   authInitialized: boolean
@@ -34,20 +43,23 @@ export function useSemesterPlannerQueries({
   guideCurriculumId?: number | null
   anonymousCatalogProgramId: string
   planningId?: string
+  needsCurricula?: boolean
+  needsSavedCurriculum?: boolean
+  needsPrograms?: boolean
+  programsCatalogId?: number
+  savedProgramId?: number
+  beforeRefresh?: () => Promise<void>
 }) {
   const auth = useOptionalAuth()
   const sessionSubject = auth.sessionSubject ?? 'unknown-session'
   const { userId, profileQuery: studentProfileQuery } =
     useStudentAcademicProfile()
-  const query = useQuery({
-    queryKey: publicQueryKeys.semesterPlannerStaticData(studyPeriodId),
-    queryFn: () => loadSemesterPlannerStaticData(studyPeriodId),
-    staleTime: 5 * 60_000,
-  })
+  const queryClient = useQueryClient()
+  const forceRefresh = useRef(false)
   const plansQuery = useQuery({
     queryKey: privateQueryKeys.semesterPlannings(sessionSubject, userId),
     queryFn: () => listSemesterPlannings(userId!, getAccessToken),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && !planningId,
     retry: false,
   })
   const courseAttemptsQuery = useQuery({
@@ -72,16 +84,60 @@ export function useSemesterPlannerQueries({
       Number.isInteger(numericPlanningId),
     retry: false,
   })
+  const effectiveStudyPeriodId = studyPeriodId ?? planQuery.data?.studyPeriodId
+  const query = useQuery({
+    queryKey: publicQueryKeys.semesterPlannerStaticData(effectiveStudyPeriodId),
+    meta: {
+      publicResources: [
+        'courses',
+        'study-periods',
+        'classes',
+        'class-schedules',
+      ],
+    },
+    queryFn: async ({ signal, queryKey }) => {
+      await beforeRefresh?.()
+      const cached = await readCachedSemesterPlannerData(effectiveStudyPeriodId)
+      if (cached && !queryClient.getQueryData(queryKey))
+        queryClient.setQueryData(queryKey, cached.data, {
+          updatedAt: cached.updatedAt,
+        })
+      const force = forceRefresh.current
+      forceRefresh.current = false
+      return loadSemesterPlannerStaticData(effectiveStudyPeriodId, {
+        signal,
+        force,
+      })
+    },
+    enabled:
+      !planningId ||
+      planningId === 'rascunho' ||
+      effectiveStudyPeriodId != null,
+    staleTime: 0,
+    refetchInterval: (current) =>
+      effectiveStudyPeriodId && current.state.status !== 'error'
+        ? Math.max(
+            1000,
+            (current.state.data?.offersUpdatedAt ?? 0) +
+              5 * 60_000 -
+              Date.now(),
+          )
+        : false,
+  })
+  async function refreshOffers() {
+    forceRefresh.current = true
+    return query.refetch()
+  }
   const professorEvaluationSummariesQuery = useQuery({
     queryKey: publicQueryKeys.semesterPlannerProfessorEvaluationSummaries(),
-    queryFn: loadProfessorEvaluationSummaries,
+    queryFn: () => loadProfessorEvaluationSummaries(),
     staleTime: 5 * 60_000,
     retry: false,
   })
   const curriculaQuery = useQuery({
     queryKey: privateQueryKeys.curricula(sessionSubject, userId),
     queryFn: () => listCurricula(userId!, getAccessToken),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && needsCurricula,
     retry: false,
   })
   const curriculumQuery = useQuery({
@@ -91,18 +147,38 @@ export function useSemesterPlannerQueries({
       guideCurriculumId ?? undefined,
     ),
     queryFn: () => getCurriculum(userId!, guideCurriculumId!, getAccessToken),
-    enabled: Boolean(userId && guideCurriculumId),
+    enabled: Boolean(userId && guideCurriculumId) && needsSavedCurriculum,
     retry: false,
   })
+  const catalogListQuery = useQuery({
+    queryKey: ['public', 'catalogs'],
+    queryFn: () => loadPublicCatalogs(),
+    enabled: authInitialized && needsPrograms,
+    staleTime: 0,
+    meta: { publicResources: ['catalogs'] },
+  })
   const anonymousCurriculumDataQuery = useQuery({
-    queryKey: publicQueryKeys.semesterPlannerAnonymousCurriculumData(),
+    queryKey: [
+      'public',
+      'program-options',
+      programsCatalogId ?? 'all',
+      savedProgramId ?? 'none',
+    ],
+    meta: { publicResources: ['catalog-programs', 'catalog-program'] },
     queryFn: async () => {
-      const result = await loadCurriculumCatalog()
+      const result = await loadProgramOptions(
+        programsCatalogId ? { catalogId: programsCatalogId } : undefined,
+        undefined,
+        programsCatalogId ? undefined : savedProgramId,
+      )
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    enabled: authInitialized,
-    staleTime: 5 * 60_000,
+    enabled:
+      authInitialized &&
+      needsPrograms &&
+      Boolean(programsCatalogId || savedProgramId),
+    staleTime: 0,
   })
   const anonymousSuggestionsQuery = useQuery({
     queryKey: publicQueryKeys.semesterPlannerAnonymousSuggestions(
@@ -118,6 +194,8 @@ export function useSemesterPlannerQueries({
     userId,
     studentProfileQuery,
     query,
+    catalogListQuery,
+    refreshOffers,
     plansQuery,
     courseAttemptsQuery,
     planQuery,

@@ -46,6 +46,9 @@ export function SemesterPlanningHeader({
   onRemove,
   onExport,
   canExport = false,
+  canEditOffers = true,
+  onRefreshOffers,
+  refreshingOffers = false,
 }: {
   name: string
   planningId: string
@@ -64,6 +67,9 @@ export function SemesterPlanningHeader({
   onRename: () => void
   onRemove: () => void
   onExport?: () => void
+  onRefreshOffers?: () => void
+  refreshingOffers?: boolean
+  canEditOffers?: boolean
   canExport?: boolean
 }) {
   const selectedStudyPeriod = studyPeriods.find(
@@ -102,6 +108,15 @@ export function SemesterPlanningHeader({
               ))}
             </select>
           )}
+          {onRefreshOffers && (
+            <Button
+              variant="outline"
+              disabled={refreshingOffers}
+              onClick={onRefreshOffers}
+            >
+              Atualizar ofertas
+            </Button>
+          )}
           {planningId === 'rascunho' && (
             <Button
               variant="outline"
@@ -113,6 +128,7 @@ export function SemesterPlanningHeader({
           )}
           <select
             aria-label="Modo do guia curricular"
+            disabled={!canEditOffers}
             className="h-10 rounded-md border-2 border-strong-border bg-background px-3 font-semibold"
             value={guideMode}
             onChange={(event) =>
@@ -124,7 +140,11 @@ export function SemesterPlanningHeader({
             <option value="none">Nenhum</option>
           </select>
           {guideMode !== 'none' && (
-            <Button variant="outline" onClick={onConfigureGuide}>
+            <Button
+              variant="outline"
+              onClick={onConfigureGuide}
+              disabled={!canEditOffers}
+            >
               Configurar
             </Button>
           )}

@@ -1,8 +1,35 @@
-import type { CatalogId, CatalogProgramId, CatalogProgramVariantId, CourseId, CourseRequirement, CourseSelector, CurriculumBlocks, CurriculumPlannerStaticData, CurriculumPlannerStaticDataSource, ElectiveCreditsRequirement, LanguageId, PlannerResult, ProgramId, RequirementSource } from '@pomi/planner-domain/curriculum'
-import type { CourseBlockSet as BlockSet, CatalogProgram, CatalogProgramLanguage, CatalogProgramVariant, Course, CourseRequirement as GeneratedCourseRequirement } from '@ominira/pomi-sdk/generated/data'
+import type {
+  CatalogId,
+  CatalogProgramId,
+  CatalogProgramVariantId,
+  CourseId,
+  CourseRequirement,
+  CourseSelector,
+  CurriculumBlocks,
+  CurriculumPlannerStaticData,
+  CurriculumPlannerStaticDataSource,
+  ElectiveCreditsRequirement,
+  LanguageId,
+  PlannerResult,
+  ProgramId,
+  RequirementSource,
+} from '@pomi/planner-domain/curriculum'
+import type {
+  CourseBlockSet as BlockSet,
+  CatalogProgram,
+  CatalogProgramLanguage,
+  CatalogProgramVariant,
+  Course,
+  CourseRequirement as GeneratedCourseRequirement,
+  listCatalogProgramsInput,
+} from '@ominira/pomi-sdk/generated/data'
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
 import { ApiError } from '@/api/errors'
-import { pomiSdk } from '@/api/client'
-import { publicStaticDataCache } from '@/lib/publicStaticDataCache'
+import {
+  loadPublicCourses,
+  loadPublicProgram,
+  loadPublicPrograms,
+} from '@/catalog/data/publicCatalogResources'
 
 type ApiCourseRequirement = GeneratedCourseRequirement
 type ApiBlockSet = {
@@ -71,15 +98,6 @@ const unexpected = <T = never>(): PlannerResult<T> => ({
   ok: false,
   error: { code: 'unexpected', retryable: false },
 })
-
-let cachedStaticData: CurriculumPlannerStaticData | undefined
-let staticDataLoad:
-  | Promise<PlannerResult<CurriculumPlannerStaticData>>
-  | undefined
-let staticDataCacheLoaded = false
-let staticDataRefreshed = false
-
-const staticDataCacheKey = 'curriculum-planner:static-data'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -319,49 +337,21 @@ function blocksFromApi(
 }
 
 export function createApiCurriculumPlannerStaticDataSource(): CurriculumPlannerStaticDataSource {
-  return {
-    async load() {
-      if (!staticDataCacheLoaded) {
-        staticDataCacheLoaded = true
-        const cached =
-          await publicStaticDataCache.read<CurriculumPlannerStaticData>(
-            staticDataCacheKey,
-          )
-        if (cached) cachedStaticData = cached
-      }
-      if (cachedStaticData) {
-        if (!staticDataRefreshed) void refreshStaticData()
-        return ok(cachedStaticData)
-      }
-      return refreshStaticData()
-    },
-  }
+  return { load: () => loadStaticData() }
 }
 
-async function refreshStaticData() {
-  staticDataRefreshed = true
-  if (staticDataLoad) return staticDataLoad
-  staticDataLoad = loadStaticData()
-    .then(async (result) => {
-      if (result.ok) {
-        cachedStaticData = result.value
-        await publicStaticDataCache.write(staticDataCacheKey, result.value)
-      }
-      return result
-    })
-    .finally(() => {
-      staticDataLoad = undefined
-    })
-  return staticDataLoad
-}
-
-async function loadStaticData(): Promise<
-  PlannerResult<CurriculumPlannerStaticData>
-> {
+export async function loadStaticData(
+  options?: PublicLoadOptions,
+  filter?: listCatalogProgramsInput['filter'],
+  includeCourses = true,
+  programId?: number,
+): Promise<PlannerResult<CurriculumPlannerStaticData>> {
   try {
     const [rawPrograms, coursesPage] = await Promise.all([
-      pomiSdk.data.catalogPrograms.listAll({}),
-      pomiSdk.data.courses.listAll({}),
+      programId
+        ? loadPublicProgram(programId, options).then((program) => [program])
+        : loadPublicPrograms(filter, options),
+      includeCourses ? loadPublicCourses(options) : Promise.resolve([]),
     ])
     const programs = expectArray(rawPrograms).map(parseCatalogProgram)
     const courses = expectArray(coursesPage).map(parseCourse)

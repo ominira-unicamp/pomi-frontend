@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog'
 
 export function SelectedClassDialog({
+  canEdit = true,
   classItem,
   course,
   meetings,
@@ -30,6 +31,7 @@ export function SelectedClassDialog({
   onShowAlternatives,
   onRemove,
 }: {
+  canEdit?: boolean
   classItem?: SemesterClass
   course?: SemesterCourse
   meetings: ReadonlyArray<ClassMeeting>
@@ -119,6 +121,7 @@ export function SelectedClassDialog({
               </Button>
               <Button
                 variant="destructive"
+                disabled={!canEdit}
                 onClick={() => onRemove(classItem.id)}
               >
                 Remover turma

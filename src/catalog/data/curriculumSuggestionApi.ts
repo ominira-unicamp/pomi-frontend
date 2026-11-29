@@ -1,5 +1,11 @@
-import type { CatalogProgramId, CatalogProgramVariantId, CourseId, CurriculumSuggestion } from '@pomi/planner-domain/curriculum'
-import { pomiSdk } from '@/api/client'
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import type {
+  CatalogProgramId,
+  CatalogProgramVariantId,
+  CourseId,
+  CurriculumSuggestion,
+} from '@pomi/planner-domain/curriculum'
+import { loadPublicSuggestions } from '@/catalog/data/publicCatalogResources'
 
 export const suggestionOnboardingPreferenceKey =
   'pomi.curriculum-planner.suggestion-onboarding-dismissed'
@@ -80,10 +86,9 @@ function parseSuggestion(value: unknown): CurriculumSuggestion {
 
 export async function loadCurriculumSuggestions(
   catalogProgramId: CatalogProgramId,
+  options?: PublicLoadOptions,
 ) {
-  const value = await pomiSdk.data.curriculumSuggestions.listAll({
-    filter: { catalogProgramId: Number(catalogProgramId) },
-  })
+  const value = await loadPublicSuggestions(Number(catalogProgramId), options)
   return value
     .map(parseSuggestion)
     .filter((suggestion) => suggestion.catalogProgramId === catalogProgramId)

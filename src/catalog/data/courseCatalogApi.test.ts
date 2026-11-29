@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listCourses, listRelatedCourses, putCourseTag } from '@/catalog/data/courseCatalogApi'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { publicResources } from '@/lib/publicResourceCache'
+import {
+  listCourses,
+  listRelatedCourses,
+  putCourseTag,
+} from '@/catalog/data/courseCatalogApi'
+
+beforeEach(() => publicResources.clear())
 
 describe('course catalog API', () => {
   afterEach(() => vi.restoreAllMocks())

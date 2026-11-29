@@ -34,6 +34,7 @@ import type {
   StudentProfile,
 } from '@/academic-record/data/studentApi'
 import type { CurriculumDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
+import { invalidatePublicResources } from '@/lib/publicResourceCache'
 import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { createCurriculumCatalogDataSource } from '@/catalog/data/curriculumCatalogApi'
@@ -217,9 +218,12 @@ export function CurriculumPlannerProvider({
 
   const staticDataQuery = useQuery({
     queryKey: publicQueryKeys.curriculumCatalog(),
-    queryFn: () => unwrap(planner.getStaticData()),
+    meta: {
+      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
+    },
+    queryFn: () => unwrap(planner.getStaticData({ refresh: true })),
     retry: false,
-    staleTime: Infinity,
+    staleTime: 0,
     gcTime: Infinity,
   })
   const persistenceLifetime = useMemo(
@@ -280,6 +284,31 @@ export function CurriculumPlannerProvider({
       queryClient.setQueryData(
         privateQueryKeys.curriculum(sessionSubject, userId, document.id),
         document,
+      )
+      queryClient.setQueryData<ReadonlyArray<CurriculumSummary>>(
+        privateQueryKeys.curricula(sessionSubject, userId),
+        (items) =>
+          items?.map((item) =>
+            item.id === document.id
+              ? {
+                  ...item,
+                  name: document.name,
+                  isFavorite: document.isFavorite,
+                  selection: {
+                    catalogProgramId: document.selection.catalogProgramId
+                      ? Number(document.selection.catalogProgramId)
+                      : null,
+                    catalogProgramVariantId: document.selection
+                      .catalogProgramVariantId
+                      ? Number(document.selection.catalogProgramVariantId)
+                      : null,
+                    languageId: document.selection.languageId
+                      ? Number(document.selection.languageId)
+                      : null,
+                  },
+                }
+              : item,
+          ),
       )
       if (!activeCurriculumId) setSelectedCurriculumId(document.id)
     },
@@ -397,6 +426,11 @@ export function CurriculumPlannerProvider({
       await saveCoordinator.flush()
       return
     }
+    await invalidatePublicResources([
+      'courses',
+      'catalog-programs',
+      'catalog-program',
+    ])
     await Promise.all([
       staticDataQuery.refetch(),
       planningSession.refresh(),

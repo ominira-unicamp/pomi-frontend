@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { publicResources } from '@/lib/publicResourceCache'
 import { createApiCurriculumPlannerStaticDataSource } from '@/catalog/data/curriculumPlannerApi'
+
+beforeEach(() => publicResources.clear())
 
 describe('createApiCurriculumPlannerStaticDataSource', () => {
   afterEach(() => vi.unstubAllGlobals())

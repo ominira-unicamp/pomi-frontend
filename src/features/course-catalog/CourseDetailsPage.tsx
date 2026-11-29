@@ -2,26 +2,49 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogIn, MessageSquareWarning, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import type { CourseId, CoursePrerequisiteRule, Course as PlannerCourse } from '@pomi/planner-domain/curriculum'
+import type {
+  CourseId,
+  CoursePrerequisiteRule,
+  Course as PlannerCourse,
+} from '@pomi/planner-domain/curriculum'
 import type { VisualPrerequisiteLink } from '@/catalog/model/prerequisiteTreeLayout'
 import type { RelatedCourse, Tag } from '@/catalog/data/courseCatalogApi'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { invalidateTagConsumers } from '@/features/tag-taxonomy/data/tagTaxonomyQueries'
 import { ContextBackLink } from '@/components/ContextBackLink'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
-import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
+import { loadPublicCourses } from '@/catalog/data/publicCatalogResources'
 import { useOptionalAuth } from '@/auth/AuthProvider'
-import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { CatalogCourseAcademicCard, CatalogCoursePrerequisites, CatalogCourseSelector, CatalogCourseSyllabus, selectCatalog } from '@/features/course-catalog/CatalogCourseDetails'
+import {
+  CatalogCourseAcademicCard,
+  CatalogCoursePrerequisites,
+  CatalogCourseSelector,
+  CatalogCourseSyllabus,
+  selectCatalog,
+} from '@/features/course-catalog/CatalogCourseDetails'
 import { prerequisiteCourseIds } from '@/catalog/model/prerequisiteTreeLayout'
 import { useFeedbackReport } from '@/integrations/feedback/FeedbackReportContext'
 import { PrerequisiteTreeView } from '@/catalog/components/PrerequisiteTreeView'
 import { loadCatalogPrerequisites } from '@/catalog/data/curriculumPrerequisiteApi'
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
-import { deleteCourseTag, getCourse, listCatalogCourses, listCourseTags, listRelatedCourses, listTags, putCourseTag } from '@/catalog/data/courseCatalogApi'
+import {
+  deleteCourseTag,
+  getCourse,
+  listCatalogCourses,
+  listCourseTags,
+  listRelatedCourses,
+  listTags,
+  putCourseTag,
+} from '@/catalog/data/courseCatalogApi'
 
 export type CourseDetailsSearch = Readonly<{
   catalogYear?: number
@@ -57,29 +80,39 @@ export function CourseDetailsPage({
   const allTagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'tags'],
     queryFn: listTags,
+    enabled: auth.isAuthenticated,
     staleTime: 30 * 60 * 1000,
   })
 
   const catalogCourses = catalogQuery.data ?? []
   const selectedCatalog = selectCatalog(catalogCourses, search.catalogYear)
+  const [dependenciesOpen, setDependenciesOpen] = useState(false)
+  const [relatedOpen, setRelatedOpen] = useState(false)
   const [selectedDependencyCourse, setSelectedDependencyCourse] =
     useState<PlannerCourse>()
   const curriculumCatalogQuery = useQuery({
-    queryKey: publicQueryKeys.curriculumCatalog(),
-    queryFn: async () => {
-      const result = await loadCurriculumCatalog()
-      if (!result.ok) throw new Error(result.error.code)
-      return result.value
+    queryKey: ['public', 'dependency-courses'],
+    queryFn: async ({ signal }) => {
+      const courses = await loadPublicCourses({ signal })
+      return {
+        courses: courses.map((course) => ({
+          ...course,
+          id: String(course.id) as CourseId,
+        })),
+      }
     },
-    staleTime: Infinity,
+    enabled: dependenciesOpen,
+    meta: { publicResources: ['courses'] },
+    staleTime: 0,
   })
   const prerequisitesQuery = useQuery({
     queryKey: publicQueryKeys.curriculumPrerequisites(
       selectedCatalog?.catalogYear ?? 0,
     ),
-    queryFn: () => loadCatalogPrerequisites(selectedCatalog!.catalogYear),
-    enabled: Boolean(selectedCatalog),
-    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      loadCatalogPrerequisites(selectedCatalog!.catalogYear, { signal }),
+    enabled: dependenciesOpen && Boolean(selectedCatalog),
+    staleTime: 0,
   })
   const courseTags = tagsQuery.data ?? []
   const relatedQuery = useQuery({
@@ -114,7 +147,7 @@ export function CourseDetailsPage({
         .slice(0, 8)
         .map((entry) => entry.course)
     },
-    enabled: tagsQuery.isSuccess,
+    enabled: relatedOpen && tagsQuery.isSuccess,
   })
 
   useEffect(() => {
@@ -194,10 +227,17 @@ export function CourseDetailsPage({
           {selectedCatalog && (
             <CatalogCourseAcademicCard course={selectedCatalog} />
           )}
-          <RelatedSection
-            courses={relatedQuery.data ?? []}
-            loading={relatedQuery.isLoading}
-          />
+          {!relatedOpen && (
+            <Button variant="outline" onClick={() => setRelatedOpen(true)}>
+              Ver disciplinas relacionadas
+            </Button>
+          )}
+          {relatedOpen && (
+            <RelatedSection
+              courses={relatedQuery.data ?? []}
+              loading={relatedQuery.isLoading}
+            />
+          )}
         </main>
         <aside className="space-y-6">
           <CatalogCourseSelector
@@ -219,18 +259,33 @@ export function CourseDetailsPage({
           />
         </aside>
       </div>
-      <CourseDependencyTree
-        courseId={course.id}
-        catalogYear={selectedCatalog?.catalogYear}
-        courses={curriculumCatalogQuery.data?.courses ?? []}
-        rules={prerequisitesQuery.data?.rules ?? []}
-        loading={
-          Boolean(selectedCatalog) &&
-          (curriculumCatalogQuery.isLoading || prerequisitesQuery.isLoading)
-        }
-        error={curriculumCatalogQuery.isError || prerequisitesQuery.isError}
-        onOpenCourse={setSelectedDependencyCourse}
-      />
+      {!dependenciesOpen && (
+        <Button
+          className="mt-6"
+          variant="outline"
+          onClick={() => setDependenciesOpen(true)}
+        >
+          Explorar dependências
+        </Button>
+      )}
+      {dependenciesOpen && (
+        <CourseDependencyTree
+          courseId={course.id}
+          catalogYear={selectedCatalog?.catalogYear}
+          courses={curriculumCatalogQuery.data?.courses ?? []}
+          rules={prerequisitesQuery.data?.rules ?? []}
+          loading={
+            Boolean(selectedCatalog) &&
+            (curriculumCatalogQuery.isLoading || prerequisitesQuery.isLoading)
+          }
+          error={curriculumCatalogQuery.isError || prerequisitesQuery.isError}
+          onRetry={() => {
+            void curriculumCatalogQuery.refetch()
+            void prerequisitesQuery.refetch()
+          }}
+          onOpenCourse={setSelectedDependencyCourse}
+        />
+      )}
       {selectedCatalog && (
         <CatalogProgramCourseDialog
           course={selectedDependencyCourse}
@@ -251,6 +306,7 @@ function CourseDependencyTree({
   rules,
   loading,
   error,
+  onRetry,
   onOpenCourse,
 }: {
   courseId: number
@@ -259,6 +315,7 @@ function CourseDependencyTree({
   rules: ReadonlyArray<CoursePrerequisiteRule>
   loading: boolean
   error: boolean
+  onRetry: () => void
   onOpenCourse: (course: PlannerCourse) => void
 }) {
   const [showDependents, setShowDependents] = useState(false)
@@ -307,6 +364,7 @@ function CourseDependencyTree({
       <ErrorState
         title="Não foi possível carregar a árvore de dependências"
         description="As demais informações da disciplina continuam disponíveis."
+        action={{ label: 'Tentar novamente', onClick: onRetry }}
       />
     )
   }

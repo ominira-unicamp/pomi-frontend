@@ -2,9 +2,16 @@ import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { CatalogCourse } from '@/catalog/data/courseCatalogApi'
+import { usePrerequisiteLabels } from '@/catalog/data/usePrerequisiteLabels'
 import { CatalogPrerequisiteItemView } from '@/catalog/components/CatalogPrerequisiteItem'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const offeringLabels = {
   ALL_PERIODS: 'Todos os períodos',
@@ -169,6 +176,7 @@ export function CatalogCoursePrerequisites({
   course: Readonly<{ id: string | number }>
   catalog?: CatalogCourse
 }) {
+  const labels = usePrerequisiteLabels(catalog)
   if (!catalog) return null
   const groups = catalog.prerequisites.any
   return (
@@ -199,6 +207,11 @@ export function CatalogCoursePrerequisites({
                     {itemIndex > 0 && <span className="mx-2">e</span>}
                     <CatalogPrerequisiteItemView
                       item={item}
+                      label={
+                        item.type === 'COURSE'
+                          ? labels.data?.get(item.course.courseId!)
+                          : undefined
+                      }
                       catalogYear={catalog.catalogYear}
                     />
                   </span>
