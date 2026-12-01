@@ -221,7 +221,9 @@ export function CurriculumPlannerProvider({
     meta: {
       publicResources: ['courses', 'catalog-programs', 'catalog-program'],
     },
-    queryFn: () => unwrap(planner.getStaticData({ refresh: true })),
+    queryFn: () =>
+      unwrap(planner.getStaticData({ refresh: true, immutable: true })),
+    structuralSharing: false,
     retry: false,
     staleTime: 0,
     gcTime: Infinity,

@@ -1,3 +1,4 @@
+import { freezeCurriculumStaticData } from '@pomi/planner-domain/curriculum'
 import type {
   CatalogId,
   CatalogProgramId,
@@ -340,6 +341,12 @@ export function createApiCurriculumPlannerStaticDataSource(): CurriculumPlannerS
   return { load: () => loadStaticData() }
 }
 
+const projectedData = new WeakMap<
+  object,
+  WeakMap<object, CurriculumPlannerStaticData>
+>()
+const noCourses: ReadonlyArray<never> = []
+
 export async function loadStaticData(
   options?: PublicLoadOptions,
   filter?: listCatalogProgramsInput['filter'],
@@ -351,11 +358,14 @@ export async function loadStaticData(
       programId
         ? loadPublicProgram(programId, options).then((program) => [program])
         : loadPublicPrograms(filter, options),
-      includeCourses ? loadPublicCourses(options) : Promise.resolve([]),
+      includeCourses ? loadPublicCourses(options) : Promise.resolve(noCourses),
     ])
+    const programKey = programId ? rawPrograms[0] : rawPrograms
+    const cached = projectedData.get(programKey)?.get(coursesPage)
+    if (cached) return ok(cached)
     const programs = expectArray(rawPrograms).map(parseCatalogProgram)
     const courses = expectArray(coursesPage).map(parseCourse)
-    return ok({
+    const value = freezeCurriculumStaticData({
       catalogPrograms: programs
         .map((program) => ({
           id: String(program.id) as CatalogProgramId,
@@ -435,6 +445,13 @@ export async function loadStaticData(
         }))
         .sort((left, right) => left.id.localeCompare(right.id)),
     })
+    let coursesCache = projectedData.get(programKey)
+    if (!coursesCache) {
+      coursesCache = new WeakMap()
+      projectedData.set(programKey, coursesCache)
+    }
+    coursesCache.set(coursesPage, value)
+    return ok(value)
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) return unexpected()
     if (error instanceof TypeError) return unexpected()

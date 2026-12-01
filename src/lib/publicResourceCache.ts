@@ -23,9 +23,15 @@ type Resource<T> = Readonly<{
   origin: string
   name: string
   parameters?: unknown
-  lifetime: number
   load: (signal: AbortSignal) => Promise<T>
-}>
+}> &
+  (
+    | {
+        revision: (force: boolean) => Promise<string>
+        lifetime?: never
+      }
+    | { revision?: undefined; lifetime: number }
+  )
 
 export type PublicLoadOptions = Readonly<{
   force?: boolean
@@ -36,11 +42,22 @@ export function createPublicResourceCache(
   client = publicResourceClient,
   storage = publicStaticDataCache,
 ) {
+  const published = new WeakMap<object, unknown>()
+  const acquiredTimes = new WeakMap<object, number>()
+  const confirmedData = new WeakMap<
+    object,
+    { revision: string; value: unknown }
+  >()
   client.getQueryCache().subscribe((event) => {
+    if (event.type === 'updated' && event.action.type === 'invalidate')
+      confirmedData.delete(event.query)
     if (event.type !== 'updated' || event.action.type !== 'success') return
     const query = event.query
-    if (query.queryKey[1] !== 'resource-v2' || query.state.dataUpdateCount < 2)
-      return
+    if (query.queryKey[1] !== 'resource-v2') return
+    const known = published.has(query)
+    const previous = published.get(query)
+    published.set(query, query.state.data)
+    if (!known || previous === query.state.data) return
     const resource = query.queryKey[3]
     void client.invalidateQueries(
       {
@@ -83,6 +100,13 @@ export function createPublicResourceCache(
           client.setQueryData(queryKey, record.value, {
             updatedAt: record.savedAt,
           })
+          const query = client.getQueryCache().find({ queryKey, exact: true })!
+          acquiredTimes.set(query, record.savedAt)
+          if (typeof record.revision === 'string')
+            confirmedData.set(query, {
+              revision: record.revision,
+              value: record.value,
+            })
         }
       })().finally(() => hydration.delete(id))
       hydration.set(id, restoring)
@@ -99,7 +123,7 @@ export function createPublicResourceCache(
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     const queryKey = key(resource)
     const id = hashKey(queryKey)
-    if (options.force)
+    if (options.force && !resource.revision)
       await client.invalidateQueries({
         queryKey,
         exact: true,
@@ -108,15 +132,77 @@ export function createPublicResourceCache(
     consumers.set(id, (consumers.get(id) ?? 0) + 1)
     const request = client.fetchQuery({
       queryKey,
-      staleTime: resource.lifetime,
+      staleTime: resource.revision ? 0 : resource.lifetime,
       gcTime: publicDataLifetime.stable,
+      structuralSharing: false,
       queryFn: async ({ signal }) => {
-        const value = await resource.load(signal)
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-        await storage.write(id, value)
-        if (resource.name === 'classes' || resource.name === 'class-schedules')
+        const query = client.getQueryCache().find({ queryKey, exact: true })!
+        const acquire = async () => {
+          if (!resource.revision) {
+            const value = await resource.load(signal)
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+            acquiredTimes.set(query, Date.now())
+            await storage.write(id, value)
+            return { value, acquired: true }
+          }
+          let revision = await resource.revision(false)
+          signal.throwIfAborted()
+          const cached = confirmedData.get(query)
+          if (!options.force && cached?.revision === revision)
+            return { value: cached.value as T, acquired: false }
+          const existing = await storage.readRecord(id)
+          if (!options.force && existing?.revision === revision) {
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+            await storage.write(id, existing.value, {
+              revision,
+              acquiredAt: existing.savedAt,
+              validatedAt: Date.now(),
+              expectedRevision: existing.revision,
+            })
+            acquiredTimes.set(query, existing.savedAt)
+            confirmedData.set(query, { revision, value: existing.value })
+            return { value: existing.value as T, acquired: false }
+          }
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            const value = await resource.load(signal)
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+            const confirmed = await resource.revision(true)
+            signal.throwIfAborted()
+            if (confirmed === revision) {
+              const acquiredAt = Date.now()
+              await storage.write(id, value, {
+                revision,
+                acquiredAt,
+                validatedAt: Date.now(),
+                expectedRevision: existing?.revision,
+              })
+              acquiredTimes.set(query, acquiredAt)
+              confirmedData.set(query, { revision, value })
+              return { value, acquired: true }
+            }
+            revision = confirmed
+          }
+          throw new Error(
+            'Os dados mudaram durante o carregamento. Tente novamente.',
+          )
+        }
+        const locks =
+          typeof navigator === 'undefined'
+            ? undefined
+            : (Reflect.get(navigator, 'locks') as LockManager | undefined)
+        const result = locks
+          ? await locks.request(
+              `pomi-public-resource:${id}`,
+              { signal },
+              acquire,
+            )
+          : await acquire()
+        if (
+          result.acquired &&
+          (resource.name === 'classes' || resource.name === 'class-schedules')
+        )
           await storage.prune(hashKey(queryKey.slice(0, 4)).slice(0, -1), 2)
-        return value
+        return result.value
       },
     })
     return new Promise<T>((resolve, reject) => {
@@ -164,7 +250,16 @@ export function createPublicResourceCache(
     })
   }
 
-  return { load, key, restore, clear }
+  function getAcquiredAt<T>(resource: Resource<T>) {
+    const query = client
+      .getQueryCache()
+      .find({ queryKey: key(resource), exact: true })
+    return query
+      ? (acquiredTimes.get(query) ?? query.state.dataUpdatedAt)
+      : undefined
+  }
+
+  return { load, key, restore, clear, getAcquiredAt }
 }
 
 export const publicResources = createPublicResourceCache()

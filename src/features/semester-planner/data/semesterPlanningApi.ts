@@ -21,6 +21,8 @@ import {
 
 export { loadPublicProfessorSummaries as loadProfessorEvaluationSummaries } from '@/catalog/data/publicCatalogResources'
 
+const semesterClasses = new WeakMap<object, ReadonlyArray<SemesterClass>>()
+
 export async function loadSemesterPlannerStaticData(
   studyPeriodId?: number,
   options?: PublicLoadOptions,
@@ -35,22 +37,25 @@ export async function loadSemesterPlannerStaticData(
       ? loadPublicMeetings(studyPeriodId, options)
       : Promise.resolve([]),
   ])
+  let mappedClasses = semesterClasses.get(classes)
+  if (!mappedClasses) {
+    mappedClasses = classes.map((item): SemesterClass => ({
+      id: item.id,
+      code: item.code,
+      courseId: item.courseId,
+      courseCode: item.courseCode,
+      professors: item.professors,
+      reservationPrograms: item.reservationPrograms,
+    }))
+    semesterClasses.set(classes, mappedClasses)
+  }
   const cached = await readCachedSemesterPlannerData(studyPeriodId)
   return {
     offersUpdatedAt: cached?.updatedAt ?? Date.now(),
     studyPeriods,
     courses,
     meetings,
-    classes: classes.map(
-      (item): SemesterClass => ({
-        id: item.id,
-        code: item.code,
-        courseId: item.courseId,
-        courseCode: item.courseCode,
-        professors: item.professors,
-        reservationPrograms: item.reservationPrograms,
-      }),
-    ),
+    classes: mappedClasses,
   }
 }
 
@@ -206,20 +211,18 @@ export async function readCachedSemesterPlannerData(studyPeriodId?: number) {
   ])
   if (!periods || (studyPeriodId && (!courses || !classes || !meetings)))
     return undefined
+  const updatedAt = Math.min(
+    classes?.updatedAt ?? periods.updatedAt,
+    meetings?.updatedAt ?? periods.updatedAt,
+  )
   return {
     data: {
-      offersUpdatedAt: Math.min(
-        classes?.updatedAt ?? periods.updatedAt,
-        meetings?.updatedAt ?? periods.updatedAt,
-      ),
+      offersUpdatedAt: updatedAt,
       studyPeriods: periods.value,
       courses: courses?.value ?? [],
       classes: classes?.value ?? [],
       meetings: meetings?.value ?? [],
     },
-    updatedAt: Math.min(
-      classes?.updatedAt ?? periods.updatedAt,
-      meetings?.updatedAt ?? periods.updatedAt,
-    ),
+    updatedAt,
   }
 }

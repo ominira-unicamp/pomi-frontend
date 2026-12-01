@@ -6,6 +6,7 @@ import type { CatalogProgramNavigationOptions, CatalogProgramSearch, CatalogProg
 import type { CatalogProgramOption, CatalogProgramVariantId, CatalogProgramVariantOption, Course, CourseId, CourseRequirement, CourseSelector, CurriculumBlocks, CurriculumPlannerStaticData, CurriculumSuggestion } from '@pomi/planner-domain/curriculum'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { scrollElementIntoView } from '@/lib/dom'
+import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { CatalogProgramAbout } from '@/features/catalog-program/CatalogProgramAbout'
 import { CatalogProgramDependencyTree, catalogProgramTreeCourseIds } from '@/features/catalog-program/CatalogProgramDependencyTree'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
@@ -83,7 +84,8 @@ export function CatalogProgramDetails({
       selectedProgram.catalog.year,
     ),
     queryFn: () => loadCatalogPrerequisites(selectedProgram.catalog.year),
-    staleTime: Infinity,
+    meta: { publicResources: ['catalog-courses'] },
+    staleTime: dataRevisionsEnabled ? 0 : Infinity,
   })
   const connectedCourseIds = useMemo(() => {
     const courseIds = new Set<string>()

@@ -245,9 +245,10 @@ function AuthenticatedHome() {
   const studyPeriodCode = academicPeriod ? studyPeriodLabel(academicPeriod) : ''
   const todayScheduleQuery = useQuery({
     queryKey: publicQueryKeys.classSchedules(currentPeriodId),
+    meta: { publicResources: ['class-schedules'] },
     queryFn: () => listClassSchedulesByStudyPeriod(currentPeriodId!),
     enabled: Boolean(currentPeriodId),
-    staleTime: Infinity,
+    staleTime: 0,
   })
   const currentClassIds = new Set(
     enrolledAttempts.flatMap((attempt) =>
