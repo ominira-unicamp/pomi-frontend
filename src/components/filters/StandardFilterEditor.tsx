@@ -3,13 +3,7 @@ import type { AnyFilterDefinition } from './filterTypes'
 import { SearchableMultiSelect } from '@/components/patterns/SearchableMultiSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { InlineSelect } from '@/components/patterns/InlineSelect'
 
 export function StandardFilterEditor<TState>({
   definition,
@@ -41,9 +35,11 @@ export function StandardFilterEditor<TState>({
 
   if (editor.type === 'select')
     return (
-      <Select
+      <InlineSelect
+        alwaysOpen
+        label={definition.label}
         value={value === undefined || value === '' ? '__all' : String(value)}
-        onValueChange={(next) =>
+        onChange={(next) =>
           update(
             next === '__all'
               ? undefined
@@ -51,19 +47,14 @@ export function StandardFilterEditor<TState>({
                   ?.value,
           )
         }
-      >
-        <SelectTrigger aria-label={definition.label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__all">Qualquer</SelectItem>
-          {editor.options.map((option) => (
-            <SelectItem key={String(option.value)} value={String(option.value)}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={[
+          { value: '__all', label: 'Qualquer' },
+          ...editor.options.map((option) => ({
+            value: String(option.value),
+            label: option.label,
+          })),
+        ]}
+      />
     )
 
   if (editor.type === 'multiSelect')
@@ -84,23 +75,21 @@ export function StandardFilterEditor<TState>({
         ['minimum', editor.minimumLabel ?? 'A partir de'],
         ['maximum', editor.maximumLabel ?? 'Até'],
       ].map(([key, label]) => (
-        <label key={key} className="text-xs font-bold">
+        <div key={key} className="text-xs font-bold">
           {label}
           {editor.options ? (
-            <select
+            <InlineSelect
+              label={label}
               value={range[key as keyof typeof range] ?? ''}
-              onChange={(event) =>
-                update({ ...range, [key]: event.target.value })
-              }
-              className="mt-1 h-9 w-full rounded-md border-2 border-input bg-background px-2 text-sm"
-            >
-              <option value="">Qualquer</option>
-              {editor.options.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => update({ ...range, [key]: next })}
+              options={[
+                { value: '', label: 'Qualquer' },
+                ...editor.options.map((option) => ({
+                  value: String(option.value),
+                  label: option.label,
+                })),
+              ]}
+            />
           ) : (
             <Input
               className="mt-1"
@@ -111,7 +100,7 @@ export function StandardFilterEditor<TState>({
               }
             />
           )}
-        </label>
+        </div>
       ))}
     </div>
   )

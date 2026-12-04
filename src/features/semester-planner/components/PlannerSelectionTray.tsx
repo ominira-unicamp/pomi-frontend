@@ -9,6 +9,10 @@ import type {
   DetailedScheduleConflict,
   SemesterPlannerSummary,
 } from '@/features/semester-planner/model/semesterPlannerView'
+import type {
+  PrerequisiteResult,
+  ReservationResult,
+} from '@/features/semester-planner/model/semesterEligibility'
 import { SelectedClassesPanel } from '@/features/semester-planner/components/SelectedClassesPanel'
 import { Button } from '@/components/ui/button'
 
@@ -18,9 +22,9 @@ export function PlannerSelectionTray({
   selectedClasses,
   coursesById,
   meetings,
+  eligibility,
   onOpen,
   onShowAlternatives,
-  onShowInSchedule,
   onRemove,
 }: {
   summary: SemesterPlannerSummary
@@ -28,9 +32,12 @@ export function PlannerSelectionTray({
   selectedClasses: ReadonlyArray<SemesterClass>
   coursesById: ReadonlyMap<number, SemesterCourse>
   meetings: ReadonlyArray<ClassMeeting>
+  eligibility?: {
+    prerequisites: ReadonlyMap<number, PrerequisiteResult>
+    reservations: ReadonlyMap<number, ReservationResult>
+  }
   onOpen: (classId: number) => void
   onShowAlternatives: (courseId: number) => void
-  onShowInSchedule: (classId: number) => void
   onRemove: (classId: number) => void
 }) {
   const panel = (
@@ -39,9 +46,9 @@ export function PlannerSelectionTray({
         selectedClasses={selectedClasses}
         coursesById={coursesById}
         meetings={meetings}
+        eligibility={eligibility}
         onOpen={onOpen}
         onShowAlternatives={onShowAlternatives}
-        onShowInSchedule={onShowInSchedule}
         onRemove={onRemove}
       />
       {conflicts.length > 0 && (

@@ -5,7 +5,7 @@ import {
   scheduleMinutes as minutes,
   scheduleStartHour as startHour,
 } from '@pomi/planner-domain/semester'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type {
   ClassMeeting,
   GridSelection,
@@ -13,6 +13,9 @@ import type {
   SemesterCourse,
 } from '@pomi/planner-domain/semester'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import type { CoursePreviewInterval } from '@/features/semester-planner/model/courseSchedulePreview'
+import type { TimePeriod } from '@/features/semester-planner/model/classGuideFilters'
+import { timePeriodRanges } from '@/features/semester-planner/model/classGuideFilters'
 
 const dayNames: Record<(typeof days)[number][0], string> = {
   MONDAY: 'Segunda-feira',
@@ -40,6 +43,10 @@ export function SemesterScheduleGrid({
   coursesById,
   conflictingClassIds,
   previewClass,
+  coursePreview,
+  filterDays,
+  timePeriods,
+  onToggleFilterDay,
   selection,
   isClassSelectionEnabled,
   onSelectedClassClick,
@@ -49,6 +56,13 @@ export function SemesterScheduleGrid({
   coursesById: ReadonlyMap<number, SemesterCourse>
   conflictingClassIds: ReadonlySet<number>
   previewClass?: SemesterClass
+  coursePreview?: {
+    code: string
+    meetings: ReadonlyArray<CoursePreviewInterval>
+  }
+  filterDays: ReadonlyArray<string>
+  timePeriods: ReadonlyArray<TimePeriod>
+  onToggleFilterDay: (day: (typeof days)[number][0]) => void
   selection: ScheduleGridSelection
   isClassSelectionEnabled: boolean
   onSelectedClassClick: (classId: number) => void
@@ -58,14 +72,58 @@ export function SemesterScheduleGrid({
   const [mobileScheduleView, setMobileScheduleView] = useState<'day' | 'week'>(
     'day',
   )
-  const meetingsByClassId = new Map<number, ReadonlyArray<ClassMeeting>>()
-  for (const meeting of meetings) {
-    meetingsByClassId.set(meeting.classId, [
-      ...(meetingsByClassId.get(meeting.classId) ?? []),
-      meeting,
-    ])
-  }
+  const meetingsByClassId = useMemo(() => {
+    const indexed = new Map<number, Array<ClassMeeting>>()
+    for (const meeting of meetings) {
+      const group = indexed.get(meeting.classId) ?? []
+      group.push(meeting)
+      indexed.set(meeting.classId, group)
+    }
+    return indexed
+  }, [meetings])
   const activeSelection = selection.activeSelection
+  const visibleSelections =
+    !selection.isDragging && timePeriods.length
+      ? timePeriods
+          .map((period) => {
+            const [start, end] = timePeriodRanges[period]
+            return {
+              startRow: minutes(start) / 60 - startHour,
+              endRow: minutes(end) / 60 - startHour,
+            }
+          })
+          .sort((a, b) => a.startRow - b.startRow)
+          .reduce<Array<{ startRow: number; endRow: number }>>(
+            (ranges, range) => {
+              const previous = ranges.at(-1)
+              if (previous && range.startRow <= previous.endRow)
+                previous.endRow = Math.max(previous.endRow, range.endRow)
+              else ranges.push(range)
+              return ranges
+            },
+            [],
+          )
+      : activeSelection
+        ? [activeSelection]
+        : []
+  const highlightedDays =
+    !selection.isDragging && timePeriods.length && !filterDays.length
+      ? days.map((_, index) => index)
+      : selection.highlightedDayIndexes
+  const dayRanges = [...new Set(highlightedDays)]
+    .sort((a, b) => a - b)
+    .reduce<Array<{ start: number; end: number }>>((ranges, day) => {
+      const previous = ranges.at(-1)
+      if (previous && day === previous.end + 1) previous.end = day
+      else ranges.push({ start: day, end: day })
+      return ranges
+    }, [])
+  const selectedMeetings = selectedClasses.flatMap(
+    (classItem) => meetingsByClassId.get(classItem.id) ?? [],
+  )
+  const previewMeetings = previewClass
+    ? (meetingsByClassId.get(previewClass.id) ?? [])
+    : (coursePreview?.meetings ?? [])
   const dayMeetings = selectedClasses
     .flatMap((classItem) =>
       (meetingsByClassId.get(classItem.id) ?? [])
@@ -261,20 +319,38 @@ export function SemesterScheduleGrid({
       <section className="hidden h-[32rem] min-w-0 overflow-auto rounded-lg border-2 border-border bg-card xl:block xl:h-full xl:rounded-none xl:border-0">
         <div className="flex h-full min-w-[37rem] flex-col">
           <div className="grid shrink-0 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
-            <div className="sticky left-0 z-20 border-b border-border bg-card" />
-            {days.map(([, label]) => (
-              <div
-                key={label}
-                className="border-b border-l border-border py-1 text-center text-sm font-extrabold"
+            <div className="sticky left-0 z-20 border-b border-border bg-muted/30" />
+            {days.map(([day, label]) => (
+              <button
+                key={day}
+                type="button"
+                aria-label={`Filtrar ${dayNames[day]}`}
+                aria-pressed={filterDays.includes(day)}
+                onClick={() => onToggleFilterDay(day)}
+                className={`pomi-focus border-b border-l border-border/50 py-2 text-center text-xs font-extrabold tracking-wide hover:bg-muted ${filterDays.includes(day) ? 'bg-primary/10 text-primary' : 'bg-muted/30 text-muted-foreground'}`}
               >
                 {label}
-              </div>
+              </button>
             ))}
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="relative grid min-h-0 flex-1 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
               <div
-                className="relative sticky left-0 z-10 grid bg-card"
+                className={`relative sticky left-0 z-10 grid select-none bg-muted/20 ${isClassSelectionEnabled ? 'touch-none' : ''}`}
+                onPointerDown={
+                  isClassSelectionEnabled ? selection.onPointerDown : undefined
+                }
+                onPointerMove={
+                  isClassSelectionEnabled ? selection.onPointerMove : undefined
+                }
+                onPointerUp={
+                  isClassSelectionEnabled ? selection.onPointerUp : undefined
+                }
+                onPointerCancel={
+                  isClassSelectionEnabled
+                    ? selection.onPointerCancel
+                    : undefined
+                }
                 style={{
                   gridTemplateRows: `repeat(${endHour - startHour}, minmax(0, 1fr))`,
                 }}
@@ -282,7 +358,7 @@ export function SemesterScheduleGrid({
                 {Array.from({ length: endHour - startHour }, (_, index) => (
                   <div
                     key={index}
-                    className="border-b border-border pr-2 pt-1 text-right text-xs text-muted-foreground"
+                    className={`border-b border-border/40 pr-2 pt-1 text-right text-xs hover:bg-muted ${visibleSelections.some((range) => index >= range.startRow && index < range.endRow) ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
                   >
                     {String(startHour + index).padStart(2, '0')}:00
                   </div>
@@ -291,40 +367,60 @@ export function SemesterScheduleGrid({
               {days.map(([day]) => (
                 <div
                   key={day}
-                  className="grid border-l border-border"
+                  className="grid border-l border-border/40"
                   style={{
                     gridTemplateRows: `repeat(${endHour - startHour}, minmax(0, 1fr))`,
                   }}
                 >
                   {Array.from({ length: endHour - startHour }, (_, index) => (
-                    <div key={index} className="border-b border-border" />
+                    <div key={index} className="border-b border-border/40" />
                   ))}
                 </div>
               ))}
-              {isClassSelectionEnabled && (
-                <div
-                  ref={selection.ref}
-                  className={`absolute inset-y-0 left-[3.5rem] right-0 z-[1] touch-auto select-none ${selection.isDragging ? 'cursor-crosshair' : ''}`}
-                  onPointerDown={selection.onPointerDown}
-                  onPointerMove={selection.onPointerMove}
-                  onPointerUp={selection.onPointerUp}
-                  onPointerCancel={selection.onPointerCancel}
-                >
-                  {activeSelection &&
-                    selection.highlightedDayIndexes.map((dayIndex) => (
-                      <div
-                        key={dayIndex}
-                        className="pointer-events-none absolute rounded border border-primary/35 bg-primary/5"
-                        style={{
-                          left: `${(dayIndex / days.length) * 100}%`,
-                          width: `${(1 / days.length) * 100}%`,
-                          top: `${(activeSelection.startRow / gridRowCount) * 100}%`,
-                          height: `${((activeSelection.endRow - activeSelection.startRow) / gridRowCount) * 100}%`,
-                        }}
-                      />
-                    ))}
-                </div>
-              )}
+              <div
+                ref={selection.ref}
+                className={`absolute inset-y-0 left-[3.5rem] right-0 z-[1] select-none ${isClassSelectionEnabled ? 'touch-none' : 'pointer-events-none'} ${selection.isDragging ? 'cursor-crosshair' : ''}`}
+                onPointerDown={
+                  isClassSelectionEnabled ? selection.onPointerDown : undefined
+                }
+                onPointerMove={
+                  isClassSelectionEnabled ? selection.onPointerMove : undefined
+                }
+                onPointerUp={
+                  isClassSelectionEnabled ? selection.onPointerUp : undefined
+                }
+                onPointerCancel={
+                  isClassSelectionEnabled
+                    ? selection.onPointerCancel
+                    : undefined
+                }
+              >
+                {visibleSelections.flatMap((range) =>
+                  dayRanges.map((dayRange) => (
+                    <div
+                      key={`${dayRange.start}-${dayRange.end}-${range.startRow}-${range.endRow}`}
+                      className="pointer-events-none absolute rounded border border-primary/35 bg-primary/5"
+                      style={{
+                        left: `${(dayRange.start / days.length) * 100}%`,
+                        width: `${((dayRange.end - dayRange.start + 1) / days.length) * 100}%`,
+                        top: `${(range.startRow / gridRowCount) * 100}%`,
+                        height: `${((range.endRow - range.startRow) / gridRowCount) * 100}%`,
+                      }}
+                    />
+                  )),
+                )}
+              </div>
+              {!previewClass &&
+                coursePreview?.meetings.map((meeting) => (
+                  <CoursePreviewBlock
+                    key={`${meeting.dayOfWeek}-${meeting.start}`}
+                    code={coursePreview.code}
+                    meeting={meeting}
+                    sideBySide={selectedMeetings.some((selected) =>
+                      meetingsOverlap(selected, meeting),
+                    )}
+                  />
+                ))}
               {selectedClasses.flatMap((classItem) =>
                 (meetingsByClassId.get(classItem.id) ?? []).map((meeting) => (
                   <ScheduleClassBlock
@@ -333,6 +429,9 @@ export function SemesterScheduleGrid({
                     meeting={meeting}
                     course={coursesById.get(classItem.courseId)}
                     hasConflict={conflictingClassIds.has(classItem.id)}
+                    sideBySide={previewMeetings.some((preview) =>
+                      meetingsOverlap(meeting, preview),
+                    )}
                     onClick={() => onSelectedClassClick(classItem.id)}
                   />
                 )),
@@ -345,22 +444,46 @@ export function SemesterScheduleGrid({
                       classItem={previewClass}
                       meeting={meeting}
                       preview
+                      sideBySide={selectedMeetings.some((selected) =>
+                        meetingsOverlap(selected, meeting),
+                      )}
                     />
                   ),
                 )}
-            </div>
-            <div className="grid shrink-0 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
-              <div className="border-b border-border pr-2 text-right text-xs text-muted-foreground">
-                {String(endHour).padStart(2, '0')}:00
-              </div>
-              {days.map(([day]) => (
-                <div key={day} className="border-b border-l border-border" />
-              ))}
             </div>
           </div>
         </div>
       </section>
     </>
+  )
+}
+
+function CoursePreviewBlock({
+  code,
+  meeting,
+  sideBySide,
+}: {
+  code: string
+  meeting: CoursePreviewInterval
+  sideBySide: boolean
+}) {
+  const dayIndex = days.findIndex(([day]) => day === meeting.dayOfWeek)
+  if (dayIndex < 0) return null
+  return (
+    <div
+      aria-label={`Horários possíveis de ${code}: turmas ${meeting.classCodes.join(', ')}`}
+      className="pointer-events-none absolute z-20 overflow-hidden rounded border-2 border-dashed border-primary bg-primary/10 p-1 text-left text-[11px] font-bold opacity-45"
+      style={{
+        left: `calc(3.5rem + ${dayIndex} * (100% - 3.5rem) / 6 + ${sideBySide ? '(100% - 3.5rem) / 12 + 1px' : '3px'})`,
+        width: sideBySide
+          ? 'calc((100% - 3.5rem) / 12 - 4px)'
+          : 'calc((100% - 3.5rem) / 6 - 6px)',
+        top: `${((minutes(meeting.start) - startHour * 60) / ((endHour - startHour) * 60)) * 100}%`,
+        height: `${((minutes(meeting.end) - minutes(meeting.start)) / ((endHour - startHour) * 60)) * 100}%`,
+      }}
+    >
+      {code} · {meeting.classCodes.join(', ')}
+    </div>
   )
 }
 
@@ -370,6 +493,7 @@ function ScheduleClassBlock({
   course,
   hasConflict = false,
   preview = false,
+  sideBySide = false,
   onClick,
 }: {
   classItem: SemesterClass
@@ -377,6 +501,7 @@ function ScheduleClassBlock({
   course?: SemesterCourse
   hasConflict?: boolean
   preview?: boolean
+  sideBySide?: boolean
   onClick?: () => void
 }) {
   const dayIndex = days.findIndex(([day]) => day === meeting.dayOfWeek)
@@ -387,10 +512,12 @@ function ScheduleClassBlock({
     ((minutes(meeting.end) - minutes(meeting.start)) /
       ((endHour - startHour) * 60)) *
     100
-  const className = `absolute overflow-hidden rounded border-2 border-primary bg-primary/10 p-1 text-left text-[11px] font-bold ${preview ? 'pointer-events-none z-20 border-dashed opacity-45' : `z-10 shadow-sm ${hasConflict ? 'ring-2 ring-destructive' : ''}`}`
+  const className = `absolute overflow-hidden rounded-md border border-primary bg-primary/10 px-1.5 py-1 text-left text-[11px] font-bold ${preview ? 'pointer-events-none z-20 border-dashed opacity-45' : `z-10 shadow-sm ${hasConflict ? 'ring-2 ring-destructive' : ''}`}`
   const style = {
-    left: `calc(3.5rem + ${dayIndex} * (100% - 3.5rem) / 6 + 3px)`,
-    width: 'calc((100% - 3.5rem) / 6 - 6px)',
+    left: `calc(3.5rem + ${dayIndex} * (100% - 3.5rem) / 6 + ${preview && sideBySide ? '(100% - 3.5rem) / 12 + 1px' : '3px'})`,
+    width: sideBySide
+      ? 'calc((100% - 3.5rem) / 12 - 4px)'
+      : 'calc((100% - 3.5rem) / 6 - 6px)',
     top: `${top}%`,
     height: `${height}%`,
   }
@@ -415,5 +542,16 @@ function ScheduleClassBlock({
       </span>
       <span className="block truncate font-medium">{meeting.roomCode}</span>
     </button>
+  )
+}
+
+function meetingsOverlap(
+  a: Pick<ClassMeeting, 'dayOfWeek' | 'start' | 'end'>,
+  b: Pick<ClassMeeting, 'dayOfWeek' | 'start' | 'end'>,
+) {
+  return (
+    a.dayOfWeek === b.dayOfWeek &&
+    minutes(a.start) < minutes(b.end) &&
+    minutes(b.start) < minutes(a.end)
   )
 }

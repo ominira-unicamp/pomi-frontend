@@ -68,6 +68,12 @@ export function ClassesFilterToolbar({
     (item) =>
       item.key !== 'withoutCompleted' && item.key !== 'withoutUnavailable',
   )
+  const additionalItems = appliedItems.filter(
+    (item) =>
+      item.key !== 'withoutConflict' &&
+      item.key !== 'withoutIncluded' &&
+      (item.key !== 'time' || Boolean(filters.start || filters.end)),
+  )
   const filterKeys = controller.definitions.map(({ key }) => key as FilterKey)
 
   function clearFilter(key: FilterKey) {
@@ -116,8 +122,10 @@ export function ClassesFilterToolbar({
   )
 
   return (
-    <section className="mb-3 space-y-2 rounded-md border-2 border-border bg-card p-2.5 sm:rounded-lg xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+    <section className="mb-3 rounded-md border-2 border-border bg-card p-2.5 sm:rounded-lg xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
+      <div
+        className={`relative flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible ${mode === 'disciplines' ? 'sm:pr-[22rem]' : 'sm:pr-40'} [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none`}
+      >
         <ResponsiveFilterSurface
           open={filterView !== 'results'}
           onOpenChange={(open) => setFilterView(open ? 'filters' : 'results')}
@@ -168,7 +176,13 @@ export function ClassesFilterToolbar({
             onChange({ withoutIncluded: !filters.withoutIncluded })
           }
         />
-        <div className="flex shrink-0 items-center gap-4 sm:ml-auto">
+        <AppliedFilters
+          className="contents [&>div]:h-8 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:border-border [&>div]:text-xs [&>div]:shadow-none [&>div>button]:border-border [&>div>button]:py-0 [&>div>button:last-child]:min-w-8"
+          items={additionalItems}
+          onEdit={(key) => setFilterView(key as FilterKey)}
+          onRemove={(key) => clearFilter(key as FilterKey)}
+        />
+        <div className="flex shrink-0 items-center gap-4 sm:absolute sm:top-0 sm:right-0 sm:h-8">
           <VisibilityToggle
             checked={!filters.withoutCompleted}
             label="Mostrar concluídas"
@@ -186,17 +200,6 @@ export function ClassesFilterToolbar({
             />
           )}
         </div>
-      </div>
-      <div className="h-11">
-        <AppliedFilters
-          className="flex-nowrap overflow-x-auto pb-1 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:border-border [&>div]:shadow-none [&>div>button]:border-border"
-          items={appliedItems}
-          onEdit={(key) => setFilterView(key as FilterKey)}
-          onRemove={(key) => clearFilter(key as FilterKey)}
-          onClear={() => {
-            for (const item of appliedItems) clearFilter(item.key as FilterKey)
-          }}
-        />
       </div>
     </section>
   )

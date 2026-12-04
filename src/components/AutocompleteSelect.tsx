@@ -1,5 +1,15 @@
 import { Command } from 'cmdk'
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+
+import { ModalContext } from '@/components/ui/modal-context'
 
 export type AutocompleteOption = Readonly<{ value: string; label: string }>
 
@@ -49,7 +59,7 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
   )
   const anchorRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const insideDialog = Boolean(anchorRef.current?.closest('[role="dialog"]'))
+  const insideDialog = useContext(ModalContext)
   const indexedOptions = useMemo(
     () =>
       options.map((option) => ({
@@ -106,6 +116,7 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
   return (
     <Command
       ref={anchorRef}
+      data-inline-select-open={insideDialog && open}
       label={ariaLabel}
       shouldFilter={false}
       loop
@@ -122,7 +133,11 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
         aria-label={ariaLabel}
         className="pomi-focus h-10 w-full rounded-md border-2 border-input bg-background px-3 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
         onFocus={() => {
-          if (listPlacement === 'overlay' && anchorRef.current) {
+          if (
+            !insideDialog &&
+            listPlacement === 'overlay' &&
+            anchorRef.current
+          ) {
             const anchor = anchorRef.current.getBoundingClientRect()
             const dialog = anchorRef.current
               .closest('[role="dialog"]')
@@ -154,7 +169,11 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
           if (!nextQuery) onValueChange('')
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setOpen(false)
+          if (event.key === 'Escape' && open) {
+            event.preventDefault()
+            event.stopPropagation()
+            setOpen(false)
+          }
           if (event.key === 'Enter' && visibleOptions.length === 1) {
             event.preventDefault()
             select(visibleOptions[0])
@@ -170,7 +189,7 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
           ref={listRef}
           id={listId}
           label={`Opções de ${ariaLabel}`}
-          className={`${insideDialog && listPlacement === 'auto' ? 'relative w-full' : fitContainer ? 'absolute w-full' : 'absolute w-max min-w-full'} ${listPlacement === 'overlay' && openAbove ? 'bottom-full mb-1' : 'mt-1'} z-50 overflow-y-auto rounded-md border-2 border-strong-border bg-popover p-1 text-popover-foreground shadow-lg`}
+          className={`${insideDialog ? 'relative w-full' : fitContainer ? 'absolute w-full' : 'absolute w-max min-w-full'} ${!insideDialog && listPlacement === 'overlay' && openAbove ? 'bottom-full mb-1' : 'mt-1'} z-50 overflow-y-auto rounded-md border-2 border-strong-border bg-popover p-1 text-popover-foreground shadow-lg`}
           style={{
             height: Math.min(
               viewportHeight + listChromeHeight,

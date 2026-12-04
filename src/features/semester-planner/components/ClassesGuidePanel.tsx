@@ -22,6 +22,7 @@ export function ClassesGuidePanel({
   courses,
   classes,
   allClasses,
+  selectedCourseId,
   meetings,
   selectedClassIds,
   professorEvaluationSummaries,
@@ -35,6 +36,7 @@ export function ClassesGuidePanel({
   courses: ReadonlyArray<SemesterCourse>
   classes: ReadonlyArray<SemesterClass>
   allClasses: ReadonlyArray<SemesterClass>
+  selectedCourseId?: number
   meetings: ReadonlyArray<ClassMeeting>
   selectedClassIds: ReadonlySet<number>
   eligibility?: {
@@ -194,9 +196,25 @@ export function ClassesGuidePanel({
         )
       })}
       {!classes.length && (
-        <p className="p-3 text-sm text-muted-foreground">
-          Nenhuma turma atende aos filtros atuais.
-        </p>
+        <div className="col-span-full space-y-1 p-3 text-sm text-muted-foreground">
+          <p>
+            {selectedCourseId &&
+            !allClasses.some(
+              (classItem) => classItem.courseId === selectedCourseId,
+            )
+              ? 'Não há turmas cadastradas para esta disciplina nas ofertas carregadas deste semestre.'
+              : 'Nenhuma turma atende aos filtros atuais.'}
+          </p>
+          {selectedCourseId &&
+            allClasses.some(
+              (classItem) => classItem.courseId === selectedCourseId,
+            ) && (
+              <p>
+                Há turmas oferecidas para esta disciplina. Ajuste ou desative os
+                filtros para encontrá-las.
+              </p>
+            )}
+        </div>
       )}
       {pageCount > 1 && (
         <div className="col-span-full flex items-center justify-between gap-3 px-3 pt-3">

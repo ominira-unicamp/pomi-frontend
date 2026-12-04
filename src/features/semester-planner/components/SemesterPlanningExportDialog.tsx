@@ -1,5 +1,6 @@
 import type { ResolvedTheme } from '@/components/ThemeProvider'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
+import { InlineSelect } from '@/components/patterns/InlineSelect'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { SemesterPlanningExport } from '@/features/semester-planner/components/SemesterPlanningExport'
@@ -28,17 +29,18 @@ export function SemesterPlanningExportDialog({
       dialogContentClassName="max-w-4xl"
       bodyClassName="space-y-4"
     >
-      <label className="flex items-center gap-3 text-sm font-bold">
-        Tema da imagem
-        <select
-          className="h-10 rounded-md border-2 border-border bg-background px-3"
+      <div className="space-y-2 text-sm font-bold">
+        <span id="export-theme-label">Tema da imagem</span>
+        <InlineSelect
+          label="Tema da imagem"
           value={theme}
-          onChange={(event) => setTheme(event.target.value as ResolvedTheme)}
-        >
-          <option value="light">Claro</option>
-          <option value="dark">Escuro</option>
-        </select>
-      </label>
+          onChange={(value) => setTheme(value as ResolvedTheme)}
+          options={[
+            { value: 'light', label: 'Claro' },
+            { value: 'dark', label: 'Escuro' },
+          ]}
+        />
+      </div>
       <div
         aria-busy={isGenerating}
         className="max-h-[55dvh] overflow-y-auto rounded-md border border-border bg-muted p-2"

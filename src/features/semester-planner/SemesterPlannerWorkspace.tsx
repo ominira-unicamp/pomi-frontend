@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { LayoutGrid, Table2 } from 'lucide-react'
 import {
   scheduleDays as days,
@@ -22,6 +22,7 @@ import type {
 } from '@pomi/planner-domain/semester'
 
 import type { useSemesterPlanner } from './useSemesterPlanner'
+import type { ComponentProps, FocusEvent } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,9 +58,100 @@ import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering
 
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
+import { aggregateCourseMeetings } from '@/features/semester-planner/model/courseSchedulePreview'
 
 function courseColor() {
   return 'border-border bg-background text-foreground sm:border-strong-border dark:border-border'
+}
+function createPreviewStore() {
+  let state: { hovered?: number; focused?: number; classId?: number } = {}
+  const listeners = new Set<() => void>()
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    getSnapshot: () => state,
+    set: (
+      key: 'hovered' | 'focused' | 'classId',
+      value: number | undefined,
+    ) => {
+      if (state[key] === value) return
+      state = { ...state, [key]: value }
+      listeners.forEach((listener) => listener())
+    },
+    clear: () => {
+      if (
+        state.hovered === undefined &&
+        state.focused === undefined &&
+        state.classId === undefined
+      )
+        return
+      state = {}
+      listeners.forEach((listener) => listener())
+    },
+  }
+}
+
+function ScheduleWithCoursePreview({
+  store,
+  classesByCourse,
+  classById,
+  coursesById,
+  guideTab,
+  ...props
+}: ComponentProps<typeof SemesterScheduleGrid> & {
+  store: ReturnType<typeof createPreviewStore>
+  classesByCourse: ReadonlyMap<number, ReadonlyArray<SemesterClass>>
+  classById: ReadonlyMap<number, SemesterClass>
+  guideTab: 'classes' | 'disciplines'
+}) {
+  const preview = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  )
+  const meetingsByClass = useMemo(() => {
+    const indexed = new Map<number, Array<(typeof props.meetings)[number]>>()
+    for (const meeting of props.meetings) {
+      const group = indexed.get(meeting.classId) ?? []
+      group.push(meeting)
+      indexed.set(meeting.classId, group)
+    }
+    return indexed
+  }, [props.meetings])
+  const courseId =
+    guideTab === 'disciplines'
+      ? (preview.hovered ?? preview.focused)
+      : undefined
+  const course = courseId ? coursesById.get(courseId) : undefined
+  const courseClasses = course ? (classesByCourse.get(course.id) ?? []) : []
+  return (
+    <SemesterScheduleGrid
+      {...props}
+      coursesById={coursesById}
+      previewClass={
+        (guideTab === 'disciplines' && preview.classId
+          ? classById.get(preview.classId)
+          : undefined) ?? props.previewClass
+      }
+      coursePreview={
+        course
+          ? {
+              code: course.code,
+              meetings: aggregateCourseMeetings(
+                courseClasses.flatMap(
+                  (item) => meetingsByClass.get(item.id) ?? [],
+                ),
+                courseClasses,
+              ),
+            }
+          : undefined
+      }
+    />
+  )
 }
 function ClassPicker({
   courseCode,
@@ -135,6 +227,7 @@ export function SemesterPlannerWorkspace({
   controller: ReturnType<typeof useSemesterPlanner>
 }) {
   const desktopLayout = useDesktopLayout()
+  const [previewStore] = useState(createPreviewStore)
   const {
     studyPeriodId,
     studyPeriodLocked,
@@ -658,6 +751,7 @@ export function SemesterPlannerWorkspace({
   }
   const showCourseClasses = (courseId: number) => {
     updateFilters({ courseId: String(courseId) })
+    previewStore.clear()
     setGuideTab('classes')
   }
   const showCourseDetails = (courseId: number) => {
@@ -668,6 +762,19 @@ export function SemesterPlannerWorkspace({
     const group = classesByCourse.get(item.courseId) ?? []
     classesByCourse.set(item.courseId, [...group, item])
   }
+  const coursePreviewHandlers = (courseId: number) => ({
+    onMouseEnter: () => previewStore.set('hovered', courseId),
+    onMouseLeave: () => {
+      if (previewStore.getSnapshot().hovered === courseId)
+        previewStore.set('hovered', undefined)
+    },
+    onFocus: () => previewStore.set('focused', courseId),
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+        if (previewStore.getSnapshot().focused === courseId)
+          previewStore.set('focused', undefined)
+    },
+  })
   const renderDisciplineCollection = (
     courses: ReadonlyArray<SemesterCourse>,
   ) => {
@@ -679,6 +786,7 @@ export function SemesterPlannerWorkspace({
           {courses.map((course) => (
             <div
               key={course.id}
+              {...coursePreviewHandlers(course.id)}
               className={`rounded-md border-2 border-border px-2 py-2 text-xs sm:rounded ${courseColor()}`}
             >
               <button
@@ -735,7 +843,11 @@ export function SemesterPlannerWorkspace({
           </thead>
           <tbody className="divide-y divide-border">
             {courses.map((course) => (
-              <tr key={course.id} className="hover:bg-muted/40">
+              <tr
+                key={course.id}
+                className="hover:bg-muted/40"
+                {...coursePreviewHandlers(course.id)}
+              >
                 <td className="px-2 py-2 font-black whitespace-nowrap">
                   <button
                     type="button"
@@ -764,7 +876,7 @@ export function SemesterPlannerWorkspace({
                 <td className="p-0">
                   <ClassPicker
                     courseCode={course.code}
-                    onPreview={setPreviewClassId}
+                    onPreview={(id) => previewStore.set('classId', id)}
                     classes={classesByCourse.get(course.id) ?? []}
                     selectedId={document.classIds.find(
                       (id) => classById.get(id)?.courseId === course.id,
@@ -801,6 +913,7 @@ export function SemesterPlannerWorkspace({
   const renderManualDiscipline = (course: SemesterCourse) => (
     <div
       key={`manual-${course.id}`}
+      {...coursePreviewHandlers(course.id)}
       className="flex items-center rounded-md border-2 border-border sm:rounded sm:border-strong-border"
     >
       <div className={`rounded-l px-2 py-1 text-xs ${courseColor()}`}>
@@ -871,7 +984,11 @@ export function SemesterPlannerWorkspace({
           </thead>
           <tbody className="divide-y divide-border">
             {courses.map((course) => (
-              <tr key={course.id} className="hover:bg-muted/40">
+              <tr
+                key={course.id}
+                className="hover:bg-muted/40"
+                {...coursePreviewHandlers(course.id)}
+              >
                 <td className="px-2 py-2 font-black whitespace-nowrap">
                   <button
                     type="button"
@@ -935,6 +1052,7 @@ export function SemesterPlannerWorkspace({
     )
   }
   function showCourseAlternatives(courseId: number) {
+    previewStore.clear()
     updateFilters({ courseId: String(courseId) })
     setGuideTab('classes')
     setMobileView('builder')
@@ -1111,13 +1229,31 @@ export function SemesterPlannerWorkspace({
             <div
               className={`${mobileView === 'schedule' ? 'block' : 'hidden'} min-h-0 min-w-0 xl:block`}
             >
-              <SemesterScheduleGrid
+              <ScheduleWithCoursePreview
+                store={previewStore}
+                classesByCourse={classesByCourse}
+                classById={classById}
+                guideTab={guideTab}
                 selectedClasses={snapshot.selectedClasses}
                 meetings={query.data.meetings}
                 coursesById={courseById}
                 conflictingClassIds={selectedClassIdsWithConflict}
                 previewClass={
                   previewClassId ? classById.get(previewClassId) : undefined
+                }
+                filterDays={filters.days}
+                timePeriods={filters.timePeriods}
+                onToggleFilterDay={(day) =>
+                  updateFilters({
+                    days: filters.days.includes(day)
+                      ? filters.days.filter((item) => item !== day)
+                      : days
+                          .filter(
+                            ([item]) =>
+                              item === day || filters.days.includes(item),
+                          )
+                          .map(([item]) => item),
+                  })
                 }
                 selection={{
                   ref: gridSelectionRef,
@@ -1129,7 +1265,7 @@ export function SemesterPlannerWorkspace({
                   onPointerUp: finishGridSelection,
                   onPointerCancel: cancelGridSelection,
                 }}
-                isClassSelectionEnabled={guideTab === 'classes'}
+                isClassSelectionEnabled
                 onSelectedClassClick={setSelectedClassDetailsId}
               />
               {!snapshot.selectedClasses.length && (
@@ -1146,14 +1282,20 @@ export function SemesterPlannerWorkspace({
                   <Button
                     size="sm"
                     variant={guideTab === 'disciplines' ? 'default' : 'ghost'}
-                    onClick={() => setGuideTab('disciplines')}
+                    onClick={() => {
+                      setPreviewClassId(undefined)
+                      setGuideTab('disciplines')
+                    }}
                   >
                     Disciplinas
                   </Button>
                   <Button
                     size="sm"
                     variant={guideTab === 'classes' ? 'default' : 'ghost'}
-                    onClick={() => setGuideTab('classes')}
+                    onClick={() => {
+                      previewStore.clear()
+                      setGuideTab('classes')
+                    }}
                   >
                     Turmas
                   </Button>
@@ -1317,6 +1459,9 @@ export function SemesterPlannerWorkspace({
                     courses={query.data.courses}
                     classes={filteredGuideClasses}
                     allClasses={query.data.classes}
+                    selectedCourseId={
+                      filters.courseId ? Number(filters.courseId) : undefined
+                    }
                     meetings={query.data.meetings}
                     selectedClassIds={new Set(document.classIds)}
                     professorEvaluationSummaries={professorEvaluationSummaries}
@@ -1662,12 +1807,9 @@ export function SemesterPlannerWorkspace({
             selectedClasses={snapshot.selectedClasses}
             coursesById={courseById}
             meetings={query.data.meetings}
+            eligibility={eligibility}
             onOpen={setSelectedClassDetailsId}
             onShowAlternatives={showCourseAlternatives}
-            onShowInSchedule={(classId) => {
-              setPreviewClassId(classId)
-              setMobileView('schedule')
-            }}
             onRemove={(classId) =>
               void dispatch({ type: 'removeClass', classId })
             }

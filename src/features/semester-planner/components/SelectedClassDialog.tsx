@@ -61,6 +61,7 @@ export function SelectedClassDialog({
                 )}
                 reservation={eligibility?.reservations.get(classItem.id)}
                 programs={classItem.reservationPrograms}
+                showReservationDetails
               />
               {course && (
                 <p className="text-sm text-muted-foreground">

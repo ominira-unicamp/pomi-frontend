@@ -118,7 +118,7 @@ export function useSemesterPlanner({
     onPointerUp: finishGridSelection,
     onPointerCancel: cancelGridSelection,
   } = useScheduleGridSelection({
-    enabled: guideTab === 'classes',
+    enabled: true,
     filterDays: filters.days,
     filterStart: filters.start,
     filterEnd: filters.end,

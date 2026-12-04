@@ -24,13 +24,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { InlineSelect } from '@/components/patterns/InlineSelect'
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 import { cn } from '@/lib/utils'
 
@@ -222,43 +216,32 @@ export function CourseSearchDialog<T extends string | number>({
           onSelect={setFilterView}
         />
       ) : filterView === 'prefix' ? (
-        <Select
+        <InlineSelect
+          alwaysOpen
+          label="Filtrar por prefixo"
           value={prefix ?? 'all'}
-          onValueChange={(value) =>
-            setPrefix(value === 'all' ? undefined : value)
-          }
-        >
-          <SelectTrigger aria-label="Filtrar por prefixo">
-            <SelectValue placeholder="Todos os prefixos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os prefixos</SelectItem>
-            {prefixes.map((value) => (
-              <SelectItem key={value} value={value}>
-                {value}---
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(value) => setPrefix(value === 'all' ? undefined : value)}
+          options={[
+            { value: 'all', label: 'Todos os prefixos' },
+            ...prefixes.map((value) => ({ value, label: `${value}---` })),
+          ]}
+        />
       ) : (
-        <Select
+        <InlineSelect
+          alwaysOpen
+          label="Filtrar por créditos"
           value={credits === undefined ? 'all' : String(credits)}
-          onValueChange={(value) =>
+          onChange={(value) =>
             setCredits(value === 'all' ? undefined : Number(value))
           }
-        >
-          <SelectTrigger aria-label="Filtrar por créditos">
-            <SelectValue placeholder="Todos os créditos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os créditos</SelectItem>
-            {creditValues.map((value) => (
-              <SelectItem key={value} value={String(value)}>
-                {value} créditos
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={[
+            { value: 'all', label: 'Todos os créditos' },
+            ...creditValues.map((value) => ({
+              value: String(value),
+              label: `${value} créditos`,
+            })),
+          ]}
+        />
       )}
       {filterView !== 'results' &&
         filterView !== 'filters' &&

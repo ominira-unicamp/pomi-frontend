@@ -22,13 +22,7 @@ import {
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { ContextualSelect } from '@/components/patterns/ContextualSelect'
 
 export type EditorState =
   | { kind: 'category'; mode: 'create' | 'edit'; category?: Category }
@@ -225,31 +219,24 @@ export function TaxonomyEditor({
                     *
                   </span>
                 </FieldLabel>
-                <Select
+                <ContextualSelect
+                  id={`${formId}-category`}
+                  label="Categoria"
                   disabled={categoryLocked}
                   value={categoryId}
-                  onValueChange={(value) => {
+                  onChange={(value) => {
                     setCategoryId(value)
                     setParentTagId('none')
                   }}
-                >
-                  <SelectTrigger
-                    id={`${formId}-category`}
-                    aria-describedby={
-                      categoryLocked ? `${formId}-category-help` : undefined
-                    }
-                    className="min-h-11"
-                  >
-                    <SelectValue placeholder="Selecione uma categoria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={String(category.id)}>
-                        {category.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  placeholder="Selecione uma categoria"
+                  describedBy={
+                    categoryLocked ? `${formId}-category-help` : undefined
+                  }
+                  options={categories.map((category) => ({
+                    value: String(category.id),
+                    label: category.name,
+                  }))}
+                />
                 {categoryLocked && (
                   <FieldDescription id={`${formId}-category-help`}>
                     Mova as subtags antes de mudar a categoria.
@@ -258,19 +245,20 @@ export function TaxonomyEditor({
               </Field>
               <Field>
                 <FieldLabel htmlFor={`${formId}-parent`}>Tag pai</FieldLabel>
-                <Select value={parentTagId} onValueChange={setParentTagId}>
-                  <SelectTrigger id={`${formId}-parent`} className="min-h-11">
-                    <SelectValue placeholder="Sem tag pai" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sem tag pai</SelectItem>
-                    {parentOptions.map((tag) => (
-                      <SelectItem key={tag.id} value={String(tag.id)}>
-                        {tagPath(tag, tags)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ContextualSelect
+                  id={`${formId}-parent`}
+                  label="Tag pai"
+                  value={parentTagId}
+                  onChange={setParentTagId}
+                  placeholder="Sem tag pai"
+                  options={[
+                    { value: 'none', label: 'Sem tag pai' },
+                    ...parentOptions.map((tag) => ({
+                      value: String(tag.id),
+                      label: tagPath(tag, tags),
+                    })),
+                  ]}
+                />
               </Field>
             </div>
           )}

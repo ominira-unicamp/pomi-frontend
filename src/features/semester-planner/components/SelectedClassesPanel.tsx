@@ -1,5 +1,10 @@
 import { scheduleDays as days } from '@pomi/planner-domain/semester'
 import { MoreHorizontal } from 'lucide-react'
+import { SemesterEligibilityDetails } from './SemesterEligibilityDetails'
+import type {
+  PrerequisiteResult,
+  ReservationResult,
+} from '../model/semesterEligibility'
 import type {
   ClassMeeting,
   SemesterClass,
@@ -18,17 +23,20 @@ export function SelectedClassesPanel({
   selectedClasses,
   coursesById,
   meetings,
+  eligibility,
   onOpen,
   onShowAlternatives,
-  onShowInSchedule,
   onRemove,
 }: {
   selectedClasses: ReadonlyArray<SemesterClass>
   coursesById: ReadonlyMap<number, SemesterCourse>
   meetings: ReadonlyArray<ClassMeeting>
+  eligibility?: {
+    prerequisites: ReadonlyMap<number, PrerequisiteResult>
+    reservations: ReadonlyMap<number, ReservationResult>
+  }
   onOpen: (classId: number) => void
   onShowAlternatives: (courseId: number) => void
-  onShowInSchedule: (classId: number) => void
   onRemove: (classId: number) => void
 }) {
   return (
@@ -36,6 +44,10 @@ export function SelectedClassesPanel({
       {selectedClasses.length ? (
         selectedClasses.map((classItem) => {
           const course = coursesById.get(classItem.courseId)
+          const prerequisite = eligibility?.prerequisites.get(
+            classItem.courseId,
+          )
+          const reservation = eligibility?.reservations.get(classItem.id)
           const classMeetings = meetings.filter(
             (meeting) => meeting.classId === classItem.id,
           )
@@ -53,6 +65,13 @@ export function SelectedClassesPanel({
                   {classItem.courseCode} · Turma {classItem.code}
                 </button>
                 <p className="text-xs text-muted-foreground">{course?.name}</p>
+                {classItem.professors.length > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {classItem.professors
+                      .map((professor) => professor.name)
+                      .join(', ')}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {classMeetings
                     .map(
@@ -61,16 +80,26 @@ export function SelectedClassesPanel({
                     )
                     .join(' · ')}
                 </p>
+                {(prerequisite?.status === 'pending' ||
+                  reservation?.status === 'mismatch') && (
+                  <div className="mt-1">
+                    <SemesterEligibilityDetails
+                      prerequisite={
+                        prerequisite?.status === 'pending'
+                          ? prerequisite
+                          : undefined
+                      }
+                      reservation={
+                        reservation?.status === 'mismatch'
+                          ? reservation
+                          : undefined
+                      }
+                      programs={classItem.reservationPrograms}
+                    />
+                  </div>
+                )}
               </div>
               <div className="flex gap-2 sm:hidden">
-                <Button
-                  className="border-border"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onShowInSchedule(classItem.id)}
-                >
-                  Ver na grade
-                </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -98,13 +127,6 @@ export function SelectedClassesPanel({
                 </DropdownMenu>
               </div>
               <div className="hidden flex-wrap gap-2 sm:flex sm:justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onShowInSchedule(classItem.id)}
-                >
-                  Ver na grade
-                </Button>
                 <Button
                   size="sm"
                   variant="outline"

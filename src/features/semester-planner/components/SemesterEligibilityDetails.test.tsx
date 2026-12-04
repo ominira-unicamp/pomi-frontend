@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { ClassesGuidePanel } from './ClassesGuidePanel'
 import { ClassesFilterToolbar } from './ClassesFilterToolbar'
+import { SemesterEligibilityDetails } from './SemesterEligibilityDetails'
 import type { ClassesGuideFilters } from '../hooks/useClassesGuideFilters'
 
 it('explains unmet prerequisites and reservations without blocking class selection', () => {
@@ -53,6 +54,64 @@ it('explains unmet prerequisites and reservations without blocking class selecti
   expect(screen.getByText(/34 · Computação/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
   expect(onDispatch).toHaveBeenCalledWith({ type: 'addClass', classId: 10 })
+})
+
+it('shows reservation details directly when requested', () => {
+  render(
+    <SemesterEligibilityDetails
+      reservation={{ status: 'mismatch', label: 'Reserva incompatível' }}
+      programs={[{ id: 20, code: 34, name: 'Computação' }]}
+      showReservationDetails
+    />,
+  )
+  expect(screen.getByText('Viola reserva de curso')).toBeTruthy()
+  expect(screen.getByText('34 · Computação').closest('details')).toBeNull()
+  expect(screen.queryByText(/Ver cursos reservados/)).toBeNull()
+})
+
+it('keeps quick filters in place and displays additional filters in the same row', () => {
+  render(
+    <ClassesFilterToolbar
+      mode="classes"
+      filters={{
+        timePeriods: ['morning'],
+        search: '',
+        courseId: '1',
+        start: '',
+        end: '',
+        days: [],
+        withoutConflict: true,
+        withoutCompleted: false,
+        withoutIncluded: true,
+        withoutUnavailable: false,
+      }}
+      courses={[{ id: 1, code: 'MC102', name: 'Algoritmos', credits: 6 }]}
+      guideClassContext={{ courseIds: new Set(), prefixes: [] }}
+      onChange={vi.fn()}
+    />,
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Remover filtro Sem conflitos' }),
+  ).toBeNull()
+  expect(
+    screen.queryByRole('button', {
+      name: 'Remover filtro Ocultar adicionadas',
+    }),
+  ).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: 'Remover filtro Horário' }),
+  ).toBeNull()
+  expect(
+    screen.getByRole('button', { name: 'Editar filtro Disciplina: MC102' }),
+  ).toBeTruthy()
+  const remove = screen.getByRole('button', {
+    name: 'Remover filtro Disciplina',
+  })
+  expect(
+    screen
+      .getByRole('button', { name: 'Ocultar adicionadas' })
+      .parentElement?.parentElement?.contains(remove),
+  ).toBe(true)
 })
 
 it('omits unavailable academic filters from the filter picker', () => {

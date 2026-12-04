@@ -65,16 +65,14 @@ describe('semester export dialog', () => {
         .hasAttribute('disabled'),
     ).toBe(true)
     await screen.findByRole('img')
-    expect(screen.getByLabelText('Tema da imagem')).toHaveProperty(
-      'value',
-      'dark',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Tema da imagem' }).textContent,
+    ).toContain('Escuro')
     expect(
       screen.getByRole('link', { name: 'Baixar PNG' }).getAttribute('download'),
     ).toBe('planejamento-2027s1.png')
-    fireEvent.change(screen.getByLabelText('Tema da imagem'), {
-      target: { value: 'light' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Tema da imagem' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Claro' }))
     await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2))
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:png')
     await screen.findByRole('img', { name: /tema claro/ })
@@ -114,9 +112,8 @@ describe('semester export dialog', () => {
       />,
     )
     await waitFor(() => expect(toBlob).toHaveBeenCalledOnce())
-    fireEvent.change(screen.getByLabelText('Tema da imagem'), {
-      target: { value: 'dark' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Tema da imagem' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Escuro' }))
     await screen.findByRole('img', { name: /tema escuro/ })
     await act(async () => {
       finishFirst(new Blob(['old']))

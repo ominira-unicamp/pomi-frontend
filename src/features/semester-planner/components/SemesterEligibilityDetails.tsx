@@ -57,17 +57,48 @@ export function SemesterEligibilityDetails({
   prerequisite,
   reservation,
   programs,
+  showReservationDetails = false,
 }: {
   prerequisite?: PrerequisiteResult
   reservation?: ReservationResult
   programs?: SemesterClass['reservationPrograms']
+  showReservationDetails?: boolean
 }) {
   return (
     <div className="space-y-1">
       <SemesterPrerequisiteDetails result={prerequisite} />
       {reservation && (
         <div className="text-xs text-muted-foreground">
-          {programs?.length ? (
+          {programs?.length && showReservationDetails ? (
+            <div>
+              {reservation.status === 'mismatch' ? (
+                <>
+                  <p className="inline-flex items-center gap-1 font-semibold text-chart-4">
+                    <AlertTriangle
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Viola reserva de curso
+                  </p>
+                  <p className="mt-2">
+                    Seu curso não consta nas reservas informadas. A matrícula
+                    pode exigir autorização da coordenação para violar a
+                    reserva.
+                  </p>
+                </>
+              ) : (
+                <p>{reservation.label}</p>
+              )}
+              <p className="mt-2 font-semibold">Cursos reservados:</p>
+              <ul className="mt-1 max-h-24 space-y-1 overflow-y-auto">
+                {programs.map((program) => (
+                  <li key={program.id}>
+                    {program.code} · {program.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : programs?.length ? (
             <details>
               <summary className="cursor-pointer">
                 {reservation.status === 'mismatch' ? (

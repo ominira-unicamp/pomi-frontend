@@ -30,6 +30,9 @@ export function useScheduleGridSelection({
   }) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const dragStart = useRef<{ day: number; row: number }>(undefined)
+  const timeAxisDrag = useRef(false)
+  const movedBetweenCells = useRef(false)
   const [draggedSelection, setDraggedSelection] = useState<GridSelection>()
   const [isDragging, setIsDragging] = useState(false)
   const filterSelection = useMemo(
@@ -37,18 +40,25 @@ export function useScheduleGridSelection({
     [filterDays, filterEnd, filterStart],
   )
   const activeSelection = draggedSelection ?? filterSelection
-  const highlightedDayIndexes = draggedSelection
-    ? Array.from(
-        { length: draggedSelection.endDay - draggedSelection.startDay + 1 },
-        (_, index) => draggedSelection.startDay + index,
-      )
-    : filterDays.length
-      ? filterDays
-          .map((day) => scheduleDays.findIndex(([value]) => value === day))
-          .filter((index) => index >= 0)
-      : activeSelection
-        ? Array.from({ length: scheduleDays.length }, (_, index) => index)
-        : []
+  const highlightedDayIndexes =
+    draggedSelection && timeAxisDrag.current
+      ? filterDays.length
+        ? filterDays
+            .map((day) => scheduleDays.findIndex(([value]) => value === day))
+            .filter((index) => index >= 0)
+        : scheduleDays.map((_, index) => index)
+      : draggedSelection
+        ? Array.from(
+            { length: draggedSelection.endDay - draggedSelection.startDay + 1 },
+            (_, index) => draggedSelection.startDay + index,
+          )
+        : filterDays.length
+          ? filterDays
+              .map((day) => scheduleDays.findIndex(([value]) => value === day))
+              .filter((index) => index >= 0)
+          : activeSelection
+            ? Array.from({ length: scheduleDays.length }, (_, index) => index)
+            : []
 
   const gridPoint = (event: ReactPointerEvent<HTMLDivElement>) => {
     const element = ref.current
@@ -71,9 +81,13 @@ export function useScheduleGridSelection({
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!enabled || event.button !== 0 || event.pointerType === 'touch') return
+    if (!enabled || event.button !== 0) return
     const point = gridPoint(event)
     if (!point) return
+    timeAxisDrag.current =
+      event.clientX < (ref.current?.getBoundingClientRect().left ?? 0)
+    dragStart.current = point
+    movedBetweenCells.current = false
     event.currentTarget.setPointerCapture(event.pointerId)
     setIsDragging(true)
     setDraggedSelection({
@@ -84,14 +98,19 @@ export function useScheduleGridSelection({
     })
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!isDragging || !draggedSelection) return
+    if (!isDragging || !dragStart.current) return
     const point = gridPoint(event)
     if (!point) return
+    if (
+      point.day !== dragStart.current.day ||
+      point.row !== dragStart.current.row
+    )
+      movedBetweenCells.current = true
     setDraggedSelection({
-      startDay: Math.min(draggedSelection.startDay, point.day),
-      endDay: Math.max(draggedSelection.startDay, point.day),
-      startRow: Math.min(draggedSelection.startRow, point.row),
-      endRow: Math.max(draggedSelection.startRow, point.row + 1),
+      startDay: Math.min(dragStart.current.day, point.day),
+      endDay: Math.max(dragStart.current.day, point.day),
+      startRow: Math.min(dragStart.current.row, point.row),
+      endRow: Math.max(dragStart.current.row, point.row) + 1,
     })
   }
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -99,14 +118,25 @@ export function useScheduleGridSelection({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    const start = `${String(scheduleStartHour + draggedSelection.startRow).padStart(2, '0')}:00`
+    const end = `${String(scheduleStartHour + draggedSelection.endRow).padStart(2, '0')}:00`
+    const clearHour =
+      timeAxisDrag.current &&
+      !movedBetweenCells.current &&
+      filterStart === start &&
+      filterEnd === end
     onFilterChange({
-      days: scheduleDays
-        .slice(draggedSelection.startDay, draggedSelection.endDay + 1)
-        .map(([day]) => day),
-      start: `${String(scheduleStartHour + draggedSelection.startRow).padStart(2, '0')}:00`,
-      end: `${String(scheduleStartHour + draggedSelection.endRow).padStart(2, '0')}:00`,
+      days: timeAxisDrag.current
+        ? filterDays
+        : scheduleDays
+            .slice(draggedSelection.startDay, draggedSelection.endDay + 1)
+            .map(([day]) => day),
+      start: clearHour ? '' : start,
+      end: clearHour ? '' : end,
     })
     setDraggedSelection(undefined)
+    dragStart.current = undefined
+    timeAxisDrag.current = false
     setIsDragging(false)
   }
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -114,6 +144,8 @@ export function useScheduleGridSelection({
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
     setDraggedSelection(undefined)
+    dragStart.current = undefined
+    timeAxisDrag.current = false
     setIsDragging(false)
   }
 

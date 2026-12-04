@@ -41,6 +41,35 @@ function renderPanel(
 }
 
 describe('ClassesGuidePanel', () => {
+  it.each([
+    [
+      [],
+      'Não há turmas cadastradas para esta disciplina nas ofertas carregadas deste semestre.',
+    ],
+    [[classItem], 'Nenhuma turma atende aos filtros atuais.'],
+  ])(
+    'explains empty results using the selected course offerings',
+    (allClasses, message) => {
+      render(
+        <ClassesGuidePanel
+          courses={[]}
+          classes={[]}
+          allClasses={allClasses}
+          selectedCourseId={1}
+          meetings={[]}
+          selectedClassIds={new Set()}
+          professorEvaluationSummaries={new Map()}
+          onDispatch={vi.fn()}
+          onPreview={vi.fn()}
+        />,
+      )
+      expect(screen.getByText(message)).toBeTruthy()
+      expect(
+        Boolean(screen.queryByText(/Há turmas oferecidas para esta disciplina/)),
+      ).toBe(allClasses.length > 0)
+    },
+  )
+
   it('identifies the selected class that conflicts with a candidate', () => {
     const selected = {
       id: 20,
