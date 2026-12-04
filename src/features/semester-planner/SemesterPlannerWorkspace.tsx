@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LayoutGrid, Table2 } from 'lucide-react'
 import {
   scheduleDays as days,
+  matchesGuideCourse,
   numericId,
   selectorLabel,
 } from '@pomi/planner-domain/semester'
@@ -1091,7 +1092,7 @@ export function SemesterPlannerWorkspace({
             </Button>
           </div>
         </div>
-        <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
+        <div className="xl:flex xl:h-[calc(100svh-6.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
           <div
             className={mobileView !== 'builder' ? 'hidden xl:block' : undefined}
           >
@@ -1189,7 +1190,7 @@ export function SemesterPlannerWorkspace({
                 }
               </div>
               {guideTab === 'classes' && filters.courseId && (
-                <div className="flex items-center gap-3 border-b border-border px-3 py-2">
+                <div className="sticky top-32 z-20 flex h-14 items-center gap-3 border-b border-border bg-card px-3 xl:static">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-extrabold">
                       Turmas de{' '}
@@ -1286,6 +1287,29 @@ export function SemesterPlannerWorkspace({
                 }}
               />
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 xl:p-3">
+                {guideTab === 'classes' && !filters.courseId && (
+                  <div className="-mt-3 flex h-14 items-center border-b border-border px-3 xl:-mx-3">
+                    <div className="min-w-0 flex-1">
+                      <AutocompleteSelect
+                        ariaLabel="Escolher disciplina para filtrar turmas"
+                        value={filters.courseId}
+                        options={query.data.courses
+                          .filter((course) =>
+                            matchesGuideCourse(course, guideClassContext),
+                          )
+                          .map((course) => ({
+                            value: String(course.id),
+                            label: `${course.code} — ${course.name}`,
+                          }))}
+                        placeholder="Escolher disciplina"
+                        fitContainer
+                        onValueChange={(courseId) =>
+                          updateFilters({ courseId })
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
                 {guideTab === 'classes' ? (
                   <ClassesGuidePanel
                     canEdit={offersEditable}

@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import { Search } from 'lucide-react'
 import type {
   GuideClassContext,
   SemesterCourse,
@@ -118,20 +117,7 @@ export function ClassesFilterToolbar({
 
   return (
     <section className="mb-3 space-y-2 rounded-md border-2 border-border bg-card p-2.5 sm:rounded-lg xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:flex">
-        <label className="relative block min-w-0 flex-1">
-          <span className="sr-only">
-            Buscar {mode === 'classes' ? 'turmas' : 'disciplinas'}
-          </span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={filters.search}
-            placeholder="Buscar disciplina, turma ou professor"
-            className="h-10 w-full rounded-md border-2 border-border bg-background pr-3 pl-9 text-sm"
-            onChange={(event) => onChange({ search: event.target.value })}
-          />
-        </label>
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         <ResponsiveFilterSurface
           open={filterView !== 'results'}
           onOpenChange={(open) => setFilterView(open ? 'filters' : 'results')}
@@ -141,18 +127,13 @@ export function ClassesFilterToolbar({
               : `${appliedItems.length} filtros`
           }
           trigger={
-            <span className="[&_button]:border-border">
+            <span className="[&_button]:h-8 [&_button]:border-border [&_button]:px-3 [&_button]:text-xs">
               <FiltersButton count={appliedItems.length} />
             </span>
           }
         >
           {filterContent}
         </ResponsiveFilterSurface>
-      </div>
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-        <span className="text-xs font-extrabold text-muted-foreground">
-          Turno
-        </span>
         <div className="flex shrink-0 overflow-hidden rounded-md border-2 border-border">
           <QuickFilter
             active={filters.timePeriods.includes('morning')}
@@ -206,7 +187,7 @@ export function ClassesFilterToolbar({
           )}
         </div>
       </div>
-      {appliedItems.length > 0 && (
+      <div className="h-11">
         <AppliedFilters
           className="flex-nowrap overflow-x-auto pb-1 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:border-border [&>div]:shadow-none [&>div>button]:border-border"
           items={appliedItems}
@@ -216,7 +197,7 @@ export function ClassesFilterToolbar({
             for (const item of appliedItems) clearFilter(item.key as FilterKey)
           }}
         />
-      )}
+      </div>
     </section>
   )
 }
@@ -249,7 +230,7 @@ function QuickFilter({
       <Button
         className={
           segmented
-            ? 'shrink-0 rounded-none border-0 shadow-none hover:translate-x-0 hover:translate-y-0 hover:shadow-none'
+            ? 'h-7 shrink-0 rounded-none border-0 shadow-none hover:translate-x-0 hover:translate-y-0 hover:shadow-none'
             : 'shrink-0 border-border'
         }
         size="sm"
