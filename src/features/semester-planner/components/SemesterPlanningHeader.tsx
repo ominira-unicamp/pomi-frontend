@@ -49,8 +49,6 @@ export function SemesterPlanningHeader({
   onExport,
   canExport = false,
   canEditOffers = true,
-  onRefreshOffers,
-  refreshingOffers = false,
 }: {
   name: string
   planningId: string
@@ -69,8 +67,6 @@ export function SemesterPlanningHeader({
   onRename: () => void
   onRemove: () => void
   onExport?: () => void
-  onRefreshOffers?: () => void
-  refreshingOffers?: boolean
   canEditOffers?: boolean
   canExport?: boolean
 }) {
@@ -110,16 +106,6 @@ export function SemesterPlanningHeader({
                 </option>
               ))}
             </select>
-          )}
-          {onRefreshOffers && (
-            <Button
-              className="hidden sm:inline-flex"
-              variant="outline"
-              disabled={refreshingOffers}
-              onClick={onRefreshOffers}
-            >
-              Atualizar ofertas
-            </Button>
           )}
           {planningId === 'rascunho' && (
             <Button

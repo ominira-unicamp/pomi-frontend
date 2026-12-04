@@ -9,84 +9,129 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TaxonomiaRouteImport } from './routes/taxonomia'
-import { Route as SobreRouteImport } from './routes/sobre'
-import { Route as SituacaoDoCursoRouteImport } from './routes/situacao-do-curso'
-import { Route as PrivacidadeRouteImport } from './routes/privacidade'
-import { Route as PlanejamentosDeCurriculoRouteImport } from './routes/planejamentos-de-curriculo'
-import { Route as PessoasRouteImport } from './routes/pessoas'
-import { Route as PerfilRouteImport } from './routes/perfil'
-import { Route as MinhasSolicitacoesRouteImport } from './routes/minhas-solicitacoes'
-import { Route as MeusGruposRouteImport } from './routes/meus-grupos'
-import { Route as GruposRouteImport } from './routes/grupos'
-import { Route as EventosRouteImport } from './routes/eventos'
-import { Route as EditaisDeIntercambioRouteImport } from './routes/editais-de-intercambio'
-import { Route as DisciplinasRouteImport } from './routes/disciplinas'
-import { Route as CursosRouteImport } from './routes/cursos'
-import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as DesignSystemRouteImport } from './routes/[_]design-system'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TaxonomiaIndexRouteImport } from './routes/taxonomia.index'
-import { Route as PlanejamentosDeSemestreIndexRouteImport } from './routes/planejamentos-de-semestre.index'
-import { Route as PlanejamentosDeCurriculoIndexRouteImport } from './routes/planejamentos-de-curriculo.index'
-import { Route as PerfilIndexRouteImport } from './routes/perfil.index'
-import { Route as MeusGruposIndexRouteImport } from './routes/meus-grupos.index'
-import { Route as GruposIndexRouteImport } from './routes/grupos.index'
-import { Route as EventosIndexRouteImport } from './routes/eventos.index'
-import { Route as DisciplinasIndexRouteImport } from './routes/disciplinas.index'
-import { Route as CursosIndexRouteImport } from './routes/cursos.index'
-import { Route as TaxonomiaOrganizarRouteImport } from './routes/taxonomia.organizar'
-import { Route as PlanejamentosDeSemestreNovoRouteImport } from './routes/planejamentos-de-semestre.novo'
-import { Route as PlanejamentosDeSemestrePlanejamentoIdRouteImport } from './routes/planejamentos-de-semestre.$planejamentoId'
-import { Route as PlanejamentosDeCurriculoNovoRouteImport } from './routes/planejamentos-de-curriculo.novo'
-import { Route as PlanejamentosDeCurriculoPlanejamentoIdRouteImport } from './routes/planejamentos-de-curriculo.$planejamentoId'
-import { Route as PerfisPublicIdRouteImport } from './routes/perfis.$publicId'
-import { Route as PerfilSolicitacoesRouteImport } from './routes/perfil.solicitacoes'
-import { Route as PerfilAmigosRouteImport } from './routes/perfil.amigos'
-import { Route as MeusGruposGroupIdRouteImport } from './routes/meus-grupos.$groupId'
-import { Route as GruposNovoRouteImport } from './routes/grupos.novo'
-import { Route as GruposGroupIdRouteImport } from './routes/grupos.$groupId'
-import { Route as EventosEventIdRouteImport } from './routes/eventos.$eventId'
-import { Route as EditaisDeIntercambioConfiguracoesRouteImport } from './routes/editais-de-intercambio_.configuracoes'
-import { Route as DisciplinasCourseIdRouteImport } from './routes/disciplinas.$courseId'
-import { Route as CursosProgramIdRouteImport } from './routes/cursos.$programId'
+import { Route as DesignSystemRouteImport } from './routes/[_]design-system'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
+import { Route as CursosRouteImport } from './routes/cursos'
+import { Route as DisciplinasRouteImport } from './routes/disciplinas'
+import { Route as EditaisDeIntercambioRouteImport } from './routes/editais-de-intercambio'
+import { Route as EventosRouteImport } from './routes/eventos'
+import { Route as GruposRouteImport } from './routes/grupos'
+import { Route as MeusGruposRouteImport } from './routes/meus-grupos'
+import { Route as MinhasSolicitacoesRouteImport } from './routes/minhas-solicitacoes'
+import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as PessoasRouteImport } from './routes/pessoas'
+import { Route as PlanejamentosDeCurriculoRouteImport } from './routes/planejamentos-de-curriculo'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as SituacaoDoCursoRouteImport } from './routes/situacao-do-curso'
+import { Route as SobreRouteImport } from './routes/sobre'
+import { Route as TaxonomiaRouteImport } from './routes/taxonomia'
 import { Route as AdminFeedbacksRouteImport } from './routes/admin.feedbacks'
-import { Route as TaxonomiaTagsTagIdRouteImport } from './routes/taxonomia.tags.$tagId'
-import { Route as PlanejamentosDeSemestreCompartilhadoShareIdRouteImport } from './routes/planejamentos-de-semestre.compartilhado.$shareId'
+import { Route as CursosIndexRouteImport } from './routes/cursos.index'
+import { Route as CursosProgramIdRouteImport } from './routes/cursos.$programId'
+import { Route as DisciplinasIndexRouteImport } from './routes/disciplinas.index'
+import { Route as DisciplinasCourseIdRouteImport } from './routes/disciplinas.$courseId'
+import { Route as EditaisDeIntercambioConfiguracoesRouteImport } from './routes/editais-de-intercambio_.configuracoes'
+import { Route as EventosIndexRouteImport } from './routes/eventos.index'
+import { Route as EventosEventIdRouteImport } from './routes/eventos.$eventId'
+import { Route as GruposIndexRouteImport } from './routes/grupos.index'
+import { Route as GruposGroupIdRouteImport } from './routes/grupos.$groupId'
+import { Route as GruposNovoRouteImport } from './routes/grupos.novo'
+import { Route as MeusGruposIndexRouteImport } from './routes/meus-grupos.index'
+import { Route as MeusGruposGroupIdRouteImport } from './routes/meus-grupos.$groupId'
+import { Route as PerfilIndexRouteImport } from './routes/perfil.index'
+import { Route as PerfilAmigosRouteImport } from './routes/perfil.amigos'
+import { Route as PerfilSolicitacoesRouteImport } from './routes/perfil.solicitacoes'
+import { Route as PerfisPublicIdRouteImport } from './routes/perfis.$publicId'
+import { Route as PlanejamentosDeCurriculoIndexRouteImport } from './routes/planejamentos-de-curriculo.index'
+import { Route as PlanejamentosDeCurriculoPlanejamentoIdRouteImport } from './routes/planejamentos-de-curriculo.$planejamentoId'
+import { Route as PlanejamentosDeCurriculoNovoRouteImport } from './routes/planejamentos-de-curriculo.novo'
+import { Route as PlanejamentosDeSemestreIndexRouteImport } from './routes/planejamentos-de-semestre.index'
+import { Route as PlanejamentosDeSemestrePlanejamentoIdRouteImport } from './routes/planejamentos-de-semestre.$planejamentoId'
+import { Route as PlanejamentosDeSemestreNovoRouteImport } from './routes/planejamentos-de-semestre.novo'
+import { Route as TaxonomiaIndexRouteImport } from './routes/taxonomia.index'
+import { Route as TaxonomiaOrganizarRouteImport } from './routes/taxonomia.organizar'
 import { Route as GruposGroupIdGerenciarRouteImport } from './routes/grupos.$groupId_.gerenciar'
+import { Route as PlanejamentosDeSemestreCompartilhadoShareIdRouteImport } from './routes/planejamentos-de-semestre.compartilhado.$shareId'
+import { Route as TaxonomiaTagsTagIdRouteImport } from './routes/taxonomia.tags.$tagId'
 import { Route as GruposGroupIdGerenciarIndexRouteImport } from './routes/grupos.$groupId_.gerenciar.index'
-import { Route as GruposGroupIdGerenciarPessoasRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas'
-import { Route as GruposGroupIdGerenciarPerfilRouteImport } from './routes/grupos.$groupId_.gerenciar.perfil'
-import { Route as GruposGroupIdGerenciarEventosRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos'
 import { Route as GruposGroupIdGerenciarAcessosRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos'
-import { Route as GruposGroupIdGerenciarPessoasConvidarRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.convidar'
-import { Route as GruposGroupIdGerenciarPessoasMembershipIdRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.$membershipId'
-import { Route as GruposGroupIdGerenciarEventosNovoRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.novo'
-import { Route as GruposGroupIdGerenciarEventosEventIdRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.$eventId'
-import { Route as GruposGroupIdGerenciarAcessosNovaRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos_.nova'
+import { Route as GruposGroupIdGerenciarEventosRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos'
+import { Route as GruposGroupIdGerenciarPerfilRouteImport } from './routes/grupos.$groupId_.gerenciar.perfil'
+import { Route as GruposGroupIdGerenciarPessoasRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas'
 import { Route as GruposGroupIdGerenciarAcessosRoleIdRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos_.$roleId'
-import { Route as GruposGroupIdGerenciarEventosEventIdEditarRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.$eventId_.editar'
+import { Route as GruposGroupIdGerenciarAcessosNovaRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos_.nova'
+import { Route as GruposGroupIdGerenciarEventosEventIdRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.$eventId'
+import { Route as GruposGroupIdGerenciarEventosNovoRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.novo'
+import { Route as GruposGroupIdGerenciarPessoasMembershipIdRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.$membershipId'
+import { Route as GruposGroupIdGerenciarPessoasConvidarRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.convidar'
 import { Route as GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos_.atribuicoes.$membershipId'
+import { Route as GruposGroupIdGerenciarEventosEventIdEditarRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.$eventId_.editar'
 
-const TaxonomiaRoute = TaxonomiaRouteImport.update({
-  id: '/taxonomia',
-  path: '/taxonomia',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SobreRoute = SobreRouteImport.update({
-  id: '/sobre',
-  path: '/sobre',
+const DesignSystemRoute = DesignSystemRouteImport.update({
+  id: '/_design-system',
+  path: '/_design-system',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SituacaoDoCursoRoute = SituacaoDoCursoRouteImport.update({
-  id: '/situacao-do-curso',
-  path: '/situacao-do-curso',
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrivacidadeRoute = PrivacidadeRouteImport.update({
-  id: '/privacidade',
-  path: '/privacidade',
+const BoasVindasRoute = BoasVindasRouteImport.update({
+  id: '/boas-vindas',
+  path: '/boas-vindas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CursosRoute = CursosRouteImport.update({
+  id: '/cursos',
+  path: '/cursos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisciplinasRoute = DisciplinasRouteImport.update({
+  id: '/disciplinas',
+  path: '/disciplinas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EditaisDeIntercambioRoute = EditaisDeIntercambioRouteImport.update({
+  id: '/editais-de-intercambio',
+  path: '/editais-de-intercambio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventosRoute = EventosRouteImport.update({
+  id: '/eventos',
+  path: '/eventos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GruposRoute = GruposRouteImport.update({
+  id: '/grupos',
+  path: '/grupos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeusGruposRoute = MeusGruposRouteImport.update({
+  id: '/meus-grupos',
+  path: '/meus-grupos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MinhasSolicitacoesRoute = MinhasSolicitacoesRouteImport.update({
+  id: '/minhas-solicitacoes',
+  path: '/minhas-solicitacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerfilRoute = PerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PessoasRoute = PessoasRouteImport.update({
+  id: '/pessoas',
+  path: '/pessoas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanejamentosDeCurriculoRoute =
@@ -95,139 +140,116 @@ const PlanejamentosDeCurriculoRoute =
     path: '/planejamentos-de-curriculo',
     getParentRoute: () => rootRouteImport,
   } as any)
-const PessoasRoute = PessoasRouteImport.update({
-  id: '/pessoas',
-  path: '/pessoas',
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PerfilRoute = PerfilRouteImport.update({
-  id: '/perfil',
-  path: '/perfil',
+const SituacaoDoCursoRoute = SituacaoDoCursoRouteImport.update({
+  id: '/situacao-do-curso',
+  path: '/situacao-do-curso',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MinhasSolicitacoesRoute = MinhasSolicitacoesRouteImport.update({
-  id: '/minhas-solicitacoes',
-  path: '/minhas-solicitacoes',
+const SobreRoute = SobreRouteImport.update({
+  id: '/sobre',
+  path: '/sobre',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MeusGruposRoute = MeusGruposRouteImport.update({
-  id: '/meus-grupos',
-  path: '/meus-grupos',
+const TaxonomiaRoute = TaxonomiaRouteImport.update({
+  id: '/taxonomia',
+  path: '/taxonomia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GruposRoute = GruposRouteImport.update({
-  id: '/grupos',
-  path: '/grupos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventosRoute = EventosRouteImport.update({
-  id: '/eventos',
-  path: '/eventos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EditaisDeIntercambioRoute = EditaisDeIntercambioRouteImport.update({
-  id: '/editais-de-intercambio',
-  path: '/editais-de-intercambio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DisciplinasRoute = DisciplinasRouteImport.update({
-  id: '/disciplinas',
-  path: '/disciplinas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CursosRoute = CursosRouteImport.update({
-  id: '/cursos',
-  path: '/cursos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BoasVindasRoute = BoasVindasRouteImport.update({
-  id: '/boas-vindas',
-  path: '/boas-vindas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DesignSystemRoute = DesignSystemRouteImport.update({
-  id: '/_design-system',
-  path: '/_design-system',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TaxonomiaIndexRoute = TaxonomiaIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TaxonomiaRoute,
-} as any)
-const PlanejamentosDeSemestreIndexRoute =
-  PlanejamentosDeSemestreIndexRouteImport.update({
-    id: '/planejamentos-de-semestre/',
-    path: '/planejamentos-de-semestre/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const PlanejamentosDeCurriculoIndexRoute =
-  PlanejamentosDeCurriculoIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => PlanejamentosDeCurriculoRoute,
-  } as any)
-const PerfilIndexRoute = PerfilIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => PerfilRoute,
-} as any)
-const MeusGruposIndexRoute = MeusGruposIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MeusGruposRoute,
-} as any)
-const GruposIndexRoute = GruposIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => GruposRoute,
-} as any)
-const EventosIndexRoute = EventosIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => EventosRoute,
-} as any)
-const DisciplinasIndexRoute = DisciplinasIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => DisciplinasRoute,
+const AdminFeedbacksRoute = AdminFeedbacksRouteImport.update({
+  id: '/feedbacks',
+  path: '/feedbacks',
+  getParentRoute: () => AdminRoute,
 } as any)
 const CursosIndexRoute = CursosIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => CursosRoute,
 } as any)
-const TaxonomiaOrganizarRoute = TaxonomiaOrganizarRouteImport.update({
-  id: '/organizar',
-  path: '/organizar',
-  getParentRoute: () => TaxonomiaRoute,
+const CursosProgramIdRoute = CursosProgramIdRouteImport.update({
+  id: '/$programId',
+  path: '/$programId',
+  getParentRoute: () => CursosRoute,
 } as any)
-const PlanejamentosDeSemestreNovoRoute =
-  PlanejamentosDeSemestreNovoRouteImport.update({
-    id: '/planejamentos-de-semestre/novo',
-    path: '/planejamentos-de-semestre/novo',
+const DisciplinasIndexRoute = DisciplinasIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DisciplinasRoute,
+} as any)
+const DisciplinasCourseIdRoute = DisciplinasCourseIdRouteImport.update({
+  id: '/$courseId',
+  path: '/$courseId',
+  getParentRoute: () => DisciplinasRoute,
+} as any)
+const EditaisDeIntercambioConfiguracoesRoute =
+  EditaisDeIntercambioConfiguracoesRouteImport.update({
+    id: '/editais-de-intercambio_/configuracoes',
+    path: '/editais-de-intercambio/configuracoes',
     getParentRoute: () => rootRouteImport,
   } as any)
-const PlanejamentosDeSemestrePlanejamentoIdRoute =
-  PlanejamentosDeSemestrePlanejamentoIdRouteImport.update({
-    id: '/planejamentos-de-semestre/$planejamentoId',
-    path: '/planejamentos-de-semestre/$planejamentoId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const PlanejamentosDeCurriculoNovoRoute =
-  PlanejamentosDeCurriculoNovoRouteImport.update({
-    id: '/novo',
-    path: '/novo',
+const EventosIndexRoute = EventosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EventosRoute,
+} as any)
+const EventosEventIdRoute = EventosEventIdRouteImport.update({
+  id: '/$eventId',
+  path: '/$eventId',
+  getParentRoute: () => EventosRoute,
+} as any)
+const GruposIndexRoute = GruposIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GruposRoute,
+} as any)
+const GruposGroupIdRoute = GruposGroupIdRouteImport.update({
+  id: '/$groupId',
+  path: '/$groupId',
+  getParentRoute: () => GruposRoute,
+} as any)
+const GruposNovoRoute = GruposNovoRouteImport.update({
+  id: '/novo',
+  path: '/novo',
+  getParentRoute: () => GruposRoute,
+} as any)
+const MeusGruposIndexRoute = MeusGruposIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MeusGruposRoute,
+} as any)
+const MeusGruposGroupIdRoute = MeusGruposGroupIdRouteImport.update({
+  id: '/$groupId',
+  path: '/$groupId',
+  getParentRoute: () => MeusGruposRoute,
+} as any)
+const PerfilIndexRoute = PerfilIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PerfilRoute,
+} as any)
+const PerfilAmigosRoute = PerfilAmigosRouteImport.update({
+  id: '/amigos',
+  path: '/amigos',
+  getParentRoute: () => PerfilRoute,
+} as any)
+const PerfilSolicitacoesRoute = PerfilSolicitacoesRouteImport.update({
+  id: '/solicitacoes',
+  path: '/solicitacoes',
+  getParentRoute: () => PerfilRoute,
+} as any)
+const PerfisPublicIdRoute = PerfisPublicIdRouteImport.update({
+  id: '/perfis/$publicId',
+  path: '/perfis/$publicId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanejamentosDeCurriculoIndexRoute =
+  PlanejamentosDeCurriculoIndexRouteImport.update({
+    id: '/',
+    path: '/',
     getParentRoute: () => PlanejamentosDeCurriculoRoute,
   } as any)
 const PlanejamentosDeCurriculoPlanejamentoIdRoute =
@@ -236,66 +258,44 @@ const PlanejamentosDeCurriculoPlanejamentoIdRoute =
     path: '/$planejamentoId',
     getParentRoute: () => PlanejamentosDeCurriculoRoute,
   } as any)
-const PerfisPublicIdRoute = PerfisPublicIdRouteImport.update({
-  id: '/perfis/$publicId',
-  path: '/perfis/$publicId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PerfilSolicitacoesRoute = PerfilSolicitacoesRouteImport.update({
-  id: '/solicitacoes',
-  path: '/solicitacoes',
-  getParentRoute: () => PerfilRoute,
-} as any)
-const PerfilAmigosRoute = PerfilAmigosRouteImport.update({
-  id: '/amigos',
-  path: '/amigos',
-  getParentRoute: () => PerfilRoute,
-} as any)
-const MeusGruposGroupIdRoute = MeusGruposGroupIdRouteImport.update({
-  id: '/$groupId',
-  path: '/$groupId',
-  getParentRoute: () => MeusGruposRoute,
-} as any)
-const GruposNovoRoute = GruposNovoRouteImport.update({
-  id: '/novo',
-  path: '/novo',
-  getParentRoute: () => GruposRoute,
-} as any)
-const GruposGroupIdRoute = GruposGroupIdRouteImport.update({
-  id: '/$groupId',
-  path: '/$groupId',
-  getParentRoute: () => GruposRoute,
-} as any)
-const EventosEventIdRoute = EventosEventIdRouteImport.update({
-  id: '/$eventId',
-  path: '/$eventId',
-  getParentRoute: () => EventosRoute,
-} as any)
-const EditaisDeIntercambioConfiguracoesRoute =
-  EditaisDeIntercambioConfiguracoesRouteImport.update({
-    id: '/editais-de-intercambio_/configuracoes',
-    path: '/editais-de-intercambio/configuracoes',
+const PlanejamentosDeCurriculoNovoRoute =
+  PlanejamentosDeCurriculoNovoRouteImport.update({
+    id: '/novo',
+    path: '/novo',
+    getParentRoute: () => PlanejamentosDeCurriculoRoute,
+  } as any)
+const PlanejamentosDeSemestreIndexRoute =
+  PlanejamentosDeSemestreIndexRouteImport.update({
+    id: '/planejamentos-de-semestre/',
+    path: '/planejamentos-de-semestre/',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DisciplinasCourseIdRoute = DisciplinasCourseIdRouteImport.update({
-  id: '/$courseId',
-  path: '/$courseId',
-  getParentRoute: () => DisciplinasRoute,
-} as any)
-const CursosProgramIdRoute = CursosProgramIdRouteImport.update({
-  id: '/$programId',
-  path: '/$programId',
-  getParentRoute: () => CursosRoute,
-} as any)
-const AdminFeedbacksRoute = AdminFeedbacksRouteImport.update({
-  id: '/feedbacks',
-  path: '/feedbacks',
-  getParentRoute: () => AdminRoute,
-} as any)
-const TaxonomiaTagsTagIdRoute = TaxonomiaTagsTagIdRouteImport.update({
-  id: '/tags/$tagId',
-  path: '/tags/$tagId',
+const PlanejamentosDeSemestrePlanejamentoIdRoute =
+  PlanejamentosDeSemestrePlanejamentoIdRouteImport.update({
+    id: '/planejamentos-de-semestre/$planejamentoId',
+    path: '/planejamentos-de-semestre/$planejamentoId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PlanejamentosDeSemestreNovoRoute =
+  PlanejamentosDeSemestreNovoRouteImport.update({
+    id: '/planejamentos-de-semestre/novo',
+    path: '/planejamentos-de-semestre/novo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const TaxonomiaIndexRoute = TaxonomiaIndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => TaxonomiaRoute,
+} as any)
+const TaxonomiaOrganizarRoute = TaxonomiaOrganizarRouteImport.update({
+  id: '/organizar',
+  path: '/organizar',
+  getParentRoute: () => TaxonomiaRoute,
+} as any)
+const GruposGroupIdGerenciarRoute = GruposGroupIdGerenciarRouteImport.update({
+  id: '/$groupId_/gerenciar',
+  path: '/$groupId/gerenciar',
+  getParentRoute: () => GruposRoute,
 } as any)
 const PlanejamentosDeSemestreCompartilhadoShareIdRoute =
   PlanejamentosDeSemestreCompartilhadoShareIdRouteImport.update({
@@ -303,33 +303,15 @@ const PlanejamentosDeSemestreCompartilhadoShareIdRoute =
     path: '/planejamentos-de-semestre/compartilhado/$shareId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const GruposGroupIdGerenciarRoute = GruposGroupIdGerenciarRouteImport.update({
-  id: '/$groupId_/gerenciar',
-  path: '/$groupId/gerenciar',
-  getParentRoute: () => GruposRoute,
+const TaxonomiaTagsTagIdRoute = TaxonomiaTagsTagIdRouteImport.update({
+  id: '/tags/$tagId',
+  path: '/tags/$tagId',
+  getParentRoute: () => TaxonomiaRoute,
 } as any)
 const GruposGroupIdGerenciarIndexRoute =
   GruposGroupIdGerenciarIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => GruposGroupIdGerenciarRoute,
-  } as any)
-const GruposGroupIdGerenciarPessoasRoute =
-  GruposGroupIdGerenciarPessoasRouteImport.update({
-    id: '/pessoas',
-    path: '/pessoas',
-    getParentRoute: () => GruposGroupIdGerenciarRoute,
-  } as any)
-const GruposGroupIdGerenciarPerfilRoute =
-  GruposGroupIdGerenciarPerfilRouteImport.update({
-    id: '/perfil',
-    path: '/perfil',
-    getParentRoute: () => GruposGroupIdGerenciarRoute,
-  } as any)
-const GruposGroupIdGerenciarEventosRoute =
-  GruposGroupIdGerenciarEventosRouteImport.update({
-    id: '/eventos',
-    path: '/eventos',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
 const GruposGroupIdGerenciarAcessosRoute =
@@ -338,34 +320,22 @@ const GruposGroupIdGerenciarAcessosRoute =
     path: '/acessos',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
-const GruposGroupIdGerenciarPessoasConvidarRoute =
-  GruposGroupIdGerenciarPessoasConvidarRouteImport.update({
-    id: '/pessoas_/convidar',
-    path: '/pessoas/convidar',
+const GruposGroupIdGerenciarEventosRoute =
+  GruposGroupIdGerenciarEventosRouteImport.update({
+    id: '/eventos',
+    path: '/eventos',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
-const GruposGroupIdGerenciarPessoasMembershipIdRoute =
-  GruposGroupIdGerenciarPessoasMembershipIdRouteImport.update({
-    id: '/pessoas_/$membershipId',
-    path: '/pessoas/$membershipId',
+const GruposGroupIdGerenciarPerfilRoute =
+  GruposGroupIdGerenciarPerfilRouteImport.update({
+    id: '/perfil',
+    path: '/perfil',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
-const GruposGroupIdGerenciarEventosNovoRoute =
-  GruposGroupIdGerenciarEventosNovoRouteImport.update({
-    id: '/eventos_/novo',
-    path: '/eventos/novo',
-    getParentRoute: () => GruposGroupIdGerenciarRoute,
-  } as any)
-const GruposGroupIdGerenciarEventosEventIdRoute =
-  GruposGroupIdGerenciarEventosEventIdRouteImport.update({
-    id: '/eventos_/$eventId',
-    path: '/eventos/$eventId',
-    getParentRoute: () => GruposGroupIdGerenciarRoute,
-  } as any)
-const GruposGroupIdGerenciarAcessosNovaRoute =
-  GruposGroupIdGerenciarAcessosNovaRouteImport.update({
-    id: '/acessos_/nova',
-    path: '/acessos/nova',
+const GruposGroupIdGerenciarPessoasRoute =
+  GruposGroupIdGerenciarPessoasRouteImport.update({
+    id: '/pessoas',
+    path: '/pessoas',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
 const GruposGroupIdGerenciarAcessosRoleIdRoute =
@@ -374,16 +344,46 @@ const GruposGroupIdGerenciarAcessosRoleIdRoute =
     path: '/acessos/$roleId',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
-const GruposGroupIdGerenciarEventosEventIdEditarRoute =
-  GruposGroupIdGerenciarEventosEventIdEditarRouteImport.update({
-    id: '/eventos_/$eventId_/editar',
-    path: '/eventos/$eventId/editar',
+const GruposGroupIdGerenciarAcessosNovaRoute =
+  GruposGroupIdGerenciarAcessosNovaRouteImport.update({
+    id: '/acessos_/nova',
+    path: '/acessos/nova',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
+const GruposGroupIdGerenciarEventosEventIdRoute =
+  GruposGroupIdGerenciarEventosEventIdRouteImport.update({
+    id: '/eventos_/$eventId',
+    path: '/eventos/$eventId',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
+const GruposGroupIdGerenciarEventosNovoRoute =
+  GruposGroupIdGerenciarEventosNovoRouteImport.update({
+    id: '/eventos_/novo',
+    path: '/eventos/novo',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
+const GruposGroupIdGerenciarPessoasMembershipIdRoute =
+  GruposGroupIdGerenciarPessoasMembershipIdRouteImport.update({
+    id: '/pessoas_/$membershipId',
+    path: '/pessoas/$membershipId',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
+const GruposGroupIdGerenciarPessoasConvidarRoute =
+  GruposGroupIdGerenciarPessoasConvidarRouteImport.update({
+    id: '/pessoas_/convidar',
+    path: '/pessoas/convidar',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
 const GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute =
   GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRouteImport.update({
     id: '/acessos_/atribuicoes/$membershipId',
     path: '/acessos/atribuicoes/$membershipId',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
+const GruposGroupIdGerenciarEventosEventIdEditarRoute =
+  GruposGroupIdGerenciarEventosEventIdEditarRouteImport.update({
+    id: '/eventos_/$eventId_/editar',
+    path: '/eventos/$eventId/editar',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
 
@@ -429,7 +429,7 @@ export interface FileRoutesByFullPath {
   '/meus-grupos/': typeof MeusGruposIndexRoute
   '/perfil/': typeof PerfilIndexRoute
   '/planejamentos-de-curriculo/': typeof PlanejamentosDeCurriculoIndexRoute
-  '/planejamentos-de-semestre': typeof PlanejamentosDeSemestreIndexRoute
+  '/planejamentos-de-semestre/': typeof PlanejamentosDeSemestreIndexRoute
   '/taxonomia/': typeof TaxonomiaIndexRoute
   '/grupos/$groupId/gerenciar': typeof GruposGroupIdGerenciarRouteWithChildren
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
@@ -606,7 +606,7 @@ export interface FileRouteTypes {
     | '/meus-grupos/'
     | '/perfil/'
     | '/planejamentos-de-curriculo/'
-    | '/planejamentos-de-semestre'
+    | '/planejamentos-de-semestre/'
     | '/taxonomia/'
     | '/grupos/$groupId/gerenciar'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
@@ -768,116 +768,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/taxonomia': {
-      id: '/taxonomia'
-      path: '/taxonomia'
-      fullPath: '/taxonomia'
-      preLoaderRoute: typeof TaxonomiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sobre': {
-      id: '/sobre'
-      path: '/sobre'
-      fullPath: '/sobre'
-      preLoaderRoute: typeof SobreRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/situacao-do-curso': {
-      id: '/situacao-do-curso'
-      path: '/situacao-do-curso'
-      fullPath: '/situacao-do-curso'
-      preLoaderRoute: typeof SituacaoDoCursoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacidade': {
-      id: '/privacidade'
-      path: '/privacidade'
-      fullPath: '/privacidade'
-      preLoaderRoute: typeof PrivacidadeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/planejamentos-de-curriculo': {
-      id: '/planejamentos-de-curriculo'
-      path: '/planejamentos-de-curriculo'
-      fullPath: '/planejamentos-de-curriculo'
-      preLoaderRoute: typeof PlanejamentosDeCurriculoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pessoas': {
-      id: '/pessoas'
-      path: '/pessoas'
-      fullPath: '/pessoas'
-      preLoaderRoute: typeof PessoasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/perfil': {
-      id: '/perfil'
-      path: '/perfil'
-      fullPath: '/perfil'
-      preLoaderRoute: typeof PerfilRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/minhas-solicitacoes': {
-      id: '/minhas-solicitacoes'
-      path: '/minhas-solicitacoes'
-      fullPath: '/minhas-solicitacoes'
-      preLoaderRoute: typeof MinhasSolicitacoesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/meus-grupos': {
-      id: '/meus-grupos'
-      path: '/meus-grupos'
-      fullPath: '/meus-grupos'
-      preLoaderRoute: typeof MeusGruposRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/grupos': {
-      id: '/grupos'
-      path: '/grupos'
-      fullPath: '/grupos'
-      preLoaderRoute: typeof GruposRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/eventos': {
-      id: '/eventos'
-      path: '/eventos'
-      fullPath: '/eventos'
-      preLoaderRoute: typeof EventosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/editais-de-intercambio': {
-      id: '/editais-de-intercambio'
-      path: '/editais-de-intercambio'
-      fullPath: '/editais-de-intercambio'
-      preLoaderRoute: typeof EditaisDeIntercambioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/disciplinas': {
-      id: '/disciplinas'
-      path: '/disciplinas'
-      fullPath: '/disciplinas'
-      preLoaderRoute: typeof DisciplinasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cursos': {
-      id: '/cursos'
-      path: '/cursos'
-      fullPath: '/cursos'
-      preLoaderRoute: typeof CursosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/boas-vindas': {
-      id: '/boas-vindas'
-      path: '/boas-vindas'
-      fullPath: '/boas-vindas'
-      preLoaderRoute: typeof BoasVindasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_design-system': {
@@ -887,68 +782,124 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DesignSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/taxonomia/': {
-      id: '/taxonomia/'
-      path: '/'
-      fullPath: '/taxonomia/'
-      preLoaderRoute: typeof TaxonomiaIndexRouteImport
-      parentRoute: typeof TaxonomiaRoute
-    }
-    '/planejamentos-de-semestre/': {
-      id: '/planejamentos-de-semestre/'
-      path: '/planejamentos-de-semestre'
-      fullPath: '/planejamentos-de-semestre'
-      preLoaderRoute: typeof PlanejamentosDeSemestreIndexRouteImport
+    '/boas-vindas': {
+      id: '/boas-vindas'
+      path: '/boas-vindas'
+      fullPath: '/boas-vindas'
+      preLoaderRoute: typeof BoasVindasRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/planejamentos-de-curriculo/': {
-      id: '/planejamentos-de-curriculo/'
-      path: '/'
-      fullPath: '/planejamentos-de-curriculo/'
-      preLoaderRoute: typeof PlanejamentosDeCurriculoIndexRouteImport
-      parentRoute: typeof PlanejamentosDeCurriculoRoute
+    '/cursos': {
+      id: '/cursos'
+      path: '/cursos'
+      fullPath: '/cursos'
+      preLoaderRoute: typeof CursosRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/perfil/': {
-      id: '/perfil/'
-      path: '/'
-      fullPath: '/perfil/'
-      preLoaderRoute: typeof PerfilIndexRouteImport
-      parentRoute: typeof PerfilRoute
+    '/disciplinas': {
+      id: '/disciplinas'
+      path: '/disciplinas'
+      fullPath: '/disciplinas'
+      preLoaderRoute: typeof DisciplinasRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/meus-grupos/': {
-      id: '/meus-grupos/'
-      path: '/'
-      fullPath: '/meus-grupos/'
-      preLoaderRoute: typeof MeusGruposIndexRouteImport
-      parentRoute: typeof MeusGruposRoute
+    '/editais-de-intercambio': {
+      id: '/editais-de-intercambio'
+      path: '/editais-de-intercambio'
+      fullPath: '/editais-de-intercambio'
+      preLoaderRoute: typeof EditaisDeIntercambioRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/grupos/': {
-      id: '/grupos/'
-      path: '/'
-      fullPath: '/grupos/'
-      preLoaderRoute: typeof GruposIndexRouteImport
-      parentRoute: typeof GruposRoute
+    '/eventos': {
+      id: '/eventos'
+      path: '/eventos'
+      fullPath: '/eventos'
+      preLoaderRoute: typeof EventosRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/eventos/': {
-      id: '/eventos/'
-      path: '/'
-      fullPath: '/eventos/'
-      preLoaderRoute: typeof EventosIndexRouteImport
-      parentRoute: typeof EventosRoute
+    '/grupos': {
+      id: '/grupos'
+      path: '/grupos'
+      fullPath: '/grupos'
+      preLoaderRoute: typeof GruposRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/disciplinas/': {
-      id: '/disciplinas/'
-      path: '/'
-      fullPath: '/disciplinas/'
-      preLoaderRoute: typeof DisciplinasIndexRouteImport
-      parentRoute: typeof DisciplinasRoute
+    '/meus-grupos': {
+      id: '/meus-grupos'
+      path: '/meus-grupos'
+      fullPath: '/meus-grupos'
+      preLoaderRoute: typeof MeusGruposRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/minhas-solicitacoes': {
+      id: '/minhas-solicitacoes'
+      path: '/minhas-solicitacoes'
+      fullPath: '/minhas-solicitacoes'
+      preLoaderRoute: typeof MinhasSolicitacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perfil': {
+      id: '/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pessoas': {
+      id: '/pessoas'
+      path: '/pessoas'
+      fullPath: '/pessoas'
+      preLoaderRoute: typeof PessoasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planejamentos-de-curriculo': {
+      id: '/planejamentos-de-curriculo'
+      path: '/planejamentos-de-curriculo'
+      fullPath: '/planejamentos-de-curriculo'
+      preLoaderRoute: typeof PlanejamentosDeCurriculoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/situacao-do-curso': {
+      id: '/situacao-do-curso'
+      path: '/situacao-do-curso'
+      fullPath: '/situacao-do-curso'
+      preLoaderRoute: typeof SituacaoDoCursoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sobre': {
+      id: '/sobre'
+      path: '/sobre'
+      fullPath: '/sobre'
+      preLoaderRoute: typeof SobreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/taxonomia': {
+      id: '/taxonomia'
+      path: '/taxonomia'
+      fullPath: '/taxonomia'
+      preLoaderRoute: typeof TaxonomiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/feedbacks': {
+      id: '/admin/feedbacks'
+      path: '/feedbacks'
+      fullPath: '/admin/feedbacks'
+      preLoaderRoute: typeof AdminFeedbacksRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/cursos/': {
       id: '/cursos/'
@@ -957,74 +908,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CursosIndexRouteImport
       parentRoute: typeof CursosRoute
     }
-    '/taxonomia/organizar': {
-      id: '/taxonomia/organizar'
-      path: '/organizar'
-      fullPath: '/taxonomia/organizar'
-      preLoaderRoute: typeof TaxonomiaOrganizarRouteImport
-      parentRoute: typeof TaxonomiaRoute
+    '/cursos/$programId': {
+      id: '/cursos/$programId'
+      path: '/$programId'
+      fullPath: '/cursos/$programId'
+      preLoaderRoute: typeof CursosProgramIdRouteImport
+      parentRoute: typeof CursosRoute
     }
-    '/planejamentos-de-semestre/novo': {
-      id: '/planejamentos-de-semestre/novo'
-      path: '/planejamentos-de-semestre/novo'
-      fullPath: '/planejamentos-de-semestre/novo'
-      preLoaderRoute: typeof PlanejamentosDeSemestreNovoRouteImport
+    '/disciplinas/': {
+      id: '/disciplinas/'
+      path: '/'
+      fullPath: '/disciplinas/'
+      preLoaderRoute: typeof DisciplinasIndexRouteImport
+      parentRoute: typeof DisciplinasRoute
+    }
+    '/disciplinas/$courseId': {
+      id: '/disciplinas/$courseId'
+      path: '/$courseId'
+      fullPath: '/disciplinas/$courseId'
+      preLoaderRoute: typeof DisciplinasCourseIdRouteImport
+      parentRoute: typeof DisciplinasRoute
+    }
+    '/editais-de-intercambio_/configuracoes': {
+      id: '/editais-de-intercambio_/configuracoes'
+      path: '/editais-de-intercambio/configuracoes'
+      fullPath: '/editais-de-intercambio/configuracoes'
+      preLoaderRoute: typeof EditaisDeIntercambioConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/planejamentos-de-semestre/$planejamentoId': {
-      id: '/planejamentos-de-semestre/$planejamentoId'
-      path: '/planejamentos-de-semestre/$planejamentoId'
-      fullPath: '/planejamentos-de-semestre/$planejamentoId'
-      preLoaderRoute: typeof PlanejamentosDeSemestrePlanejamentoIdRouteImport
-      parentRoute: typeof rootRouteImport
+    '/eventos/': {
+      id: '/eventos/'
+      path: '/'
+      fullPath: '/eventos/'
+      preLoaderRoute: typeof EventosIndexRouteImport
+      parentRoute: typeof EventosRoute
     }
-    '/planejamentos-de-curriculo/novo': {
-      id: '/planejamentos-de-curriculo/novo'
-      path: '/novo'
-      fullPath: '/planejamentos-de-curriculo/novo'
-      preLoaderRoute: typeof PlanejamentosDeCurriculoNovoRouteImport
-      parentRoute: typeof PlanejamentosDeCurriculoRoute
+    '/eventos/$eventId': {
+      id: '/eventos/$eventId'
+      path: '/$eventId'
+      fullPath: '/eventos/$eventId'
+      preLoaderRoute: typeof EventosEventIdRouteImport
+      parentRoute: typeof EventosRoute
     }
-    '/planejamentos-de-curriculo/$planejamentoId': {
-      id: '/planejamentos-de-curriculo/$planejamentoId'
-      path: '/$planejamentoId'
-      fullPath: '/planejamentos-de-curriculo/$planejamentoId'
-      preLoaderRoute: typeof PlanejamentosDeCurriculoPlanejamentoIdRouteImport
-      parentRoute: typeof PlanejamentosDeCurriculoRoute
-    }
-    '/perfis/$publicId': {
-      id: '/perfis/$publicId'
-      path: '/perfis/$publicId'
-      fullPath: '/perfis/$publicId'
-      preLoaderRoute: typeof PerfisPublicIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/perfil/solicitacoes': {
-      id: '/perfil/solicitacoes'
-      path: '/solicitacoes'
-      fullPath: '/perfil/solicitacoes'
-      preLoaderRoute: typeof PerfilSolicitacoesRouteImport
-      parentRoute: typeof PerfilRoute
-    }
-    '/perfil/amigos': {
-      id: '/perfil/amigos'
-      path: '/amigos'
-      fullPath: '/perfil/amigos'
-      preLoaderRoute: typeof PerfilAmigosRouteImport
-      parentRoute: typeof PerfilRoute
-    }
-    '/meus-grupos/$groupId': {
-      id: '/meus-grupos/$groupId'
-      path: '/$groupId'
-      fullPath: '/meus-grupos/$groupId'
-      preLoaderRoute: typeof MeusGruposGroupIdRouteImport
-      parentRoute: typeof MeusGruposRoute
-    }
-    '/grupos/novo': {
-      id: '/grupos/novo'
-      path: '/novo'
-      fullPath: '/grupos/novo'
-      preLoaderRoute: typeof GruposNovoRouteImport
+    '/grupos/': {
+      id: '/grupos/'
+      path: '/'
+      fullPath: '/grupos/'
+      preLoaderRoute: typeof GruposIndexRouteImport
       parentRoute: typeof GruposRoute
     }
     '/grupos/$groupId': {
@@ -1034,54 +964,110 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposGroupIdRouteImport
       parentRoute: typeof GruposRoute
     }
-    '/eventos/$eventId': {
-      id: '/eventos/$eventId'
-      path: '/$eventId'
-      fullPath: '/eventos/$eventId'
-      preLoaderRoute: typeof EventosEventIdRouteImport
-      parentRoute: typeof EventosRoute
+    '/grupos/novo': {
+      id: '/grupos/novo'
+      path: '/novo'
+      fullPath: '/grupos/novo'
+      preLoaderRoute: typeof GruposNovoRouteImport
+      parentRoute: typeof GruposRoute
     }
-    '/editais-de-intercambio_/configuracoes': {
-      id: '/editais-de-intercambio_/configuracoes'
-      path: '/editais-de-intercambio/configuracoes'
-      fullPath: '/editais-de-intercambio/configuracoes'
-      preLoaderRoute: typeof EditaisDeIntercambioConfiguracoesRouteImport
+    '/meus-grupos/': {
+      id: '/meus-grupos/'
+      path: '/'
+      fullPath: '/meus-grupos/'
+      preLoaderRoute: typeof MeusGruposIndexRouteImport
+      parentRoute: typeof MeusGruposRoute
+    }
+    '/meus-grupos/$groupId': {
+      id: '/meus-grupos/$groupId'
+      path: '/$groupId'
+      fullPath: '/meus-grupos/$groupId'
+      preLoaderRoute: typeof MeusGruposGroupIdRouteImport
+      parentRoute: typeof MeusGruposRoute
+    }
+    '/perfil/': {
+      id: '/perfil/'
+      path: '/'
+      fullPath: '/perfil/'
+      preLoaderRoute: typeof PerfilIndexRouteImport
+      parentRoute: typeof PerfilRoute
+    }
+    '/perfil/amigos': {
+      id: '/perfil/amigos'
+      path: '/amigos'
+      fullPath: '/perfil/amigos'
+      preLoaderRoute: typeof PerfilAmigosRouteImport
+      parentRoute: typeof PerfilRoute
+    }
+    '/perfil/solicitacoes': {
+      id: '/perfil/solicitacoes'
+      path: '/solicitacoes'
+      fullPath: '/perfil/solicitacoes'
+      preLoaderRoute: typeof PerfilSolicitacoesRouteImport
+      parentRoute: typeof PerfilRoute
+    }
+    '/perfis/$publicId': {
+      id: '/perfis/$publicId'
+      path: '/perfis/$publicId'
+      fullPath: '/perfis/$publicId'
+      preLoaderRoute: typeof PerfisPublicIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/disciplinas/$courseId': {
-      id: '/disciplinas/$courseId'
-      path: '/$courseId'
-      fullPath: '/disciplinas/$courseId'
-      preLoaderRoute: typeof DisciplinasCourseIdRouteImport
-      parentRoute: typeof DisciplinasRoute
+    '/planejamentos-de-curriculo/': {
+      id: '/planejamentos-de-curriculo/'
+      path: '/'
+      fullPath: '/planejamentos-de-curriculo/'
+      preLoaderRoute: typeof PlanejamentosDeCurriculoIndexRouteImport
+      parentRoute: typeof PlanejamentosDeCurriculoRoute
     }
-    '/cursos/$programId': {
-      id: '/cursos/$programId'
-      path: '/$programId'
-      fullPath: '/cursos/$programId'
-      preLoaderRoute: typeof CursosProgramIdRouteImport
-      parentRoute: typeof CursosRoute
+    '/planejamentos-de-curriculo/$planejamentoId': {
+      id: '/planejamentos-de-curriculo/$planejamentoId'
+      path: '/$planejamentoId'
+      fullPath: '/planejamentos-de-curriculo/$planejamentoId'
+      preLoaderRoute: typeof PlanejamentosDeCurriculoPlanejamentoIdRouteImport
+      parentRoute: typeof PlanejamentosDeCurriculoRoute
     }
-    '/admin/feedbacks': {
-      id: '/admin/feedbacks'
-      path: '/feedbacks'
-      fullPath: '/admin/feedbacks'
-      preLoaderRoute: typeof AdminFeedbacksRouteImport
-      parentRoute: typeof AdminRoute
+    '/planejamentos-de-curriculo/novo': {
+      id: '/planejamentos-de-curriculo/novo'
+      path: '/novo'
+      fullPath: '/planejamentos-de-curriculo/novo'
+      preLoaderRoute: typeof PlanejamentosDeCurriculoNovoRouteImport
+      parentRoute: typeof PlanejamentosDeCurriculoRoute
     }
-    '/taxonomia/tags/$tagId': {
-      id: '/taxonomia/tags/$tagId'
-      path: '/tags/$tagId'
-      fullPath: '/taxonomia/tags/$tagId'
-      preLoaderRoute: typeof TaxonomiaTagsTagIdRouteImport
+    '/planejamentos-de-semestre/': {
+      id: '/planejamentos-de-semestre/'
+      path: '/planejamentos-de-semestre'
+      fullPath: '/planejamentos-de-semestre/'
+      preLoaderRoute: typeof PlanejamentosDeSemestreIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planejamentos-de-semestre/$planejamentoId': {
+      id: '/planejamentos-de-semestre/$planejamentoId'
+      path: '/planejamentos-de-semestre/$planejamentoId'
+      fullPath: '/planejamentos-de-semestre/$planejamentoId'
+      preLoaderRoute: typeof PlanejamentosDeSemestrePlanejamentoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planejamentos-de-semestre/novo': {
+      id: '/planejamentos-de-semestre/novo'
+      path: '/planejamentos-de-semestre/novo'
+      fullPath: '/planejamentos-de-semestre/novo'
+      preLoaderRoute: typeof PlanejamentosDeSemestreNovoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/taxonomia/': {
+      id: '/taxonomia/'
+      path: '/'
+      fullPath: '/taxonomia/'
+      preLoaderRoute: typeof TaxonomiaIndexRouteImport
       parentRoute: typeof TaxonomiaRoute
     }
-    '/planejamentos-de-semestre/compartilhado/$shareId': {
-      id: '/planejamentos-de-semestre/compartilhado/$shareId'
-      path: '/planejamentos-de-semestre/compartilhado/$shareId'
-      fullPath: '/planejamentos-de-semestre/compartilhado/$shareId'
-      preLoaderRoute: typeof PlanejamentosDeSemestreCompartilhadoShareIdRouteImport
-      parentRoute: typeof rootRouteImport
+    '/taxonomia/organizar': {
+      id: '/taxonomia/organizar'
+      path: '/organizar'
+      fullPath: '/taxonomia/organizar'
+      preLoaderRoute: typeof TaxonomiaOrganizarRouteImport
+      parentRoute: typeof TaxonomiaRoute
     }
     '/grupos/$groupId_/gerenciar': {
       id: '/grupos/$groupId_/gerenciar'
@@ -1090,32 +1076,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposGroupIdGerenciarRouteImport
       parentRoute: typeof GruposRoute
     }
+    '/planejamentos-de-semestre/compartilhado/$shareId': {
+      id: '/planejamentos-de-semestre/compartilhado/$shareId'
+      path: '/planejamentos-de-semestre/compartilhado/$shareId'
+      fullPath: '/planejamentos-de-semestre/compartilhado/$shareId'
+      preLoaderRoute: typeof PlanejamentosDeSemestreCompartilhadoShareIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/taxonomia/tags/$tagId': {
+      id: '/taxonomia/tags/$tagId'
+      path: '/tags/$tagId'
+      fullPath: '/taxonomia/tags/$tagId'
+      preLoaderRoute: typeof TaxonomiaTagsTagIdRouteImport
+      parentRoute: typeof TaxonomiaRoute
+    }
     '/grupos/$groupId_/gerenciar/': {
       id: '/grupos/$groupId_/gerenciar/'
       path: '/'
       fullPath: '/grupos/$groupId/gerenciar/'
       preLoaderRoute: typeof GruposGroupIdGerenciarIndexRouteImport
-      parentRoute: typeof GruposGroupIdGerenciarRoute
-    }
-    '/grupos/$groupId_/gerenciar/pessoas': {
-      id: '/grupos/$groupId_/gerenciar/pessoas'
-      path: '/pessoas'
-      fullPath: '/grupos/$groupId/gerenciar/pessoas'
-      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasRouteImport
-      parentRoute: typeof GruposGroupIdGerenciarRoute
-    }
-    '/grupos/$groupId_/gerenciar/perfil': {
-      id: '/grupos/$groupId_/gerenciar/perfil'
-      path: '/perfil'
-      fullPath: '/grupos/$groupId/gerenciar/perfil'
-      preLoaderRoute: typeof GruposGroupIdGerenciarPerfilRouteImport
-      parentRoute: typeof GruposGroupIdGerenciarRoute
-    }
-    '/grupos/$groupId_/gerenciar/eventos': {
-      id: '/grupos/$groupId_/gerenciar/eventos'
-      path: '/eventos'
-      fullPath: '/grupos/$groupId/gerenciar/eventos'
-      preLoaderRoute: typeof GruposGroupIdGerenciarEventosRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
     '/grupos/$groupId_/gerenciar/acessos': {
@@ -1125,39 +1104,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposGroupIdGerenciarAcessosRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
-    '/grupos/$groupId_/gerenciar/pessoas_/convidar': {
-      id: '/grupos/$groupId_/gerenciar/pessoas_/convidar'
-      path: '/pessoas/convidar'
-      fullPath: '/grupos/$groupId/gerenciar/pessoas/convidar'
-      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasConvidarRouteImport
+    '/grupos/$groupId_/gerenciar/eventos': {
+      id: '/grupos/$groupId_/gerenciar/eventos'
+      path: '/eventos'
+      fullPath: '/grupos/$groupId/gerenciar/eventos'
+      preLoaderRoute: typeof GruposGroupIdGerenciarEventosRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
-    '/grupos/$groupId_/gerenciar/pessoas_/$membershipId': {
-      id: '/grupos/$groupId_/gerenciar/pessoas_/$membershipId'
-      path: '/pessoas/$membershipId'
-      fullPath: '/grupos/$groupId/gerenciar/pessoas/$membershipId'
-      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasMembershipIdRouteImport
+    '/grupos/$groupId_/gerenciar/perfil': {
+      id: '/grupos/$groupId_/gerenciar/perfil'
+      path: '/perfil'
+      fullPath: '/grupos/$groupId/gerenciar/perfil'
+      preLoaderRoute: typeof GruposGroupIdGerenciarPerfilRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
-    '/grupos/$groupId_/gerenciar/eventos_/novo': {
-      id: '/grupos/$groupId_/gerenciar/eventos_/novo'
-      path: '/eventos/novo'
-      fullPath: '/grupos/$groupId/gerenciar/eventos/novo'
-      preLoaderRoute: typeof GruposGroupIdGerenciarEventosNovoRouteImport
-      parentRoute: typeof GruposGroupIdGerenciarRoute
-    }
-    '/grupos/$groupId_/gerenciar/eventos_/$eventId': {
-      id: '/grupos/$groupId_/gerenciar/eventos_/$eventId'
-      path: '/eventos/$eventId'
-      fullPath: '/grupos/$groupId/gerenciar/eventos/$eventId'
-      preLoaderRoute: typeof GruposGroupIdGerenciarEventosEventIdRouteImport
-      parentRoute: typeof GruposGroupIdGerenciarRoute
-    }
-    '/grupos/$groupId_/gerenciar/acessos_/nova': {
-      id: '/grupos/$groupId_/gerenciar/acessos_/nova'
-      path: '/acessos/nova'
-      fullPath: '/grupos/$groupId/gerenciar/acessos/nova'
-      preLoaderRoute: typeof GruposGroupIdGerenciarAcessosNovaRouteImport
+    '/grupos/$groupId_/gerenciar/pessoas': {
+      id: '/grupos/$groupId_/gerenciar/pessoas'
+      path: '/pessoas'
+      fullPath: '/grupos/$groupId/gerenciar/pessoas'
+      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
     '/grupos/$groupId_/gerenciar/acessos_/$roleId': {
@@ -1167,11 +1132,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposGroupIdGerenciarAcessosRoleIdRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
-    '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar': {
-      id: '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar'
-      path: '/eventos/$eventId/editar'
-      fullPath: '/grupos/$groupId/gerenciar/eventos/$eventId/editar'
-      preLoaderRoute: typeof GruposGroupIdGerenciarEventosEventIdEditarRouteImport
+    '/grupos/$groupId_/gerenciar/acessos_/nova': {
+      id: '/grupos/$groupId_/gerenciar/acessos_/nova'
+      path: '/acessos/nova'
+      fullPath: '/grupos/$groupId/gerenciar/acessos/nova'
+      preLoaderRoute: typeof GruposGroupIdGerenciarAcessosNovaRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
+    '/grupos/$groupId_/gerenciar/eventos_/$eventId': {
+      id: '/grupos/$groupId_/gerenciar/eventos_/$eventId'
+      path: '/eventos/$eventId'
+      fullPath: '/grupos/$groupId/gerenciar/eventos/$eventId'
+      preLoaderRoute: typeof GruposGroupIdGerenciarEventosEventIdRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
+    '/grupos/$groupId_/gerenciar/eventos_/novo': {
+      id: '/grupos/$groupId_/gerenciar/eventos_/novo'
+      path: '/eventos/novo'
+      fullPath: '/grupos/$groupId/gerenciar/eventos/novo'
+      preLoaderRoute: typeof GruposGroupIdGerenciarEventosNovoRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
+    '/grupos/$groupId_/gerenciar/pessoas_/$membershipId': {
+      id: '/grupos/$groupId_/gerenciar/pessoas_/$membershipId'
+      path: '/pessoas/$membershipId'
+      fullPath: '/grupos/$groupId/gerenciar/pessoas/$membershipId'
+      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasMembershipIdRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
+    '/grupos/$groupId_/gerenciar/pessoas_/convidar': {
+      id: '/grupos/$groupId_/gerenciar/pessoas_/convidar'
+      path: '/pessoas/convidar'
+      fullPath: '/grupos/$groupId/gerenciar/pessoas/convidar'
+      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasConvidarRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
     '/grupos/$groupId_/gerenciar/acessos_/atribuicoes/$membershipId': {
@@ -1179,6 +1172,13 @@ declare module '@tanstack/react-router' {
       path: '/acessos/atribuicoes/$membershipId'
       fullPath: '/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId'
       preLoaderRoute: typeof GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
+    '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar': {
+      id: '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar'
+      path: '/eventos/$eventId/editar'
+      fullPath: '/grupos/$groupId/gerenciar/eventos/$eventId/editar'
+      preLoaderRoute: typeof GruposGroupIdGerenciarEventosEventIdEditarRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
   }

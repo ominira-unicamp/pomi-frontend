@@ -7,6 +7,11 @@ import * as TanStackQueryProvider from './integrations/tanstack-query/root-provi
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
+import { publicResourceClient } from '@/lib/publicResourceCache'
+import {
+  beginPublicDataSession,
+  dataRevisionsEnabled,
+} from '@/lib/publicDataRevisions'
 
 import './styles.css'
 
@@ -23,6 +28,33 @@ const router = createRouter({
   defaultStructuralSharing: true,
   defaultPreloadStaleTime: 0,
 })
+
+if (dataRevisionsEnabled) {
+  const revalidate = (refetchType: 'active' | 'none' = 'active') => {
+    beginPublicDataSession()
+    void publicResourceClient.invalidateQueries({
+      predicate: (query) =>
+        Array.isArray(query.meta?.publicResources) &&
+        query.meta.publicResources.some((name: unknown) =>
+          [
+            'courses',
+            'classes',
+            'catalog-courses',
+            'catalog-programs',
+            'catalog-program',
+            'class-schedules',
+          ].includes(String(name)),
+        ),
+      refetchType,
+    })
+  }
+  router.subscribe('onBeforeNavigate', () => revalidate('none'))
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') revalidate()
+    else beginPublicDataSession()
+  })
+  window.addEventListener('online', () => revalidate())
+}
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {

@@ -207,3 +207,158 @@ it('invalidates persisted related data after a confirmed community change', asyn
   expect(load).toHaveBeenCalledTimes(2)
   await publicResources.clear()
 })
+
+describe('revision validated public resources', () => {
+  it('revalidates unchanged revisions without copying or rewriting persisted content', async () => {
+    const { client, storage, cache } = setup()
+    let revision = '1'
+    const resource = {
+      origin: 'https://data.example',
+      name: 'classes',
+      parameters: { studyPeriodId: 1 },
+      revision: vi.fn(() => Promise.resolve(revision)),
+      load: vi.fn().mockResolvedValue([]),
+    }
+    const first = await cache.load(resource)
+    const acquiredAt = cache.getAcquiredAt(resource)
+    const read = vi.spyOn(storage, 'readRecord')
+    const write = vi.spyOn(storage, 'write')
+    const prune = vi.spyOn(storage, 'prune')
+    expect(await cache.load(resource)).toBe(first)
+    expect(await cache.load(resource)).toBe(first)
+    expect(resource.revision).toHaveBeenCalledTimes(4)
+    expect(read).not.toHaveBeenCalled()
+    expect(write).not.toHaveBeenCalled()
+    expect(prune).not.toHaveBeenCalled()
+    expect(cache.getAcquiredAt(resource)).toBe(acquiredAt)
+    revision = '2'
+    resource.load.mockResolvedValue([{ id: 2 }])
+    expect(await cache.load(resource)).not.toBe(first)
+    expect(resource.load).toHaveBeenCalledTimes(2)
+    expect(read).toHaveBeenCalledOnce()
+    client.clear()
+  })
+  it('reuses old content and preserves acquisition time after restoration', async () => {
+    const { client, storage, cache } = setup()
+    const resource = {
+      origin: 'https://data.example',
+      name: 'revision-fixture',
+      load: vi.fn().mockResolvedValue(['confirmed']),
+      revision: vi.fn().mockResolvedValue('epoch:1'),
+    }
+    await cache.load(resource)
+    const key = JSON.stringify(cache.key(resource))
+    await storage.write(key, ['confirmed'], {
+      revision: 'epoch:1',
+      acquiredAt: Date.now() - 30 * 24 * 60 * 60_000,
+      validatedAt: Date.now(),
+      expectedRevision: 'epoch:1',
+    })
+    const first = await storage.readRecord(key)
+    client.clear()
+    await createPublicResourceCache(client, storage).load(resource)
+    const second = await storage.readRecord(key)
+    expect(resource.load).toHaveBeenCalledOnce()
+    expect(second?.savedAt).toBe(first?.savedAt)
+    expect(second?.revision).toBe('epoch:1')
+    expect(second?.validatedAt).toBeGreaterThanOrEqual(first!.validatedAt!)
+    client.clear()
+  })
+  it('refreshes changed revisions and forced content while preserving other scopes', async () => {
+    const { client, cache } = setup()
+    let token = 'one'
+    const resource = {
+      origin: 'https://data.example',
+      name: 'revision-fixture',
+      parameters: { catalogId: 1 },
+      load: vi.fn().mockResolvedValue(['value']),
+      revision: () => Promise.resolve(token),
+    }
+    const other = {
+      ...resource,
+      parameters: { catalogId: 2 },
+      load: vi.fn().mockResolvedValue(['other']),
+      revision: () => Promise.resolve('unchanged'),
+    }
+    await cache.load(resource)
+    await cache.load(other)
+    token = 'two'
+    await cache.load(resource)
+    await cache.load(other)
+    expect(resource.load).toHaveBeenCalledTimes(2)
+    expect(other.load).toHaveBeenCalledOnce()
+    await cache.load(resource, { force: true })
+    expect(resource.load).toHaveBeenCalledTimes(3)
+    client.clear()
+  })
+  it('never persists a candidate when revisions keep changing', async () => {
+    const { client, storage, cache } = setup()
+    let token = 0
+    const resource = {
+      origin: 'https://data.example',
+      name: 'revision-fixture',
+      load: vi.fn().mockResolvedValue(['mixed']),
+      revision: () => Promise.resolve(String(token++)),
+    }
+    await expect(cache.load(resource)).rejects.toThrow('mudaram durante')
+    expect(resource.load).toHaveBeenCalledTimes(2)
+    expect(
+      await storage.readRecord(JSON.stringify(cache.key(resource))),
+    ).toBeUndefined()
+    client.clear()
+  })
+  it('preserves confirmed content and metadata after verification failure', async () => {
+    const { client, storage, cache } = setup()
+    const resource = {
+      origin: 'https://data.example',
+      name: 'revision-fixture',
+      load: vi.fn().mockResolvedValue(['confirmed']),
+      revision: vi.fn().mockResolvedValue('stable'),
+    }
+    await cache.load(resource)
+    const before = await storage.readRecord(JSON.stringify(cache.key(resource)))
+    resource.revision.mockRejectedValue(new Error('offline'))
+    await expect(cache.load(resource)).rejects.toThrow('offline')
+    expect(client.getQueryData(cache.key(resource))).toEqual(['confirmed'])
+    expect(
+      await storage.readRecord(JSON.stringify(cache.key(resource))),
+    ).toEqual(before)
+    client.clear()
+  })
+})
+
+it('retries acquisition after a new publication and only persists the matching candidate', async () => {
+  const { client, storage, cache } = setup()
+  const resource = {
+    origin: 'https://data.example',
+    name: 'publication-change-fixture',
+    revision: vi.fn().mockResolvedValueOnce('1').mockResolvedValue('2'),
+    load: vi.fn().mockResolvedValueOnce(['old']).mockResolvedValueOnce(['new']),
+  }
+  expect(await cache.load(resource)).toEqual(['new'])
+  expect(resource.load).toHaveBeenCalledTimes(2)
+  const record = await storage.readRecord(JSON.stringify(cache.key(resource)))
+  expect(record?.value).toEqual(['new'])
+  expect(record?.revision).toBe('2')
+  client.clear()
+})
+
+it('replaces a guarded protocol cache record through normal acquisition', async () => {
+  const { client, storage, cache } = setup()
+  const resource = {
+    origin: 'https://data.example',
+    name: 'protocol-migration-fixture',
+    revision: vi.fn().mockResolvedValue('published-content'),
+    load: vi.fn().mockResolvedValue(['current']),
+  }
+  const id = JSON.stringify(cache.key(resource))
+  await storage.write(id, ['previous'], {
+    revision: 'guarded-acquisition-1',
+    acquiredAt: Date.now() - 1000,
+    validatedAt: Date.now(),
+  })
+  expect(await cache.load(resource)).toEqual(['current'])
+  expect(resource.load).toHaveBeenCalledOnce()
+  expect((await storage.readRecord(id))?.revision).toBe('published-content')
+  client.clear()
+})

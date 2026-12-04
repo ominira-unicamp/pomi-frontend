@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ExternalLink, MessageSquareWarning } from 'lucide-react'
 import { useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import {
   Dialog,
@@ -66,7 +67,8 @@ export function CatalogProgramCourseDialog({
     queryFn: ({ signal }) =>
       getCatalogCourseDetails(courseId!, catalogYear, signal),
     enabled: courseId !== undefined,
-    staleTime: 24 * 60 * 60_000,
+    staleTime: dataRevisionsEnabled ? 0 : 24 * 60 * 60_000,
+    meta: { publicResources: ['catalog-courses'] },
   })
 
   if (!course) return null

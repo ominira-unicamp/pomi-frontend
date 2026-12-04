@@ -258,7 +258,23 @@ export function SemesterPlannerWorkspace({
     professorEvaluationSummaries,
     loadedView,
   } = controller.presentation
-  if (query.isLoading) {
+  if (
+    planningId !== 'rascunho' &&
+    !activePlanId &&
+    !planQuery.data &&
+    planQuery.isError &&
+    !planQuery.isFetching
+  ) {
+    return (
+      <PageContainer size="wide">
+        <p>Não foi possível carregar o planejamento.</p>
+        <Button onClick={() => void planQuery.refetch()}>
+          Tentar novamente
+        </Button>
+      </PageContainer>
+    )
+  }
+  if (!query.data && (!query.isError || query.isFetching)) {
     return (
       <PageContainer size="wide">
         <h1 className="text-xl font-bold">{document.name}</h1>
@@ -271,7 +287,7 @@ export function SemesterPlannerWorkspace({
     planningId !== 'rascunho' &&
     !activePlanId &&
     !planQuery.data &&
-    (planQuery.isLoading || plansQuery.isLoading)
+    (planQuery.isLoading || planQuery.isFetching || plansQuery.isLoading)
   ) {
     return (
       <PageContainer size="wide">
@@ -934,17 +950,15 @@ export function SemesterPlannerWorkspace({
           discard={() => session.dispose()}
         />
       )}
-      {activePlanId && (
+      {activePlanId && sessionState && sessionState.saveStatus !== 'clean' && (
         <div
           role="status"
           className="mb-3 flex items-center gap-3 text-sm text-muted-foreground"
         >
-          {sessionState?.saveStatus === 'error'
+          {sessionState.saveStatus === 'error'
             ? 'Não foi possível salvar. Suas alterações continuam nesta tela.'
-            : sessionState?.saveStatus === 'clean'
-              ? 'Todas as alterações foram salvas.'
-              : 'Salvando alterações…'}
-          {sessionState?.saveStatus === 'error' && (
+            : 'Salvando alterações…'}
+          {sessionState.saveStatus === 'error' && (
             <Button
               variant="outline"
               size="sm"
@@ -958,26 +972,25 @@ export function SemesterPlannerWorkspace({
         </div>
       )}
 
-      {!offersEditable && (
-        <Alert>
-          <AlertTitle>
-            {query.isError
-              ? 'Ofertas indisponíveis para edição'
-              : 'Atualizando turmas e horários'}
-          </AlertTitle>
-          <AlertDescription>
-            O planejamento salvo foi preservado. Aguarde a atualização antes de
-            alterar turmas ou o guia.
-          </AlertDescription>
-          <Button
-            disabled={query.isFetching}
-            onClick={() => void refreshOffers()}
-          >
-            Tentar novamente
-          </Button>
-        </Alert>
-      )}
-      {document.classIds.some((id) => !classById.has(id)) && (
+      {!offersEditable &&
+        !query.isFetching &&
+        (query.isError ? (
+          <Alert>
+            <AlertTitle>Não foi possível atualizar as ofertas</AlertTitle>
+            <AlertDescription>
+              Seu planejamento foi preservado. Tente novamente para alterar
+              turmas ou o guia.
+            </AlertDescription>
+            <Button onClick={() => void refreshOffers()}>
+              Tentar novamente
+            </Button>
+          </Alert>
+        ) : (
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
+            Atualize as ofertas para alterar turmas ou o guia.
+          </p>
+        ))}
+      {offersEditable && document.classIds.some((id) => !classById.has(id)) && (
         <Alert>
           <AlertTitle>Turmas indisponíveis nas ofertas atuais</AlertTitle>
           <AlertDescription>
@@ -988,8 +1001,6 @@ export function SemesterPlannerWorkspace({
       )}
       <SemesterPlanningHeader
         canEditOffers={offersEditable}
-        refreshingOffers={query.isFetching}
-        onRefreshOffers={() => void refreshOffers()}
         name={document.name}
         planningId={planningId}
         activePlanId={activePlanId}

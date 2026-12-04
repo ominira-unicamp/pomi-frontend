@@ -153,5 +153,23 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
     expect(result.value.catalogPrograms[0].variants[0]?.specializationId).toBe(
       20,
     )
+    const restored = await createApiCurriculumPlannerStaticDataSource().load()
+    expect(restored.ok && restored.value).toBe(result.value)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(Object.isFrozen(result.value.catalogPrograms[0].baseBlocks)).toBe(
+      true,
+    )
+    expect(
+      Reflect.set(
+        result.value.catalogPrograms[0].baseBlocks.electives[0],
+        'requiredCredits',
+        999,
+      ),
+    ).toBe(false)
+    await publicResources.clear()
+    const refreshed = await createApiCurriculumPlannerStaticDataSource().load()
+    expect(refreshed.ok && refreshed.value).not.toBe(result.value)
+    expect(refreshed).toEqual(result)
+    expect(fetchMock).toHaveBeenCalledTimes(6)
   })
 })

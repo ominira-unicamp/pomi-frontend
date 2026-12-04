@@ -5,6 +5,8 @@ export type CacheRecord = Readonly<{
   schemaVersion: number
   savedAt: number
   value: unknown
+  revision?: string
+  validatedAt?: number
 }>
 
 const databaseName = 'pomi-public-static-data'
@@ -29,7 +31,16 @@ function transactionDone(transaction: IDBTransaction) {
 export type PublicStaticDataCache = Readonly<{
   readRecord: (key: string) => Promise<CacheRecord | undefined>
   read: <T>(key: string) => Promise<T | undefined>
-  write: <T>(key: string, value: T) => Promise<void>
+  write: <T>(
+    key: string,
+    value: T,
+    metadata?: {
+      revision: string
+      acquiredAt: number
+      validatedAt: number
+      expectedRevision?: string
+    },
+  ) => Promise<void>
   remove: (key: string) => Promise<void>
   prune: (prefix: string, limit: number) => Promise<void>
 }>
@@ -101,21 +112,50 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
     return (await readRecord(key))?.value as T | undefined
   }
 
-  async function write<T>(key: string, value: T) {
+  async function write<T>(
+    key: string,
+    value: T,
+    metadata?: {
+      revision: string
+      acquiredAt: number
+      validatedAt: number
+      expectedRevision?: string
+    },
+  ) {
     const record: CacheRecord = {
       key,
       schemaVersion,
-      savedAt: Date.now(),
+      savedAt: metadata?.acquiredAt ?? Date.now(),
       value,
+      ...(metadata
+        ? { revision: metadata.revision, validatedAt: metadata.validatedAt }
+        : {}),
     }
-    memory.set(key, record)
     const db = await openDatabase()
-    if (!db) return
-    try {
-      const transaction = db.transaction(storeName, 'readwrite')
-      transaction.objectStore(storeName).put(record)
-      await transactionDone(transaction)
-    } catch {}
+    const conflict = await (async () => {
+      if (!db) return false
+      try {
+        const transaction = db.transaction(storeName, 'readwrite')
+        const completed = transactionDone(transaction)
+        const store = transaction.objectStore(storeName)
+        const current = await requestResult<CacheRecord | undefined>(
+          store.get(key),
+        )
+        const changedElsewhere = Boolean(
+          metadata &&
+          current?.revision !== metadata.expectedRevision &&
+          current?.revision !== metadata.revision,
+        )
+        if (!changedElsewhere) store.put(record)
+        await completed
+        return changedElsewhere
+      } catch {
+        return false
+      }
+    })()
+    if (conflict)
+      throw new Error('O cache foi atualizado em outra aba. Tente novamente.')
+    memory.set(key, record)
   }
 
   async function remove(key: string) {
@@ -135,7 +175,9 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
       ? await new Promise<Array<CacheRecord>>((resolve) => {
           try {
             const transaction = db.transaction(storeName, 'readonly')
-            const request = transaction.objectStore(storeName).getAll()
+            const request = transaction
+              .objectStore(storeName)
+              .getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`))
             request.onsuccess = () => resolve(request.result)
             request.onerror = () => resolve([])
           } catch {

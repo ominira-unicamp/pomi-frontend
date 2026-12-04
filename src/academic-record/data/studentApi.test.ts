@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { publicResources } from '@/lib/publicResourceCache'
+import {
+  publicResourceClient,
+  publicResources,
+} from '@/lib/publicResourceCache'
 import { listClassSchedulesByStudyPeriod } from '@/academic-record/data/studentApi'
 
 beforeEach(() => publicResources.clear())
@@ -49,5 +52,12 @@ describe('listClassSchedulesByStudyPeriod', () => {
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain(
       '/class-schedules?page=2',
     )
+
+    publicResourceClient.clear()
+    await expect(listClassSchedulesByStudyPeriod(20)).resolves.toEqual([
+      firstMeeting,
+      secondMeeting,
+    ])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

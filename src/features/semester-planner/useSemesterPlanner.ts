@@ -22,6 +22,10 @@ import type {
 import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
 import type { SemesterPlanningVisibility } from '@/features/semester-planner/data/semesterPlanningApi'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
+import {
+  dataRevisionsEnabled,
+  isPublicOffersSessionValidated,
+} from '@/lib/publicDataRevisions'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -207,10 +211,13 @@ export function useSemesterPlanner({
     getAccessToken: auth.getAccessToken,
     onConfirmed: () => undefined,
   })
-  flushPending.current = session ? () => session.flush() : undefined
+  flushPending.current = session
+    ? () => (session.hasPending() ? session.flush() : Promise.resolve(true))
+    : undefined
   const offersUpdatedAt = query.data?.offersUpdatedAt ?? query.dataUpdatedAt
   const [freshnessTime, setFreshnessTime] = useState(Date.now())
   useEffect(() => {
+    if (dataRevisionsEnabled) return
     const delay = Math.max(0, offersUpdatedAt + 5 * 60_000 - Date.now())
     const timer = window.setTimeout(
       () => setFreshnessTime(Date.now()),
@@ -224,7 +231,9 @@ export function useSemesterPlanner({
       query.data &&
       !query.isFetching &&
       !query.isError &&
-      offersUpdatedAt + 5 * 60_000 > Math.max(freshnessTime, Date.now()),
+      (dataRevisionsEnabled
+        ? isPublicOffersSessionValidated(studyPeriodId)
+        : offersUpdatedAt + 5 * 60_000 > Math.max(freshnessTime, Date.now())),
     )
   const document = sessionState?.snapshot?.document ?? initialDocument
   const snapshot = sessionState?.snapshot

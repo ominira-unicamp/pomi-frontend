@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createInMemoryCurriculumPlanner } from './inMemoryCurriculumPlanner'
+import { freezeCurriculumStaticData } from './immutableStaticData'
 import type {
   CatalogProgramId,
   CourseId,
@@ -607,4 +608,63 @@ it('refreshes academic data without replacing the editable curriculum state', as
     before.ok && before.value.plan,
   )
   expect(load).toHaveBeenCalledTimes(2)
+})
+
+it('offers stable immutable reads while retaining detached default reads and source isolation', async () => {
+  const original = structuredClone(staticData)
+  const planner = createInMemoryCurriculumPlanner({
+    initialState,
+    staticDataSource: {
+      load: () => Promise.resolve({ ok: true, value: original }),
+    },
+  })
+  const first = await planner.getStaticData({ immutable: true })
+  const second = await planner.getStaticData({ immutable: true })
+  const detached = await planner.getStaticData()
+  expect(first.ok && second.ok && first.value === second.value).toBe(true)
+  if (!first.ok || !detached.ok) return
+  expect(Object.isFrozen(first.value.courses[0])).toBe(true)
+  expect(Reflect.set(first.value.courses[0], 'name', 'Forbidden')).toBe(false)
+  expect(Reflect.set(detached.value.courses[0], 'name', 'Detached')).toBe(true)
+  expect(Reflect.set(original.courses[0], 'name', 'Source changed')).toBe(true)
+  expect(first.value.courses[0].name).toBe(staticData.courses[0].name)
+  if (second.ok) Reflect.set(second, 'value', structuredClone(staticData))
+  const third = await planner.getStaticData({ immutable: true })
+  expect(third.ok && third.value).toBe(first.value)
+  const refreshed = await planner.getStaticData({
+    refresh: true,
+    immutable: true,
+  })
+  expect(refreshed.ok && refreshed.value.courses[0].name).toBe('Source changed')
+})
+
+it('shares certified static data across planners without sharing editable state or cloning the catalog', async () => {
+  const value = freezeCurriculumStaticData(structuredClone(staticData))
+  const source = { load: () => Promise.resolve({ ok: true as const, value }) }
+  const a = createInMemoryCurriculumPlanner({
+    initialState,
+    staticDataSource: source,
+  })
+  const b = createInMemoryCurriculumPlanner({
+    initialState,
+    staticDataSource: source,
+  })
+  const clone = vi.spyOn(globalThis, 'structuredClone')
+  try {
+    const first = await a.getStaticData({ immutable: true })
+    const second = await b.getStaticData({ immutable: true, refresh: true })
+    expect(first.ok && first.value).toBe(value)
+    expect(second.ok && second.value).toBe(value)
+    expect(clone).not.toHaveBeenCalled()
+    const before = await b.getSnapshot()
+    const current = await a.getSnapshot()
+    if (!current.ok) throw new Error('Missing snapshot')
+    await a.dispatch(
+      { type: 'markCourseCompleted', courseId },
+      { expectedRevision: current.value.revision },
+    )
+    expect(await b.getSnapshot()).toEqual(before)
+  } finally {
+    clone.mockRestore()
+  }
 })

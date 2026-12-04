@@ -14,12 +14,15 @@ import type {
   Unit,
   listCoursesInput,
 } from '@ominira/pomi-sdk/generated/data'
-import { appApiUrl, pomiSdk } from '@/api/client'
-import {
-  loadPublicCatalogs,
+import { loadPublicCatalogs,
+  loadPublicClasses,
   loadPublicStudyPeriods,
-  loadPublicUnits,
-} from '@/catalog/data/publicCatalogResources'
+  loadPublicUnits } from '@/catalog/data/publicCatalogResources'
+import {
+  dataRevisionsEnabled,
+  readPublicDataRevision,
+} from '@/lib/publicDataRevisions'
+import { appApiUrl, dataApiUrl, pomiSdk } from '@/api/client'
 import { publicDataLifetime, publicResources } from '@/lib/publicResourceCache'
 
 export type CoursePage = Page<Course>
@@ -69,27 +72,56 @@ export const listTags = () => pomiSdk.app.tags.listAll({})
 export const listCourseTags = (courseId: number) =>
   pomiSdk.app.courseTags.listForCourseAll(courseId, {})
 export const listCatalogCourses = (courseId: number) =>
-  pomiSdk.data.catalogCourses.listAll({
-    page: 1,
-    pageSize: 100,
-    filter: { courseId },
-  })
+  dataRevisionsEnabled
+    ? publicResources.load({
+        origin: dataApiUrl,
+        name: 'catalog-courses',
+        parameters: { courseId },
+        revision: () =>
+          readPublicDataRevision('catalog-courses', undefined, true),
+        load: (signal) =>
+          pomiSdk.data.catalogCourses.listAll(
+            { page: 1, pageSize: 100, filter: { courseId } },
+            { signal },
+          ),
+      })
+    : pomiSdk.data.catalogCourses.listAll({
+        page: 1,
+        pageSize: 100,
+        filter: { courseId },
+      })
 export const listStudyPeriods = loadPublicStudyPeriods
 export const listCourseClasses = (courseId: number, studyPeriodId: number) =>
-  pomiSdk.data.classes.listAll({
-    page: 1,
-    pageSize: 100,
-    filter: { courseId, studyPeriodId },
-  })
+  loadPublicClasses(studyPeriodId, undefined, courseId)
 export const listCourseSchedules = (courseId: number, studyPeriodId: number) =>
-  pomiSdk.data.classSchedules.listAll({
-    page: 1,
-    pageSize: 100,
-    filter: {
-      course: { id: courseId },
-      studyPeriod: { id: studyPeriodId },
-    },
-  })
+  dataRevisionsEnabled
+    ? publicResources.load({
+        origin: dataApiUrl,
+        name: 'class-schedules',
+        parameters: { courseId, studyPeriodId },
+        revision: (force) =>
+          readPublicDataRevision('class-schedules', studyPeriodId, force),
+        load: (signal) =>
+          pomiSdk.data.classSchedules.listAll(
+            {
+              page: 1,
+              pageSize: 100,
+              filter: {
+                course: { id: courseId },
+                studyPeriod: { id: studyPeriodId },
+              },
+            },
+            { signal },
+          ),
+      })
+    : pomiSdk.data.classSchedules.listAll({
+        page: 1,
+        pageSize: 100,
+        filter: {
+          course: { id: courseId },
+          studyPeriod: { id: studyPeriodId },
+        },
+      })
 export const listRelatedCourses = (tagId: number) =>
   publicResources.load({
     origin: appApiUrl,

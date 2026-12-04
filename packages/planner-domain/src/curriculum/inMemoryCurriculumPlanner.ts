@@ -1,4 +1,5 @@
 import { catalogProgramVariantForSelection } from './curriculumPlanner'
+import { immutableCurriculumStaticData } from './immutableStaticData'
 import type {
   AcademicRecord,
   CourseId,
@@ -949,8 +950,7 @@ export function createInMemoryCurriculumPlanner({
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
 }: InMemoryCurriculumPlannerOptions): CurriculumPlanner {
   let staticDataPromise:
-    | Promise<PlannerResult<CurriculumPlannerStaticData>>
-    | undefined
+    Promise<PlannerResult<CurriculumPlannerStaticData>> | undefined
   let statePromise: Promise<PlannerResult<MutableState>> | undefined
   let queue = Promise.resolve()
 
@@ -958,7 +958,9 @@ export function createInMemoryCurriculumPlanner({
     if (!staticDataPromise) {
       const loading = staticDataSource
         .load()
-        .then((result) => (result.ok ? ok(clone(result.value)) : result))
+        .then((result) =>
+          result.ok ? ok(immutableCurriculumStaticData(result.value)) : result,
+        )
         .catch(unavailable)
       staticDataPromise = loading
       void loading.then((result) => {
@@ -1001,7 +1003,9 @@ export function createInMemoryCurriculumPlanner({
     getStaticData: async (options) => {
       if (options?.refresh) staticDataPromise = undefined
       const result = await loadStaticData()
-      return result.ok ? ok(clone(result.value)) : result
+      return result.ok
+        ? ok(options?.immutable ? result.value : clone(result.value))
+        : result
     },
     getSnapshot: () =>
       enqueue(async () => {

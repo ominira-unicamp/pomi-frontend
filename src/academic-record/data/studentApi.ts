@@ -19,7 +19,11 @@ import type {
   updateStudentCourseAttemptsInput,
   updateStudentsInput,
 } from '@ominira/pomi-sdk/generated/app'
-import { loadPublicStudyPeriods } from '@/catalog/data/publicCatalogResources'
+import {
+  loadPublicClasses,
+  loadPublicMeetings,
+  loadPublicStudyPeriods,
+} from '@/catalog/data/publicCatalogResources'
 import { pomiSdk } from '@/api/client'
 
 export type StudentProfile = Pick<
@@ -125,19 +129,17 @@ export function listClassesForStudentCourseAttempt(
   courseId: number,
   studyPeriodId: number,
 ) {
-  return pomiSdk.data.classes.listAll({
-    page: 1,
-    pageSize: 100,
-    filter: { courseId, studyPeriodId },
-  }) as unknown as Promise<ReadonlyArray<StudentCourseAttemptClass>>
+  return loadPublicClasses(
+    studyPeriodId,
+    undefined,
+    courseId,
+  ) as unknown as Promise<ReadonlyArray<StudentCourseAttemptClass>>
 }
 
 export function listClassSchedulesByStudyPeriod(studyPeriodId: number) {
-  return pomiSdk.data.classSchedules.listAll({
-    page: 1,
-    pageSize: 1000,
-    filter: { studyPeriod: { id: studyPeriodId } },
-  }) as Promise<ReadonlyArray<StudentClassSchedule>>
+  return loadPublicMeetings(studyPeriodId) as Promise<
+    ReadonlyArray<StudentClassSchedule>
+  >
 }
 
 export function listStudentCourseAttempts(
