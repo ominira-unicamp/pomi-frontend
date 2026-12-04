@@ -113,7 +113,7 @@ export function ClassesFilterToolbar({
   )
 
   return (
-    <section className="mb-3 space-y-2 rounded-lg border-2 border-strong-border bg-card p-2.5">
+    <section className="mb-3 space-y-2 rounded-lg border-2 border-strong-border bg-card p-2.5 xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:flex">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">

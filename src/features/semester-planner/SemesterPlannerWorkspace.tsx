@@ -45,7 +45,7 @@ import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 
 function courseColor() {
-  return 'border-strong-border bg-background text-foreground'
+  return 'border-strong-border bg-background text-foreground dark:border-border'
 }
 export function SemesterPlannerWorkspace({
   controller,
@@ -944,7 +944,7 @@ export function SemesterPlannerWorkspace({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:pb-5">
+      <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
         <div
           className={mobileView === 'selection' ? 'hidden xl:block' : undefined}
         >
@@ -981,7 +981,7 @@ export function SemesterPlannerWorkspace({
           </Button>
         </div>
         <div
-          className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_28rem]`}
+          className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
         >
           <div
             className={`${mobileView === 'schedule' ? 'block' : 'hidden'} min-h-0 min-w-0 xl:block`}
@@ -1014,9 +1014,9 @@ export function SemesterPlannerWorkspace({
             )}
           </div>
           <aside
-            className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col rounded-lg border-2 border-strong-border bg-card lg:h-full xl:flex`}
+            className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col rounded-lg border-2 border-strong-border bg-card lg:h-full xl:flex xl:rounded-none xl:border-0 xl:border-l xl:border-border`}
           >
-            <div className="flex items-center gap-2 border-b-2 border-strong-border p-2">
+            <div className="flex items-center gap-2 border-b border-border p-3">
               <div className="grid min-w-0 flex-1 grid-cols-2">
                 <Button
                   size="sm"
