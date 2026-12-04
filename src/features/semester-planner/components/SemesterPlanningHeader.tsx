@@ -49,6 +49,8 @@ export function SemesterPlanningHeader({
   onExport,
   canExport = false,
   canEditOffers = true,
+  onRefreshOffers,
+  refreshingOffers = false,
 }: {
   name: string
   planningId: string
@@ -69,6 +71,8 @@ export function SemesterPlanningHeader({
   onExport?: () => void
   canEditOffers?: boolean
   canExport?: boolean
+  onRefreshOffers?: () => void
+  refreshingOffers?: boolean
 }) {
   const selectedStudyPeriod = studyPeriods.find(
     (period) => period.id === studyPeriodId,

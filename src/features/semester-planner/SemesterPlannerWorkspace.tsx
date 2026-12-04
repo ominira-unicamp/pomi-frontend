@@ -329,7 +329,6 @@ export function SemesterPlannerWorkspace({
     hasRestrictiveGuideFilters,
     manualCourseIdSet,
     plannerSummary,
-    scheduledCourseIds,
     selectedClassIdsWithConflict,
     selectedIds,
     selectedProgramBlocks,
@@ -1001,6 +1000,8 @@ export function SemesterPlannerWorkspace({
       )}
       <SemesterPlanningHeader
         canEditOffers={offersEditable}
+        onRefreshOffers={() => void refreshOffers()}
+        refreshingOffers={query.isFetching}
         name={document.name}
         planningId={planningId}
         activePlanId={activePlanId}
