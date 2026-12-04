@@ -104,7 +104,6 @@ export function useSemesterPlanner({
     [],
   )
   const [manualCourseDialogOpen, setManualCourseDialogOpen] = useState(false)
-  const [manualCourseId, setManualCourseId] = useState('')
   const [openedCourseId, setOpenedCourseId] = useState<number>()
   const [addingClass, setAddingClass] = useState(false)
   const [classPickerCourseId, setClassPickerCourseId] = useState('')
@@ -659,7 +658,6 @@ export function useSemesterPlanner({
       nextGuide.program.languageId ? String(nextGuide.program.languageId) : '',
     )
     setManualCourseIds(nextGuide.manualCourseIds)
-    setManualCourseId('')
     setDocument({
       name: plan.name,
       studyPeriodId: plan.studyPeriodId,
@@ -764,8 +762,6 @@ export function useSemesterPlanner({
       guideTab,
       setGuideTab,
       manualCourseIds,
-      manualCourseId,
-      setManualCourseId,
       anonymousCatalogId,
       setAnonymousCatalogId,
       anonymousCatalogProgramId,

@@ -4,7 +4,6 @@ import { memo, useState } from 'react'
 
 import { insertCourseInPeriod } from '@pomi/planner-domain/curriculum'
 import { CompactCourseCard } from './CourseCard'
-import { CourseSearchDialog } from './CourseSearchDialog'
 import type { CoursePrerequisiteResolver } from './CourseCard'
 import type {
   Course,
@@ -14,6 +13,7 @@ import type {
 } from '@pomi/planner-domain/curriculum'
 import type { PlannerDispatch } from '@/features/curriculum-planner/types'
 import type { SemesterViewModel } from '@/features/curriculum-planner/viewModel'
+import { CourseSearchDialog } from '@/components/planning/CourseSearchDialog'
 import { Button } from '@/components/ui/button'
 import { ActionTooltip } from '@/features/curriculum-planner/components/ActionTooltip'
 import {

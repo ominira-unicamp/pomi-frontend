@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CourseSearchDialog } from './CourseSearchDialog'
@@ -25,7 +25,7 @@ describe('CourseSearchDialog', () => {
         open
         onOpenChange={vi.fn()}
         courses={courses}
-        excludedCourseIds={new Set()}
+        excludedCourseIds={new Set<Course['id']>()}
         description="Escolha uma disciplina."
         searchLabel="Disciplina"
         disabled={false}
@@ -51,7 +51,7 @@ describe('CourseSearchDialog', () => {
         open
         onOpenChange={vi.fn()}
         courses={courses}
-        excludedCourseIds={new Set()}
+        excludedCourseIds={new Set<Course['id']>()}
         description="Escolha uma disciplina."
         searchLabel="Disciplina"
         disabled={false}
@@ -76,7 +76,7 @@ describe('CourseSearchDialog', () => {
         open
         onOpenChange={vi.fn()}
         courses={courses.slice(0, 2)}
-        excludedCourseIds={new Set()}
+        excludedCourseIds={new Set<Course['id']>()}
         description="Escolha uma disciplina."
         searchLabel="Disciplina"
         disabled={false}
@@ -92,6 +92,29 @@ describe('CourseSearchDialog', () => {
     expect(
       screen.getByRole('button', { name: /Próxima/ }).hasAttribute('disabled'),
     ).toBe(true)
+  })
+
+  it('adds a numeric course id and closes the guide dialog', async () => {
+    const onAdd = vi.fn(() => Promise.resolve(true))
+    const onOpenChange = vi.fn()
+    render(
+      <CourseSearchDialog
+        open
+        onOpenChange={onOpenChange}
+        courses={[{ id: 42, code: 'MC042', name: 'Algoritmos', credits: 4 }]}
+        excludedCourseIds={new Set<number>()}
+        title="Adicionar disciplina ao guia"
+        description="Escolha uma disciplina para adicionar ao guia."
+        searchLabel="Buscar disciplina para o guia"
+        disabled={false}
+        onAdd={onAdd}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Selecionar MC042/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(onAdd).toHaveBeenCalledWith(42)
   })
 
   it('shows courses already in the plan without allowing duplicates', () => {

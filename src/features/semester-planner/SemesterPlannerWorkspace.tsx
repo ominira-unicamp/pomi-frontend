@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog'
 import { LoadingState, PageContainer } from '@/components/PageLayout'
 
+import { CourseSearchDialog } from '@/components/planning/CourseSearchDialog'
 import { PendingPlanningChanges } from '@/components/planning/PendingPlanningChanges'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 
@@ -171,8 +172,6 @@ export function SemesterPlannerWorkspace({
     guideTab,
     setGuideTab,
     manualCourseIds,
-    manualCourseId,
-    setManualCourseId,
     anonymousCatalogId,
     setAnonymousCatalogId,
     anonymousCatalogProgramId,
@@ -1263,56 +1262,29 @@ export function SemesterPlannerWorkspace({
                   )}
                 </DialogContent>
               </Dialog>
-              <Dialog
+              <CourseSearchDialog
                 open={manualCourseDialogOpen}
                 onOpenChange={setManualCourseDialogOpen}
-              >
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Adicionar disciplina ao guia</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-3">
-                    <AutocompleteSelect
-                      ariaLabel="Disciplina manual"
-                      value={manualCourseId}
-                      options={[...courseById.values()]
-                        .sort((left, right) =>
-                          left.code.localeCompare(right.code),
-                        )
-                        .map((course) => ({
-                          value: String(course.id),
-                          label: `${course.code} — ${course.name} (${course.credits} créditos)`,
-                        }))}
-                      placeholder="Escolha uma disciplina"
-                      onValueChange={setManualCourseId}
-                    />
-                    <Button
-                      className="w-full"
-                      disabled={
-                        !offersEditable ||
-                        !manualCourseId ||
-                        manualCourseIds.includes(Number(manualCourseId))
-                      }
-                      onClick={() => {
-                        const courseId = Number(manualCourseId)
-                        if (!Number.isInteger(courseId)) return
-                        updateGuide(
-                          guideWith({
-                            manualCourseIds:
-                              document.guide.manualCourseIds.includes(courseId)
-                                ? document.guide.manualCourseIds
-                                : [...document.guide.manualCourseIds, courseId],
-                          }),
-                        )
-                        setManualCourseId('')
-                        setManualCourseDialogOpen(false)
-                      }}
-                    >
-                      Adicionar ao guia
-                    </Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
+                courses={[...courseById.values()]}
+                excludedCourseIds={new Set(manualCourseIds)}
+                title="Adicionar disciplina ao guia"
+                description="Escolha uma disciplina para adicionar ao guia."
+                searchLabel="Buscar disciplina para o guia"
+                disabled={!offersEditable}
+                onAdd={(courseId) => {
+                  if (!offersEditable || manualCourseIds.includes(courseId))
+                    return Promise.resolve(false)
+                  updateGuide(
+                    guideWith({
+                      manualCourseIds: [
+                        ...document.guide.manualCourseIds,
+                        courseId,
+                      ],
+                    }),
+                  )
+                  return Promise.resolve(true)
+                }}
+              />
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 xl:p-3">
                 {guideTab === 'classes' ? (
                   <ClassesGuidePanel

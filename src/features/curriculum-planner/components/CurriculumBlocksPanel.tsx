@@ -7,7 +7,6 @@ import {
   curriculumAvailabilityKey,
 } from '@pomi/planner-domain/curriculum'
 import { CurriculumBlockCourses } from './CurriculumBlockCourses'
-import { CourseSearchDialog } from './CourseSearchDialog'
 import type {
   CourseId,
   CurriculumPlannerSnapshot,
@@ -16,6 +15,7 @@ import type {
   PlanningPeriod,
 } from '@pomi/planner-domain/curriculum'
 import type { PlannerDispatch } from '@/features/curriculum-planner/types'
+import { CourseSearchDialog } from '@/components/planning/CourseSearchDialog'
 import { Button } from '@/components/ui/button'
 
 const emptyPeriods: ReadonlyArray<PlanningPeriod> = []

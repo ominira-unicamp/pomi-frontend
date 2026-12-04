@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import type { Course, CourseId } from '@pomi/planner-domain/curriculum'
 import {
   AppliedFilters,
   FilterPropertyList,
@@ -35,6 +34,14 @@ import {
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 import { cn } from '@/lib/utils'
 
+type SearchCourse<T extends string | number> = Readonly<{
+  id: T
+  code: string
+  name: string
+  credits: number
+  prefix?: string
+}>
+
 type CourseFilter = 'prefix' | 'credits'
 
 const pageSize = 5
@@ -46,7 +53,7 @@ const filterOptions: ReadonlyArray<
   { key: 'credits', label: 'Créditos' },
 ]
 
-export function CourseSearchDialog({
+export function CourseSearchDialog<T extends string | number>({
   open,
   onOpenChange,
   courses,
@@ -61,20 +68,20 @@ export function CourseSearchDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  courses: ReadonlyArray<Course>
-  excludedCourseIds: ReadonlySet<CourseId>
+  courses: ReadonlyArray<SearchCourse<T>>
+  excludedCourseIds: ReadonlySet<T>
   initialPrefix?: string
   catalogYear?: number
   title?: string
   description: string
   searchLabel: string
   disabled: boolean
-  onAdd: (courseId: CourseId) => Promise<boolean>
+  onAdd: (courseId: T) => Promise<boolean>
 }) {
   const desktop = useDesktopLayout()
   const normalizedInitialPrefix = initialPrefix?.trim().toUpperCase()
   const [query, setQuery] = useState('')
-  const [selectedCourseId, setSelectedCourseId] = useState<CourseId>()
+  const [selectedCourseId, setSelectedCourseId] = useState<T>()
   const [prefix, setPrefix] = useState<string>()
   const [credits, setCredits] = useState<number>()
   const [filterView, setFilterView] = useState<
@@ -155,7 +162,7 @@ export function CourseSearchDialog({
   }
 
   async function submit() {
-    if (!selectedCourseId) return
+    if (selectedCourseId === undefined) return
     if (excludedCourseIds.has(selectedCourseId)) return
     if (await onAdd(selectedCourseId)) onOpenChange(false)
   }
@@ -414,7 +421,7 @@ export function CourseSearchDialog({
         type="button"
         disabled={
           disabled ||
-          !selectedCourseId ||
+          selectedCourseId === undefined ||
           excludedCourseIds.has(selectedCourseId)
         }
         onClick={() => void submit()}
@@ -464,7 +471,7 @@ export function CourseSearchDialog({
   )
 }
 
-function coursePrefix(course: Course) {
+function coursePrefix(course: SearchCourse<string | number>) {
   return (course.prefix ?? course.code.match(/^[A-Za-z]+/)?.[0] ?? '')
     .trim()
     .toUpperCase()
