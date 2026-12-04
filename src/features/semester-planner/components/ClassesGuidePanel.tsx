@@ -88,7 +88,7 @@ export function ClassesGuidePanel({
         return (
           <article
             key={classItem.id}
-            className={`space-y-2 px-3 py-3 hover:bg-muted/40 ${view === 'cards' ? 'rounded border border-border' : ''} ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
+            className={`space-y-2 px-3 py-3 hover:bg-muted/40 ${view === 'cards' ? 'rounded-md border-2 border-border sm:rounded sm:border' : ''} ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
             onMouseEnter={() => onPreview(classItem.id)}
             onMouseLeave={() => onPreview(undefined)}
             onFocus={() => onPreview(classItem.id)}

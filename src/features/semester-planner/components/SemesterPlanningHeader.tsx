@@ -100,7 +100,7 @@ export function SemesterPlanningHeader({
           ) : (
             <select
               aria-label="Período letivo"
-              className="h-10 rounded-md border-2 border-strong-border bg-background px-3 font-semibold"
+              className="h-10 rounded-md border-2 border-border bg-background px-3 font-semibold sm:border-strong-border"
               value={studyPeriodId ?? ''}
               onChange={(event) => onPeriodChange(Number(event.target.value))}
             >
@@ -133,7 +133,7 @@ export function SemesterPlanningHeader({
           <select
             aria-label="Modo do guia curricular"
             disabled={!canEditOffers}
-            className="h-10 rounded-md border-2 border-strong-border bg-background px-3 font-semibold"
+            className="h-10 rounded-md border-2 border-border bg-background px-3 font-semibold sm:border-strong-border"
             value={guideMode}
             onChange={(event) =>
               onGuideModeChange(event.target.value as GuideMode)
@@ -145,7 +145,10 @@ export function SemesterPlanningHeader({
           </select>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline">
+              <Button
+                className="border-border sm:border-strong-border"
+                variant="outline"
+              >
                 <MoreHorizontal className="size-4" /> Opções
               </Button>
             </DropdownMenuTrigger>

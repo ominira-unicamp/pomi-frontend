@@ -75,14 +75,14 @@ export function PlannerSelectionTray({
   )
 
   return (
-    <section className="mt-4 rounded-lg border-2 border-strong-border bg-card">
-      <header className="flex w-full flex-wrap items-center gap-3 p-3 sm:gap-4">
+    <section className="mt-4 xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card">
+      <header className="flex w-full flex-wrap items-center gap-3 pb-3 sm:gap-4 xl:p-3">
         <SummaryItems summary={summary} />
         <h2 className="w-full text-sm font-extrabold sm:ml-auto sm:w-auto">
           Minhas turmas ({selectedClasses.length})
         </h2>
       </header>
-      <div className="border-t-2 border-strong-border px-3 py-3 sm:px-4">
+      <div className="border-t border-border py-3 xl:border-t-2 xl:border-strong-border xl:px-4">
         {panel}
       </div>
     </section>

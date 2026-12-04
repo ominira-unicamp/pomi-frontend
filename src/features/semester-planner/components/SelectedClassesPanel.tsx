@@ -64,6 +64,7 @@ export function SelectedClassesPanel({
               </div>
               <div className="flex gap-2 sm:hidden">
                 <Button
+                  className="border-border"
                   size="sm"
                   variant="outline"
                   onClick={() => onShowInSchedule(classItem.id)}
@@ -73,6 +74,7 @@ export function SelectedClassesPanel({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
+                      className="border-border"
                       size="sm"
                       variant="outline"
                       aria-label={`Ações de ${classItem.courseCode}, turma ${classItem.code}`}

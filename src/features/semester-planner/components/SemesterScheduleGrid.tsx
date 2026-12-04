@@ -14,6 +14,15 @@ import type {
 } from '@pomi/planner-domain/semester'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 
+const dayNames: Record<(typeof days)[number][0], string> = {
+  MONDAY: 'Segunda-feira',
+  TUESDAY: 'Terça-feira',
+  WEDNESDAY: 'Quarta-feira',
+  THURSDAY: 'Quinta-feira',
+  FRIDAY: 'Sexta-feira',
+  SATURDAY: 'Sábado',
+}
+
 type ScheduleGridSelection = Readonly<{
   ref: RefObject<HTMLDivElement | null>
   activeSelection?: GridSelection
@@ -88,10 +97,7 @@ export function SemesterScheduleGrid({
 
   return (
     <>
-      <section
-        className="rounded-lg border-2 border-border bg-card p-3 xl:hidden"
-        aria-label="Horário"
-      >
+      <section className="xl:hidden" aria-label="Horário">
         <div
           className="mb-4 grid grid-cols-2 rounded-md border-2 border-border p-1"
           aria-label="Visualização do horário"
@@ -113,13 +119,14 @@ export function SemesterScheduleGrid({
             <p className="mb-3 text-sm text-muted-foreground">
               Toque em um dia para ver os detalhes.
             </p>
-            <div className="grid grid-cols-[2.5rem_repeat(6,minmax(0,1fr))]">
+            <div className="grid grid-cols-[2rem_repeat(6,minmax(0,1fr))_2rem]">
               <div />
               {days.map(([, label]) => (
                 <div key={label} className="pb-2 text-center text-xs font-bold">
                   {label}
                 </div>
               ))}
+              <div aria-hidden="true" />
               <div className="relative h-80 text-right text-xs text-muted-foreground">
                 {hourMarkers.map((hour) => (
                   <span
@@ -171,24 +178,46 @@ export function SemesterScheduleGrid({
                   )}
                 </button>
               ))}
+              <div aria-hidden="true" />
             </div>
           </>
         ) : (
           <>
-            <div className="grid grid-cols-6 gap-1" aria-label="Escolher dia">
-              {days.map(([day, label]) => (
-                <button
-                  key={day}
-                  type="button"
-                  aria-pressed={selectedDay === day}
-                  onClick={() => setSelectedDay(day)}
-                  className={`min-h-11 rounded-md text-sm font-bold ${selectedDay === day ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground'}`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div
+              className="grid grid-cols-6 gap-1"
+              role="group"
+              aria-label="Escolher dia"
+            >
+              {days.map(([day, label]) => {
+                const count = new Set(
+                  weekMeetings
+                    .filter((meeting) => meeting.dayOfWeek === day)
+                    .map((meeting) => meeting.classId),
+                ).size
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-label={`${dayNames[day]}, ${count} ${count === 1 ? 'turma' : 'turmas'}`}
+                    aria-pressed={selectedDay === day}
+                    onClick={() => setSelectedDay(day)}
+                    className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold ${selectedDay === day ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'}`}
+                  >
+                    {label}
+                    <span
+                      aria-hidden="true"
+                      className={`text-xs font-medium ${selectedDay === day ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-            <div className="mt-4 space-y-2" aria-live="polite">
+            <h3 className="mt-4 text-sm font-extrabold">
+              {dayNames[selectedDay]}
+            </h3>
+            <div className="mt-2 space-y-2" aria-live="polite">
               {dayMeetings.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   Nenhuma turma neste dia.

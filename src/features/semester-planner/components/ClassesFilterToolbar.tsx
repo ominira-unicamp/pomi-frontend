@@ -117,7 +117,7 @@ export function ClassesFilterToolbar({
   )
 
   return (
-    <section className="mb-3 space-y-2 rounded-lg border-2 border-border bg-card p-2.5 xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
+    <section className="mb-3 space-y-2 rounded-md border-2 border-border bg-card p-2.5 sm:rounded-lg xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:flex">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">
@@ -208,7 +208,7 @@ export function ClassesFilterToolbar({
       </div>
       {appliedItems.length > 0 && (
         <AppliedFilters
-          className="flex-nowrap overflow-x-auto pb-1 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:shadow-none"
+          className="flex-nowrap overflow-x-auto pb-1 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:border-border [&>div]:shadow-none [&>div>button]:border-border"
           items={appliedItems}
           onEdit={(key) => setFilterView(key as FilterKey)}
           onRemove={(key) => clearFilter(key as FilterKey)}
@@ -250,9 +250,7 @@ function QuickFilter({
         className={
           segmented
             ? 'shrink-0 rounded-none border-0 shadow-none hover:translate-x-0 hover:translate-y-0 hover:shadow-none'
-            : active
-              ? 'shrink-0'
-              : 'shrink-0 border-border'
+            : 'shrink-0 border-border'
         }
         size="sm"
         variant={active ? 'default' : 'outline'}
@@ -292,7 +290,7 @@ function VisibilityToggle({
       {label}
       <span
         aria-hidden="true"
-        className={`relative h-5 w-9 rounded-full border-2 transition-colors ${checked ? 'border-primary bg-primary' : 'border-border bg-background'}`}
+        className={`relative h-5 w-9 rounded-full border-2 border-border transition-colors ${checked ? 'bg-primary' : 'bg-background'}`}
       >
         <span
           className={`absolute top-0.5 size-3 rounded-full transition-all ${checked ? 'left-4 bg-primary-foreground' : 'left-0.5 bg-muted-foreground'}`}

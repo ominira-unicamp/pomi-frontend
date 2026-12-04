@@ -57,7 +57,7 @@ import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramC
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 
 function courseColor() {
-  return 'border-strong-border bg-background text-foreground dark:border-border'
+  return 'border-border bg-background text-foreground sm:border-strong-border dark:border-border'
 }
 function ClassPicker({
   courseCode,
@@ -664,7 +664,7 @@ export function SemesterPlannerWorkspace({
           {courses.map((course) => (
             <div
               key={course.id}
-              className={`rounded border-2 px-2 py-2 text-xs ${courseColor()}`}
+              className={`rounded-md border-2 border-border px-2 py-2 text-xs sm:rounded ${courseColor()}`}
             >
               <button
                 type="button"
@@ -786,7 +786,7 @@ export function SemesterPlannerWorkspace({
   const renderManualDiscipline = (course: SemesterCourse) => (
     <div
       key={`manual-${course.id}`}
-      className="flex items-center rounded border-2 border-strong-border"
+      className="flex items-center rounded-md border-2 border-border sm:rounded sm:border-strong-border"
     >
       <div className={`rounded-l px-2 py-1 text-xs ${courseColor()}`}>
         <button
@@ -813,7 +813,7 @@ export function SemesterPlannerWorkspace({
       </div>
       <button
         type="button"
-        className="self-stretch border-l-2 border-strong-border px-2 py-1 text-xs font-black text-destructive hover:bg-destructive/10"
+        className="self-stretch border-l-2 border-border px-2 py-1 text-xs font-black text-destructive hover:bg-destructive/10 sm:border-strong-border"
         aria-label={`Remover ${course.code} das disciplinas manuais`}
         onClick={() => {
           const nextManualCourseIds = document.guide.manualCourseIds.filter(
@@ -1054,604 +1054,617 @@ export function SemesterPlannerWorkspace({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
-        <div className="mb-3 grid grid-cols-3 rounded-md border-2 border-strong-border p-1 xl:hidden">
-          <Button
-            size="sm"
-            variant={mobileView === 'builder' ? 'default' : 'ghost'}
-            onClick={() => setMobileView('builder')}
-          >
-            Montar
-          </Button>
-          <Button
-            size="sm"
-            variant={mobileView === 'schedule' ? 'default' : 'ghost'}
-            onClick={() => setMobileView('schedule')}
-          >
-            Horário
-          </Button>
-          <Button
-            size="sm"
-            variant={mobileView === 'selection' ? 'default' : 'ghost'}
-            onClick={() => setMobileView('selection')}
-          >
-            Minhas ({snapshot.selectedClasses.length})
-          </Button>
-        </div>
-        <div
-          className={mobileView !== 'builder' ? 'hidden xl:block' : undefined}
-        >
-          <ClassesFilterToolbar
-            mode={guideTab}
-            filters={filters}
-            eligibility={eligibility}
-            courses={query.data.courses}
-            guideClassContext={guideClassContext}
-            onChange={updateFilters}
-          />
-        </div>
-        <div
-          className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
-        >
-          <div
-            className={`${mobileView === 'schedule' ? 'block' : 'hidden'} min-h-0 min-w-0 xl:block`}
-          >
-            <SemesterScheduleGrid
-              selectedClasses={snapshot.selectedClasses}
-              meetings={query.data.meetings}
-              coursesById={courseById}
-              conflictingClassIds={selectedClassIdsWithConflict}
-              previewClass={
-                previewClassId ? classById.get(previewClassId) : undefined
-              }
-              selection={{
-                ref: gridSelectionRef,
-                activeSelection: activeGridSelection,
-                highlightedDayIndexes,
-                isDragging: isDraggingGridSelection,
-                onPointerDown: handleGridPointerDown,
-                onPointerMove: handleGridPointerMove,
-                onPointerUp: finishGridSelection,
-                onPointerCancel: cancelGridSelection,
-              }}
-              isClassSelectionEnabled={guideTab === 'classes'}
-              onSelectedClassClick={setSelectedClassDetailsId}
-            />
-            {!snapshot.selectedClasses.length && (
-              <p className="mt-3 text-center text-sm font-semibold text-muted-foreground">
-                Encontre uma turma em Montar para começar seu horário.
-              </p>
-            )}
+      <div>
+        <div className="sticky top-18 z-30 -mx-1 bg-background px-1 py-2 xl:hidden">
+          <div className="grid grid-cols-3 rounded-md border-2 border-border bg-background p-1 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none">
+            <Button
+              size="sm"
+              variant={mobileView === 'builder' ? 'default' : 'ghost'}
+              onClick={() => setMobileView('builder')}
+            >
+              Montar
+            </Button>
+            <Button
+              size="sm"
+              variant={mobileView === 'schedule' ? 'default' : 'ghost'}
+              onClick={() => setMobileView('schedule')}
+            >
+              Horário
+            </Button>
+            <Button
+              size="sm"
+              variant={mobileView === 'selection' ? 'default' : 'ghost'}
+              onClick={() => setMobileView('selection')}
+            >
+              Minhas ({snapshot.selectedClasses.length})
+            </Button>
           </div>
-          <aside
-            className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col rounded-lg border-2 border-strong-border bg-card lg:h-full xl:flex xl:rounded-none xl:border-0 xl:border-l xl:border-border`}
+        </div>
+        <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
+          <div
+            className={mobileView !== 'builder' ? 'hidden xl:block' : undefined}
           >
-            <div className="flex items-center gap-2 border-b border-border p-3">
-              <div className="grid min-w-0 flex-1 grid-cols-2 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none">
-                <Button
-                  size="sm"
-                  variant={guideTab === 'disciplines' ? 'default' : 'ghost'}
-                  onClick={() => setGuideTab('disciplines')}
-                >
-                  Disciplinas
-                </Button>
-                <Button
-                  size="sm"
-                  variant={guideTab === 'classes' ? 'default' : 'ghost'}
-                  onClick={() => setGuideTab('classes')}
-                >
-                  Turmas
-                </Button>
-              </div>
-              {
-                <div
-                  className="hidden shrink-0 rounded border border-border p-0.5 sm:flex [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none"
-                  role="group"
-                  aria-label="Visualização dos resultados"
-                >
-                  <Button
-                    className="size-7 p-0"
-                    size="icon"
-                    variant={disciplineView === 'cards' ? 'default' : 'ghost'}
-                    aria-label="Visualizar resultados em cards"
-                    aria-pressed={disciplineView === 'cards'}
-                    title="Cards"
-                    onClick={() => setDisciplineView('cards')}
-                  >
-                    <LayoutGrid className="size-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    className="size-7 p-0"
-                    size="icon"
-                    variant={disciplineView === 'table' ? 'default' : 'ghost'}
-                    aria-label="Visualizar resultados em lista"
-                    aria-pressed={disciplineView === 'table'}
-                    title="Tabela"
-                    onClick={() => setDisciplineView('table')}
-                  >
-                    <Table2 className="size-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              }
-            </div>
-            {guideTab === 'classes' && filters.courseId && (
-              <div className="flex items-center gap-3 border-b border-border px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-extrabold">
-                    Turmas de{' '}
-                    {courseById.get(Number(filters.courseId))?.code ??
-                      filters.courseId}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {courseById.get(Number(filters.courseId))?.name}
-                  </p>
-                </div>
-                <Button
-                  className="size-8 p-0"
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Mostrar turmas de todas as disciplinas"
-                  onClick={() => updateFilters({ courseId: '' })}
-                >
-                  ×
-                </Button>
-              </div>
-            )}
-            <Dialog
-              open={guideConfigurationOpen}
-              onOpenChange={setGuideConfigurationOpen}
+            <ClassesFilterToolbar
+              mode={guideTab}
+              filters={filters}
+              eligibility={eligibility}
+              courses={query.data.courses}
+              guideClassContext={guideClassContext}
+              onChange={updateFilters}
+            />
+          </div>
+          <div
+            className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
+          >
+            <div
+              className={`${mobileView === 'schedule' ? 'block' : 'hidden'} min-h-0 min-w-0 xl:block`}
             >
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Configurar guia</DialogTitle>
-                </DialogHeader>
-                <div className="mb-4 grid grid-cols-2 rounded-md border-2 border-strong-border p-0.5">
-                  <Button
-                    size="sm"
-                    variant={
-                      configurationMode === 'curriculum' ? 'default' : 'ghost'
-                    }
-                    onClick={() => setConfigurationMode('curriculum')}
-                  >
-                    Currículo
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={
-                      configurationMode === 'program' ? 'default' : 'ghost'
-                    }
-                    onClick={() => setConfigurationMode('program')}
-                  >
-                    Programa
-                  </Button>
-                </div>
-                {configurationMode === 'curriculum'
-                  ? curriculumGuideConfiguration
-                  : programGuideConfiguration}
-                {configurationMode === 'program' && (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      updateGuide(
-                        guideWith({
-                          program: {
-                            catalogProgramId: null,
-                            catalogProgramVariantId: null,
-                            languageId: null,
-                          },
-                        }),
-                      )
-                    }
-                  >
-                    Remover configuração de programa
-                  </Button>
-                )}
-              </DialogContent>
-            </Dialog>
-            <Dialog
-              open={manualCourseDialogOpen}
-              onOpenChange={setManualCourseDialogOpen}
-            >
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Adicionar disciplina ao guia</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-3">
-                  <AutocompleteSelect
-                    ariaLabel="Disciplina manual"
-                    value={manualCourseId}
-                    options={[...courseById.values()]
-                      .sort((left, right) =>
-                        left.code.localeCompare(right.code),
-                      )
-                      .map((course) => ({
-                        value: String(course.id),
-                        label: `${course.code} — ${course.name} (${course.credits} créditos)`,
-                      }))}
-                    placeholder="Escolha uma disciplina"
-                    onValueChange={setManualCourseId}
-                  />
-                  <Button
-                    className="w-full"
-                    disabled={
-                      !offersEditable ||
-                      !manualCourseId ||
-                      manualCourseIds.includes(Number(manualCourseId))
-                    }
-                    onClick={() => {
-                      const courseId = Number(manualCourseId)
-                      if (!Number.isInteger(courseId)) return
-                      updateGuide(
-                        guideWith({
-                          manualCourseIds:
-                            document.guide.manualCourseIds.includes(courseId)
-                              ? document.guide.manualCourseIds
-                              : [...document.guide.manualCourseIds, courseId],
-                        }),
-                      )
-                      setManualCourseId('')
-                      setManualCourseDialogOpen(false)
-                    }}
-                  >
-                    Adicionar ao guia
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-              {guideTab === 'classes' ? (
-                <ClassesGuidePanel
-                  canEdit={offersEditable}
-                  view={desktopLayout ? disciplineView : 'cards'}
-                  courses={query.data.courses}
-                  classes={filteredGuideClasses}
-                  allClasses={query.data.classes}
-                  meetings={query.data.meetings}
-                  selectedClassIds={new Set(document.classIds)}
-                  professorEvaluationSummaries={professorEvaluationSummaries}
-                  eligibility={eligibility}
-                  onDispatch={(command) => void dispatch(command)}
-                  onPreview={setPreviewClassId}
-                  onSelectedClassClick={setSelectedClassDetailsId}
-                />
-              ) : openedCourseId || addingClass ? (
-                (() => {
-                  const selectedCourseId = openedCourseId ?? 0
-                  const course = courseById.get(selectedCourseId)
-                  const classes = query.data.classes.filter(
-                    (classItem) => classItem.courseId === selectedCourseId,
-                  )
-                  return (
-                    <section className="space-y-3">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setOpenedCourseId(undefined)
-                          setPreviewClassId(undefined)
-                          setAddingClass(false)
-                        }}
-                      >
-                        ← Voltar ao guia
-                      </Button>
-                      {addingClass && (
-                        <AutocompleteSelect
-                          ariaLabel="Disciplina da turma"
-                          value={classPickerCourseId}
-                          options={[...courseById.values()].map((item) => ({
-                            value: String(item.id),
-                            label: `${item.code} — ${item.name} (${item.credits} créditos)`,
-                          }))}
-                          placeholder="Escolha a disciplina"
-                          onValueChange={(value) => {
-                            setClassPickerCourseId(value)
-                            setOpenedCourseId(value ? Number(value) : undefined)
-                          }}
-                        />
-                      )}
-                      {!course && (
-                        <p className="text-sm text-muted-foreground">
-                          Escolha uma disciplina para ver as turmas disponíveis.
-                        </p>
-                      )}
-                      {course && (
-                        <>
-                          <div>
-                            <h3 className="font-extrabold">{course.code}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {course.name} · {course.credits} créditos
-                            </p>
-                          </div>
-                          {classes.map((classItem) => {
-                            const meetings = query.data.meetings.filter(
-                              (meeting) => meeting.classId === classItem.id,
-                            )
-                            const selected = selectedIds.has(classItem.id)
-                            const selectedClass = document.classIds.find(
-                              (classId) =>
-                                classById.get(classId)?.courseId === course.id,
-                            )
-                            return (
-                              <article
-                                key={classItem.id}
-                                className="space-y-2 border-b border-border py-3 last:border-b-0"
-                                onMouseEnter={() =>
-                                  setPreviewClassId(classItem.id)
-                                }
-                                onMouseLeave={() =>
-                                  setPreviewClassId(undefined)
-                                }
-                                onFocus={() => setPreviewClassId(classItem.id)}
-                                onBlur={() => setPreviewClassId(undefined)}
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div>
-                                    <h4 className="text-sm font-extrabold">
-                                      Turma {classItem.code}
-                                    </h4>
-                                    <p className="text-xs text-muted-foreground">
-                                      {classItem.professors
-                                        .map((professor) => professor.name)
-                                        .join(', ') ||
-                                        'Professor não informado'}
-                                    </p>
-                                  </div>
-                                  {selected ? (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() =>
-                                        dispatch({
-                                          type: 'removeClass',
-                                          classId: classItem.id,
-                                        })
-                                      }
-                                    >
-                                      Remover
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        dispatch({
-                                          type: selectedClass
-                                            ? 'replaceClass'
-                                            : 'addClass',
-                                          classId: classItem.id,
-                                        })
-                                      }
-                                    >
-                                      {selectedClass ? 'Trocar' : 'Adicionar'}
-                                    </Button>
-                                  )}
-                                </div>
-                                <SemesterEligibilityDetails
-                                  prerequisite={eligibility.prerequisites.get(
-                                    classItem.courseId,
-                                  )}
-                                  reservation={eligibility.reservations.get(
-                                    classItem.id,
-                                  )}
-                                  programs={classItem.reservationPrograms}
-                                />
-                                <ul className="space-y-1 text-xs text-muted-foreground">
-                                  {meetings.map((meeting) => (
-                                    <li key={meeting.id}>
-                                      {
-                                        days.find(
-                                          ([day]) => day === meeting.dayOfWeek,
-                                        )?.[1]
-                                      }{' '}
-                                      {meeting.start}–{meeting.end} ·{' '}
-                                      {meeting.roomCode}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </article>
-                            )
-                          })}
-                          {!classes.length && (
-                            <p className="text-sm text-muted-foreground">
-                              Sem turmas disponíveis neste período.
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </section>
-                  )
-                })()
-              ) : guideMode === 'curriculum' ? (
-                <>
-                  <Button
-                    className="w-full border-border"
-                    variant="outline"
-                    onClick={() => setManualCourseDialogOpen(true)}
-                  >
-                    + Adicionar disciplina ao guia
-                  </Button>
-                  {visibleManualCourses.length > 0 && (
-                    <section>
-                      <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
-                        Adicionadas manualmente
-                      </h3>
-                      {renderManualDisciplineCollection(
-                        visibleManualCourses.map(({ course }) => course),
-                      )}
-                    </section>
-                  )}
-                  {visibleDisciplineGroups.map((group) => (
-                    <section key={group.semester}>
-                      <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
-                        {group.semester > 0
-                          ? `${group.semester}º semestre`
-                          : 'Adicionadas manualmente'}
-                      </h3>
-                      {renderDisciplineCollection(
-                        group.courses.map(({ course }) => course),
-                      )}
-                    </section>
-                  ))}
-                  {!visibleDisciplineGroups.length &&
-                    !visibleManualCourses.length &&
-                    (curriculumGuideConfigured ? (
-                      <p className="p-3 text-sm text-muted-foreground">
-                        {hasRestrictiveGuideFilters
-                          ? 'Nenhuma disciplina atende aos filtros aplicados.'
-                          : 'Todas as disciplinas do currículo já estão planejadas.'}
-                      </p>
-                    ) : (
-                      guideSetup
-                    ))}
-                </>
-              ) : guideMode === 'program' ? (
-                <>
-                  <Button
-                    className="w-full border-border"
-                    variant="outline"
-                    onClick={() => setManualCourseDialogOpen(true)}
-                  >
-                    + Adicionar disciplina ao guia
-                  </Button>
-                  {visibleManualCourses.length > 0 && (
-                    <section>
-                      <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
-                        Adicionadas manualmente
-                      </h3>
-                      {renderManualDisciplineCollection(
-                        visibleManualCourses.map(({ course }) => course),
-                      )}
-                    </section>
-                  )}
-                  {selectedProgramBlocks.map((group) => (
-                    <section key={group.title} className="space-y-2">
-                      <h3 className="text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
-                        {group.title}
-                      </h3>
-                      {renderDisciplineCollection(
-                        group.blocks.mandatory.flatMap((requirement) => {
-                          const course =
-                            requirement.selector.type === 'specificCourse'
-                              ? courseById.get(
-                                  Number(requirement.selector.courseId),
-                                )
-                              : undefined
-                          if (course && manualCourseIdSet.has(course.id))
-                            return []
-                          if (course) {
-                            if (
-                              manualCourseIdSet.has(course.id) ||
-                              !disciplineMatchesFilters(course)
-                            )
-                              return []
-                            return [course]
-                          }
-                          return []
-                        }),
-                      )}
-                      {group.blocks.mandatory.map((requirement, index) =>
-                        requirement.selector.type !== 'specificCourse' ||
-                        !courseById.has(
-                          Number(requirement.selector.courseId),
-                        ) ? (
-                          <span
-                            key={`${group.title}-mandatory-${index}`}
-                            className="inline-block rounded border-2 border-muted-foreground/50 px-2 py-1 text-xs font-bold text-muted-foreground"
-                          >
-                            {selectorLabel(requirement.selector)}
-                          </span>
-                        ) : null,
-                      )}
-                      {group.blocks.electives.map((requirement, index) => {
-                        const courses =
-                          coursesForElectiveRequirement(requirement)
-                        const broadSelectors =
-                          requirement.eligibleCourses.filter(
-                            (selector) => selector.type !== 'specificCourse',
-                          )
-                        return (
-                          <section
-                            key={`${group.title}-elective-${index}`}
-                            className="space-y-2 border-t border-border pt-2"
-                          >
-                            <h4 className="text-xs font-black tracking-wide text-muted-foreground uppercase">
-                              Eletiva: {requirement.requiredCredits} créditos
-                              {broadSelectors.length
-                                ? ` · ${broadSelectors.map((selector) => selectorLabel(selector)).join(', ')}`
-                                : ''}
-                            </h4>
-                            {courses.length > 0 &&
-                              renderDisciplineCollection(courses)}
-                          </section>
-                        )
-                      })}
-                    </section>
-                  ))}
-                  {!selectedProgramBlocks.length &&
-                    !visibleManualCourses.length &&
-                    (programGuideConfigured ? (
-                      <p className="p-3 text-sm text-muted-foreground">
-                        Nenhum bloco disponível para este programa.
-                      </p>
-                    ) : (
-                      guideSetup
-                    ))}
-                  {selectedProgramBlocks.length > 0 &&
-                    disciplineResultCount === 0 &&
-                    filters.withoutUnavailable &&
-                    hasRestrictiveGuideFilters && (
-                      <p className="p-3 text-sm text-muted-foreground">
-                        Nenhuma disciplina atende aos filtros aplicados.
-                      </p>
-                    )}
-                </>
-              ) : (
-                <>
-                  <Button
-                    className="w-full border-border"
-                    variant="outline"
-                    onClick={() => setManualCourseDialogOpen(true)}
-                  >
-                    + Adicionar disciplina ao guia
-                  </Button>
-                  {visibleManualCourses.length > 0 ? (
-                    <section>
-                      <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
-                        Adicionadas manualmente
-                      </h3>
-                      {renderManualDisciplineCollection(
-                        visibleManualCourses.map(({ course }) => course),
-                      )}
-                    </section>
-                  ) : (
-                    <p className="p-3 text-sm text-muted-foreground">
-                      Adicione uma disciplina manualmente para encontrar suas
-                      turmas.
-                    </p>
-                  )}
-                </>
+              <SemesterScheduleGrid
+                selectedClasses={snapshot.selectedClasses}
+                meetings={query.data.meetings}
+                coursesById={courseById}
+                conflictingClassIds={selectedClassIdsWithConflict}
+                previewClass={
+                  previewClassId ? classById.get(previewClassId) : undefined
+                }
+                selection={{
+                  ref: gridSelectionRef,
+                  activeSelection: activeGridSelection,
+                  highlightedDayIndexes,
+                  isDragging: isDraggingGridSelection,
+                  onPointerDown: handleGridPointerDown,
+                  onPointerMove: handleGridPointerMove,
+                  onPointerUp: finishGridSelection,
+                  onPointerCancel: cancelGridSelection,
+                }}
+                isClassSelectionEnabled={guideTab === 'classes'}
+                onSelectedClassClick={setSelectedClassDetailsId}
+              />
+              {!snapshot.selectedClasses.length && (
+                <p className="mt-3 text-center text-sm font-semibold text-muted-foreground">
+                  Encontre uma turma em Montar para começar seu horário.
+                </p>
               )}
             </div>
-          </aside>
+            <aside
+              className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col lg:h-full xl:flex xl:border-l xl:border-border xl:bg-card`}
+            >
+              <div className="flex items-center gap-2 border-b border-border pb-3 xl:p-3">
+                <div className="grid min-w-0 flex-1 grid-cols-2 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none">
+                  <Button
+                    size="sm"
+                    variant={guideTab === 'disciplines' ? 'default' : 'ghost'}
+                    onClick={() => setGuideTab('disciplines')}
+                  >
+                    Disciplinas
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={guideTab === 'classes' ? 'default' : 'ghost'}
+                    onClick={() => setGuideTab('classes')}
+                  >
+                    Turmas
+                  </Button>
+                </div>
+                {
+                  <div
+                    className="hidden shrink-0 rounded border border-border p-0.5 sm:flex [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none"
+                    role="group"
+                    aria-label="Visualização dos resultados"
+                  >
+                    <Button
+                      className="size-7 p-0"
+                      size="icon"
+                      variant={disciplineView === 'cards' ? 'default' : 'ghost'}
+                      aria-label="Visualizar resultados em cards"
+                      aria-pressed={disciplineView === 'cards'}
+                      title="Cards"
+                      onClick={() => setDisciplineView('cards')}
+                    >
+                      <LayoutGrid className="size-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      className="size-7 p-0"
+                      size="icon"
+                      variant={disciplineView === 'table' ? 'default' : 'ghost'}
+                      aria-label="Visualizar resultados em lista"
+                      aria-pressed={disciplineView === 'table'}
+                      title="Tabela"
+                      onClick={() => setDisciplineView('table')}
+                    >
+                      <Table2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                }
+              </div>
+              {guideTab === 'classes' && filters.courseId && (
+                <div className="flex items-center gap-3 border-b border-border px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-extrabold">
+                      Turmas de{' '}
+                      {courseById.get(Number(filters.courseId))?.code ??
+                        filters.courseId}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {courseById.get(Number(filters.courseId))?.name}
+                    </p>
+                  </div>
+                  <Button
+                    className="size-8 p-0"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Mostrar turmas de todas as disciplinas"
+                    onClick={() => updateFilters({ courseId: '' })}
+                  >
+                    ×
+                  </Button>
+                </div>
+              )}
+              <Dialog
+                open={guideConfigurationOpen}
+                onOpenChange={setGuideConfigurationOpen}
+              >
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Configurar guia</DialogTitle>
+                  </DialogHeader>
+                  <div className="mb-4 grid grid-cols-2 rounded-md border-2 border-strong-border p-0.5">
+                    <Button
+                      size="sm"
+                      variant={
+                        configurationMode === 'curriculum' ? 'default' : 'ghost'
+                      }
+                      onClick={() => setConfigurationMode('curriculum')}
+                    >
+                      Currículo
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={
+                        configurationMode === 'program' ? 'default' : 'ghost'
+                      }
+                      onClick={() => setConfigurationMode('program')}
+                    >
+                      Programa
+                    </Button>
+                  </div>
+                  {configurationMode === 'curriculum'
+                    ? curriculumGuideConfiguration
+                    : programGuideConfiguration}
+                  {configurationMode === 'program' && (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        updateGuide(
+                          guideWith({
+                            program: {
+                              catalogProgramId: null,
+                              catalogProgramVariantId: null,
+                              languageId: null,
+                            },
+                          }),
+                        )
+                      }
+                    >
+                      Remover configuração de programa
+                    </Button>
+                  )}
+                </DialogContent>
+              </Dialog>
+              <Dialog
+                open={manualCourseDialogOpen}
+                onOpenChange={setManualCourseDialogOpen}
+              >
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Adicionar disciplina ao guia</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    <AutocompleteSelect
+                      ariaLabel="Disciplina manual"
+                      value={manualCourseId}
+                      options={[...courseById.values()]
+                        .sort((left, right) =>
+                          left.code.localeCompare(right.code),
+                        )
+                        .map((course) => ({
+                          value: String(course.id),
+                          label: `${course.code} — ${course.name} (${course.credits} créditos)`,
+                        }))}
+                      placeholder="Escolha uma disciplina"
+                      onValueChange={setManualCourseId}
+                    />
+                    <Button
+                      className="w-full"
+                      disabled={
+                        !offersEditable ||
+                        !manualCourseId ||
+                        manualCourseIds.includes(Number(manualCourseId))
+                      }
+                      onClick={() => {
+                        const courseId = Number(manualCourseId)
+                        if (!Number.isInteger(courseId)) return
+                        updateGuide(
+                          guideWith({
+                            manualCourseIds:
+                              document.guide.manualCourseIds.includes(courseId)
+                                ? document.guide.manualCourseIds
+                                : [...document.guide.manualCourseIds, courseId],
+                          }),
+                        )
+                        setManualCourseId('')
+                        setManualCourseDialogOpen(false)
+                      }}
+                    >
+                      Adicionar ao guia
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 xl:p-3">
+                {guideTab === 'classes' ? (
+                  <ClassesGuidePanel
+                    canEdit={offersEditable}
+                    view={desktopLayout ? disciplineView : 'cards'}
+                    courses={query.data.courses}
+                    classes={filteredGuideClasses}
+                    allClasses={query.data.classes}
+                    meetings={query.data.meetings}
+                    selectedClassIds={new Set(document.classIds)}
+                    professorEvaluationSummaries={professorEvaluationSummaries}
+                    eligibility={eligibility}
+                    onDispatch={(command) => void dispatch(command)}
+                    onPreview={setPreviewClassId}
+                    onSelectedClassClick={setSelectedClassDetailsId}
+                  />
+                ) : openedCourseId || addingClass ? (
+                  (() => {
+                    const selectedCourseId = openedCourseId ?? 0
+                    const course = courseById.get(selectedCourseId)
+                    const classes = query.data.classes.filter(
+                      (classItem) => classItem.courseId === selectedCourseId,
+                    )
+                    return (
+                      <section className="space-y-3">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setOpenedCourseId(undefined)
+                            setPreviewClassId(undefined)
+                            setAddingClass(false)
+                          }}
+                        >
+                          ← Voltar ao guia
+                        </Button>
+                        {addingClass && (
+                          <AutocompleteSelect
+                            ariaLabel="Disciplina da turma"
+                            value={classPickerCourseId}
+                            options={[...courseById.values()].map((item) => ({
+                              value: String(item.id),
+                              label: `${item.code} — ${item.name} (${item.credits} créditos)`,
+                            }))}
+                            placeholder="Escolha a disciplina"
+                            onValueChange={(value) => {
+                              setClassPickerCourseId(value)
+                              setOpenedCourseId(
+                                value ? Number(value) : undefined,
+                              )
+                            }}
+                          />
+                        )}
+                        {!course && (
+                          <p className="text-sm text-muted-foreground">
+                            Escolha uma disciplina para ver as turmas
+                            disponíveis.
+                          </p>
+                        )}
+                        {course && (
+                          <>
+                            <div>
+                              <h3 className="font-extrabold">{course.code}</h3>
+                              <p className="text-sm text-muted-foreground">
+                                {course.name} · {course.credits} créditos
+                              </p>
+                            </div>
+                            {classes.map((classItem) => {
+                              const meetings = query.data.meetings.filter(
+                                (meeting) => meeting.classId === classItem.id,
+                              )
+                              const selected = selectedIds.has(classItem.id)
+                              const selectedClass = document.classIds.find(
+                                (classId) =>
+                                  classById.get(classId)?.courseId ===
+                                  course.id,
+                              )
+                              return (
+                                <article
+                                  key={classItem.id}
+                                  className="space-y-2 border-b border-border py-3 last:border-b-0"
+                                  onMouseEnter={() =>
+                                    setPreviewClassId(classItem.id)
+                                  }
+                                  onMouseLeave={() =>
+                                    setPreviewClassId(undefined)
+                                  }
+                                  onFocus={() =>
+                                    setPreviewClassId(classItem.id)
+                                  }
+                                  onBlur={() => setPreviewClassId(undefined)}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                      <h4 className="text-sm font-extrabold">
+                                        Turma {classItem.code}
+                                      </h4>
+                                      <p className="text-xs text-muted-foreground">
+                                        {classItem.professors
+                                          .map((professor) => professor.name)
+                                          .join(', ') ||
+                                          'Professor não informado'}
+                                      </p>
+                                    </div>
+                                    {selected ? (
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() =>
+                                          dispatch({
+                                            type: 'removeClass',
+                                            classId: classItem.id,
+                                          })
+                                        }
+                                      >
+                                        Remover
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                          dispatch({
+                                            type: selectedClass
+                                              ? 'replaceClass'
+                                              : 'addClass',
+                                            classId: classItem.id,
+                                          })
+                                        }
+                                      >
+                                        {selectedClass ? 'Trocar' : 'Adicionar'}
+                                      </Button>
+                                    )}
+                                  </div>
+                                  <SemesterEligibilityDetails
+                                    prerequisite={eligibility.prerequisites.get(
+                                      classItem.courseId,
+                                    )}
+                                    reservation={eligibility.reservations.get(
+                                      classItem.id,
+                                    )}
+                                    programs={classItem.reservationPrograms}
+                                  />
+                                  <ul className="space-y-1 text-xs text-muted-foreground">
+                                    {meetings.map((meeting) => (
+                                      <li key={meeting.id}>
+                                        {
+                                          days.find(
+                                            ([day]) =>
+                                              day === meeting.dayOfWeek,
+                                          )?.[1]
+                                        }{' '}
+                                        {meeting.start}–{meeting.end} ·{' '}
+                                        {meeting.roomCode}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </article>
+                              )
+                            })}
+                            {!classes.length && (
+                              <p className="text-sm text-muted-foreground">
+                                Sem turmas disponíveis neste período.
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </section>
+                    )
+                  })()
+                ) : guideMode === 'curriculum' ? (
+                  <>
+                    <Button
+                      className="w-full border-border"
+                      variant="outline"
+                      onClick={() => setManualCourseDialogOpen(true)}
+                    >
+                      + Adicionar disciplina ao guia
+                    </Button>
+                    {visibleManualCourses.length > 0 && (
+                      <section>
+                        <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          Adicionadas manualmente
+                        </h3>
+                        {renderManualDisciplineCollection(
+                          visibleManualCourses.map(({ course }) => course),
+                        )}
+                      </section>
+                    )}
+                    {visibleDisciplineGroups.map((group) => (
+                      <section key={group.semester}>
+                        <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          {group.semester > 0
+                            ? `${group.semester}º semestre`
+                            : 'Adicionadas manualmente'}
+                        </h3>
+                        {renderDisciplineCollection(
+                          group.courses.map(({ course }) => course),
+                        )}
+                      </section>
+                    ))}
+                    {!visibleDisciplineGroups.length &&
+                      !visibleManualCourses.length &&
+                      (curriculumGuideConfigured ? (
+                        <p className="p-3 text-sm text-muted-foreground">
+                          {hasRestrictiveGuideFilters
+                            ? 'Nenhuma disciplina atende aos filtros aplicados.'
+                            : 'Todas as disciplinas do currículo já estão planejadas.'}
+                        </p>
+                      ) : (
+                        guideSetup
+                      ))}
+                  </>
+                ) : guideMode === 'program' ? (
+                  <>
+                    <Button
+                      className="w-full border-border"
+                      variant="outline"
+                      onClick={() => setManualCourseDialogOpen(true)}
+                    >
+                      + Adicionar disciplina ao guia
+                    </Button>
+                    {visibleManualCourses.length > 0 && (
+                      <section>
+                        <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          Adicionadas manualmente
+                        </h3>
+                        {renderManualDisciplineCollection(
+                          visibleManualCourses.map(({ course }) => course),
+                        )}
+                      </section>
+                    )}
+                    {selectedProgramBlocks.map((group) => (
+                      <section key={group.title} className="space-y-2">
+                        <h3 className="text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          {group.title}
+                        </h3>
+                        {renderDisciplineCollection(
+                          group.blocks.mandatory.flatMap((requirement) => {
+                            const course =
+                              requirement.selector.type === 'specificCourse'
+                                ? courseById.get(
+                                    Number(requirement.selector.courseId),
+                                  )
+                                : undefined
+                            if (course && manualCourseIdSet.has(course.id))
+                              return []
+                            if (course) {
+                              if (
+                                manualCourseIdSet.has(course.id) ||
+                                !disciplineMatchesFilters(course)
+                              )
+                                return []
+                              return [course]
+                            }
+                            return []
+                          }),
+                        )}
+                        {group.blocks.mandatory.map((requirement, index) =>
+                          requirement.selector.type !== 'specificCourse' ||
+                          !courseById.has(
+                            Number(requirement.selector.courseId),
+                          ) ? (
+                            <span
+                              key={`${group.title}-mandatory-${index}`}
+                              className="inline-block rounded border-2 border-muted-foreground/50 px-2 py-1 text-xs font-bold text-muted-foreground"
+                            >
+                              {selectorLabel(requirement.selector)}
+                            </span>
+                          ) : null,
+                        )}
+                        {group.blocks.electives.map((requirement, index) => {
+                          const courses =
+                            coursesForElectiveRequirement(requirement)
+                          const broadSelectors =
+                            requirement.eligibleCourses.filter(
+                              (selector) => selector.type !== 'specificCourse',
+                            )
+                          return (
+                            <section
+                              key={`${group.title}-elective-${index}`}
+                              className="space-y-2 border-t border-border pt-2"
+                            >
+                              <h4 className="text-xs font-black tracking-wide text-muted-foreground uppercase">
+                                Eletiva: {requirement.requiredCredits} créditos
+                                {broadSelectors.length
+                                  ? ` · ${broadSelectors.map((selector) => selectorLabel(selector)).join(', ')}`
+                                  : ''}
+                              </h4>
+                              {courses.length > 0 &&
+                                renderDisciplineCollection(courses)}
+                            </section>
+                          )
+                        })}
+                      </section>
+                    ))}
+                    {!selectedProgramBlocks.length &&
+                      !visibleManualCourses.length &&
+                      (programGuideConfigured ? (
+                        <p className="p-3 text-sm text-muted-foreground">
+                          Nenhum bloco disponível para este programa.
+                        </p>
+                      ) : (
+                        guideSetup
+                      ))}
+                    {selectedProgramBlocks.length > 0 &&
+                      disciplineResultCount === 0 &&
+                      filters.withoutUnavailable &&
+                      hasRestrictiveGuideFilters && (
+                        <p className="p-3 text-sm text-muted-foreground">
+                          Nenhuma disciplina atende aos filtros aplicados.
+                        </p>
+                      )}
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      className="w-full border-border"
+                      variant="outline"
+                      onClick={() => setManualCourseDialogOpen(true)}
+                    >
+                      + Adicionar disciplina ao guia
+                    </Button>
+                    {visibleManualCourses.length > 0 ? (
+                      <section>
+                        <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          Adicionadas manualmente
+                        </h3>
+                        {renderManualDisciplineCollection(
+                          visibleManualCourses.map(({ course }) => course),
+                        )}
+                      </section>
+                    ) : (
+                      <p className="p-3 text-sm text-muted-foreground">
+                        Adicione uma disciplina manualmente para encontrar suas
+                        turmas.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </aside>
+          </div>
         </div>
-      </div>
-      <div className={mobileView === 'selection' ? 'block' : 'hidden xl:block'}>
-        <PlannerSelectionTray
-          summary={plannerSummary}
-          conflicts={detailedConflicts}
-          selectedClasses={snapshot.selectedClasses}
-          coursesById={courseById}
-          meetings={query.data.meetings}
-          onOpen={setSelectedClassDetailsId}
-          onShowAlternatives={showCourseAlternatives}
-          onShowInSchedule={(classId) => {
-            setPreviewClassId(classId)
-            setMobileView('schedule')
-          }}
-          onRemove={(classId) =>
-            void dispatch({ type: 'removeClass', classId })
-          }
-        />
+        <div
+          className={mobileView === 'selection' ? 'block' : 'hidden xl:block'}
+        >
+          <PlannerSelectionTray
+            summary={plannerSummary}
+            conflicts={detailedConflicts}
+            selectedClasses={snapshot.selectedClasses}
+            coursesById={courseById}
+            meetings={query.data.meetings}
+            onOpen={setSelectedClassDetailsId}
+            onShowAlternatives={showCourseAlternatives}
+            onShowInSchedule={(classId) => {
+              setPreviewClassId(classId)
+              setMobileView('schedule')
+            }}
+            onRemove={(classId) =>
+              void dispatch({ type: 'removeClass', classId })
+            }
+          />
+        </div>
       </div>
       <SaveDraftDialog
         error={draftStorageError}
