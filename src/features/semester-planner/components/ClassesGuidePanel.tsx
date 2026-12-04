@@ -77,11 +77,14 @@ export function ClassesGuidePanel({
             item.courseId === classItem.courseId &&
             selectedClassIds.has(item.id),
         )
-        const hasConflict = classConflictsWithSelection({
-          classItem,
-          selectedClasses,
-          meetings,
-        })
+        const conflictingClasses = selectedClasses.filter((selectedClass) =>
+          classConflictsWithSelection({
+            classItem,
+            selectedClasses: [selectedClass],
+            meetings,
+          }),
+        )
+        const hasConflict = conflictingClasses.length > 0
         return (
           <article
             key={classItem.id}
@@ -166,11 +169,18 @@ export function ClassesGuidePanel({
               programs={classItem.reservationPrograms}
             />
             {hasConflict && !selected && (
-              <p className="text-xs font-bold text-chart-4">
-                Conflita com uma turma selecionada
+              <p className="rounded-md border border-chart-4/50 bg-chart-4/10 p-2 text-sm font-bold text-chart-4">
+                Conflita com{' '}
+                {conflictingClasses
+                  .map((item) => `${item.courseCode} · Turma ${item.code}`)
+                  .join(', ')}
               </p>
             )}
-            <ul className="space-y-0.5 text-xs text-muted-foreground">
+            <ul
+              aria-label="Horários da turma"
+              className="space-y-1 rounded-md bg-background p-2 text-sm text-muted-foreground"
+            >
+              {meetingGroups.length === 0 && <li>Horário não informado</li>}
               {meetingGroups.map((meeting) => (
                 <li key={meeting.key}>
                   {meeting.dayLabel} {meeting.start}–{meeting.end}

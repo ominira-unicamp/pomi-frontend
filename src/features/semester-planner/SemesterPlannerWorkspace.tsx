@@ -54,6 +54,7 @@ import { SaveDraftDialog } from '@/planning-drafts/components/SaveDraftDialog'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
+import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 
 function courseColor() {
   return 'border-strong-border bg-background text-foreground dark:border-border'
@@ -131,6 +132,7 @@ export function SemesterPlannerWorkspace({
 }: {
   controller: ReturnType<typeof useSemesterPlanner>
 }) {
+  const desktopLayout = useDesktopLayout()
   const {
     studyPeriodId,
     studyPeriodLocked,
@@ -656,7 +658,7 @@ export function SemesterPlannerWorkspace({
   ) => {
     if (!courses.length) return null
 
-    if (disciplineView === 'cards') {
+    if (!desktopLayout || disciplineView === 'cards') {
       return (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
           {courses.map((course) => (
@@ -827,7 +829,7 @@ export function SemesterPlannerWorkspace({
   const renderManualDisciplineCollection = (
     courses: ReadonlyArray<SemesterCourse>,
   ) => {
-    if (disciplineView === 'cards') {
+    if (!desktopLayout || disciplineView === 'cards') {
       return (
         <div className="flex flex-wrap gap-2">
           {courses.map(renderManualDiscipline)}
@@ -1053,18 +1055,6 @@ export function SemesterPlannerWorkspace({
         </Alert>
       )}
       <div className="xl:flex xl:h-[calc(100svh-4.5rem)] xl:min-h-0 xl:flex-col xl:overflow-hidden xl:rounded-lg xl:border-2 xl:border-strong-border xl:bg-card xl:mb-5">
-        <div
-          className={mobileView === 'selection' ? 'hidden xl:block' : undefined}
-        >
-          <ClassesFilterToolbar
-            mode={guideTab}
-            filters={filters}
-            eligibility={eligibility}
-            courses={query.data.courses}
-            guideClassContext={guideClassContext}
-            onChange={updateFilters}
-          />
-        </div>
         <div className="mb-3 grid grid-cols-3 rounded-md border-2 border-strong-border p-1 xl:hidden">
           <Button
             size="sm"
@@ -1087,6 +1077,18 @@ export function SemesterPlannerWorkspace({
           >
             Minhas ({snapshot.selectedClasses.length})
           </Button>
+        </div>
+        <div
+          className={mobileView !== 'builder' ? 'hidden xl:block' : undefined}
+        >
+          <ClassesFilterToolbar
+            mode={guideTab}
+            filters={filters}
+            eligibility={eligibility}
+            courses={query.data.courses}
+            guideClassContext={guideClassContext}
+            onChange={updateFilters}
+          />
         </div>
         <div
           className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
@@ -1143,7 +1145,7 @@ export function SemesterPlannerWorkspace({
               </div>
               {
                 <div
-                  className="flex shrink-0 rounded border border-border p-0.5 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none"
+                  className="hidden shrink-0 rounded border border-border p-0.5 sm:flex [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none"
                   role="group"
                   aria-label="Visualização dos resultados"
                 >
@@ -1300,7 +1302,7 @@ export function SemesterPlannerWorkspace({
               {guideTab === 'classes' ? (
                 <ClassesGuidePanel
                   canEdit={offersEditable}
-                  view={disciplineView}
+                  view={desktopLayout ? disciplineView : 'cards'}
                   courses={query.data.courses}
                   classes={filteredGuideClasses}
                   allClasses={query.data.classes}

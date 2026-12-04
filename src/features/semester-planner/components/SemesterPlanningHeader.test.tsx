@@ -21,6 +21,7 @@ const periods = [
 function renderHeader(studyPeriodLocked = false, canExport = true) {
   const onExport = vi.fn()
   const onPeriodChange = vi.fn()
+  const onRefreshOffers = vi.fn()
   render(
     <SemesterPlanningHeader
       name="Meu semestre"
@@ -40,9 +41,10 @@ function renderHeader(studyPeriodLocked = false, canExport = true) {
       onRemove={vi.fn()}
       onExport={onExport}
       canExport={canExport}
+      onRefreshOffers={onRefreshOffers}
     />,
   )
-  return { onPeriodChange, onExport }
+  return { onPeriodChange, onExport, onRefreshOffers }
 }
 
 describe('SemesterPlanningHeader', () => {
@@ -64,7 +66,7 @@ describe('SemesterPlanningHeader', () => {
 
   it('offers PNG export for a draft', async () => {
     const { onExport } = renderHeader()
-    fireEvent.keyDown(screen.getByRole('button', { name: /Ações/ }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: /Opções/ }), {
       key: 'ArrowDown',
     })
     fireEvent.click(
@@ -75,12 +77,23 @@ describe('SemesterPlanningHeader', () => {
 
   it('disables export when there are no selected classes', async () => {
     const { onExport } = renderHeader(false, false)
-    fireEvent.keyDown(screen.getByRole('button', { name: /Ações/ }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: /Opções/ }), {
       key: 'ArrowDown',
     })
     const action = await screen.findByRole('menuitem', { name: 'Exportar PNG' })
     expect(action.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(action)
     expect(onExport).not.toHaveBeenCalled()
+  })
+
+  it('offers refresh in the options menu', async () => {
+    const { onRefreshOffers } = renderHeader()
+    fireEvent.keyDown(screen.getByRole('button', { name: /Opções/ }), {
+      key: 'ArrowDown',
+    })
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Atualizar ofertas' }),
+    )
+    expect(onRefreshOffers).toHaveBeenCalledOnce()
   })
 })

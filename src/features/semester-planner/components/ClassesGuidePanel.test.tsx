@@ -41,6 +41,47 @@ function renderPanel(
 }
 
 describe('ClassesGuidePanel', () => {
+  it('identifies the selected class that conflicts with a candidate', () => {
+    const selected = {
+      id: 20,
+      code: 'B',
+      courseId: 2,
+      courseCode: 'MA111',
+      professors: [],
+    }
+    render(
+      <ClassesGuidePanel
+        courses={[]}
+        classes={[classItem]}
+        allClasses={[classItem, selected]}
+        meetings={[
+          {
+            id: 1,
+            classId: 10,
+            dayOfWeek: 'MONDAY',
+            start: '10:00',
+            end: '12:00',
+            roomCode: 'PB01',
+          },
+          {
+            id: 2,
+            classId: 20,
+            dayOfWeek: 'MONDAY',
+            start: '11:00',
+            end: '13:00',
+            roomCode: '',
+          },
+        ]}
+        selectedClassIds={new Set([20])}
+        professorEvaluationSummaries={new Map()}
+        onDispatch={vi.fn()}
+        onPreview={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Conflita com MA111 · Turma B')).toBeTruthy()
+    expect(screen.getByText('Seg 10:00–12:00 · PB01')).toBeTruthy()
+  })
+
   it('shows the global evaluation summary alongside its professor', () => {
     renderPanel()
 

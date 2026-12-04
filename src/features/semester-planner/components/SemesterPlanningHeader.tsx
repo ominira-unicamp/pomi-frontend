@@ -2,6 +2,7 @@ import {
   Download,
   MoreHorizontal,
   Pencil,
+  RefreshCw,
   Save,
   Settings2,
   Share2,
@@ -79,6 +80,7 @@ export function SemesterPlanningHeader({
   return (
     <PageHeader
       compact
+      className="mb-4 gap-2 pb-3 [&>div:first-child>p]:hidden sm:[&>div:first-child>p]:block"
       eyebrow="Planejamento acadêmico"
       title={name}
       description="Monte seu horário a partir das turmas oferecidas."
@@ -111,6 +113,7 @@ export function SemesterPlanningHeader({
           )}
           {onRefreshOffers && (
             <Button
+              className="hidden sm:inline-flex"
               variant="outline"
               disabled={refreshingOffers}
               onClick={onRefreshOffers}
@@ -147,6 +150,15 @@ export function SemesterPlanningHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {onRefreshOffers && (
+                <DropdownMenuItem
+                  className="sm:hidden"
+                  disabled={refreshingOffers}
+                  onSelect={onRefreshOffers}
+                >
+                  <RefreshCw className="size-4" /> Atualizar ofertas
+                </DropdownMenuItem>
+              )}
               {guideMode !== 'none' && (
                 <DropdownMenuItem
                   disabled={!canEditOffers}
