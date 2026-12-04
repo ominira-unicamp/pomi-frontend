@@ -14,10 +14,12 @@ import type {
   Unit,
   listCoursesInput,
 } from '@ominira/pomi-sdk/generated/data'
-import { loadPublicCatalogs,
+import {
+  loadPublicCatalogs,
   loadPublicClasses,
   loadPublicStudyPeriods,
-  loadPublicUnits } from '@/catalog/data/publicCatalogResources'
+  loadPublicUnits,
+} from '@/catalog/data/publicCatalogResources'
 import {
   dataRevisionsEnabled,
   readPublicDataRevision,

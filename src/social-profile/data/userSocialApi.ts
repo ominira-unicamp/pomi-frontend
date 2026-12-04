@@ -1,4 +1,9 @@
-import type { UserFriendship, UserProfile, UserPublicPerson, updateUserProfileInput } from '@ominira/pomi-sdk/generated/app'
+import type {
+  UserFriendship,
+  UserProfile,
+  UserPublicPerson,
+  updateUserProfileInput,
+} from '@ominira/pomi-sdk/generated/app'
 import { pomiSdk } from '@/api/client'
 
 export type PublicPerson = UserPublicPerson

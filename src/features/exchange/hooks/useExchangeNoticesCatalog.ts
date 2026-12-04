@@ -3,8 +3,15 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ExchangeSearch, NavigationOptions } from '@/lib/navigation'
 import type { ExchangeNoticeFilters } from '@/features/exchange/data/exchangeNotices'
 import { readExchangeSearch } from '@/lib/navigation'
-import { listExchangeNotices, listExchangePlaces } from '@/features/exchange/data/exchangeApi'
-import { buildExchangeNoticeQuery, defaultExchangeNoticeFilters, processExchangeNotices } from '@/features/exchange/data/exchangeNotices'
+import {
+  listExchangeNotices,
+  listExchangePlaces,
+} from '@/features/exchange/data/exchangeApi'
+import {
+  buildExchangeNoticeQuery,
+  defaultExchangeNoticeFilters,
+  processExchangeNotices,
+} from '@/features/exchange/data/exchangeNotices'
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 const pageSize = 20

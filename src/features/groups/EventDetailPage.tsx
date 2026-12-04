@@ -6,7 +6,12 @@ import { groupApi } from './data/groupApi'
 import { formatEventDate } from './presentation'
 import { ContextBackLink } from '@/components/ContextBackLink'
 import { GroupAvatar } from '@/media/IdentityImages'
-import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { buttonVariants } from '@/components/ui/button'
 
 export function EventDetailPage({ eventId }: { eventId: number }) {

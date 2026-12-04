@@ -19,7 +19,9 @@ describe('AboutPage', () => {
         .getAttribute('href'),
     ).toMatch(/\/docs$/)
     expect(
-      screen.getByRole('link', { name: '@ominira.unicamp' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: '@ominira.unicamp' })
+        .getAttribute('href'),
     ).toBe('https://www.instagram.com/ominira.unicamp/')
   })
 })

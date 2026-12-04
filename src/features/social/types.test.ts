@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Friendship, PublicPerson } from '@/social-profile/data/userSocialApi'
+import type {
+  Friendship,
+  PublicPerson,
+} from '@/social-profile/data/userSocialApi'
 import { relationshipFor } from '@/features/social/types'
 
 const person: PublicPerson = {

@@ -1,7 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CourseId, CurriculumCourseState, PrerequisiteLink } from '@pomi/planner-domain/curriculum'
+import type {
+  CourseId,
+  CurriculumCourseState,
+  PrerequisiteLink,
+} from '@pomi/planner-domain/curriculum'
 import { PrerequisiteTreeView } from '@/catalog/components/PrerequisiteTreeView'
 
 const id = (value: string) => value as CourseId

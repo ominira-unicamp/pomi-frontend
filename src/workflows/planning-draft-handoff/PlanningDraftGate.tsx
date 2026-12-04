@@ -1,17 +1,34 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { clearPromotionProgress, readPromotionProgress, writePromotionProgress } from './draftPromotionProgress'
+import {
+  clearPromotionProgress,
+  readPromotionProgress,
+  writePromotionProgress,
+} from './draftPromotionProgress'
 import type { ReactNode } from 'react'
 
-import type { CurriculumDraftBootstrap, SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
+import type {
+  CurriculumDraftBootstrap,
+  SemesterDraftBootstrap,
+} from '@/planning-drafts/data/planningDraftBootstrap'
 import { isApiError } from '@/api/errors'
 import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
-import { ErrorState, LoadingState, PageContainer } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+} from '@/components/PageLayout'
 import { persistCurriculumState } from '@/features/curriculum-planner/data/curriculumPersistenceAdapter'
-import { clearDraftHandoff, readDraftHandoff } from '@/planning-drafts/data/planningDraftHandoff'
-import { curriculumDraftBootstrapKey, semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
+import {
+  clearDraftHandoff,
+  readDraftHandoff,
+} from '@/planning-drafts/data/planningDraftHandoff'
+import {
+  curriculumDraftBootstrapKey,
+  semesterDraftBootstrapKey,
+} from '@/planning-drafts/data/planningDraftBootstrap'
 import { createSemesterPlanning } from '@/features/semester-planner/data/semesterPlanningApi'
 
 type DraftKind = 'curriculum' | 'semester'

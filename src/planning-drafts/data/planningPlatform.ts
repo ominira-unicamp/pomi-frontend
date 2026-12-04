@@ -1,5 +1,8 @@
 import type { CurriculumPlannerStateStore } from '@pomi/planner-domain/curriculum'
-import { isCurriculumDraft, isRecord } from '@/planning-drafts/data/draftValidation'
+import {
+  isCurriculumDraft,
+  isRecord,
+} from '@/planning-drafts/data/draftValidation'
 
 export function createLocalStorageCurriculumPlannerStateStore({
   key,

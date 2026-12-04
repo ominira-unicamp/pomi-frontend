@@ -1,6 +1,10 @@
 import type { CurriculumPlannerState } from '@pomi/planner-domain/curriculum'
 import type { SemesterPlanningDocument } from '@pomi/planner-domain/semester'
-import { isCurriculumDraft, isRecord, isSemesterDraft } from '@/planning-drafts/data/draftValidation'
+import {
+  isCurriculumDraft,
+  isRecord,
+  isSemesterDraft,
+} from '@/planning-drafts/data/draftValidation'
 
 const storageKey = 'pomi:planning-draft-handoff:v1'
 

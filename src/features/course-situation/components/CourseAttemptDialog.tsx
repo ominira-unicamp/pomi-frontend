@@ -1,5 +1,10 @@
 import { evaluationModes, statusesByEvaluationMode } from '../model/model'
-import type { StudentCourseAttemptClass, StudentCourseAttemptStatus, StudentCourseEvaluationMode, StudyPeriod } from '@/academic-record/data/studentApi'
+import type {
+  StudentCourseAttemptClass,
+  StudentCourseAttemptStatus,
+  StudentCourseEvaluationMode,
+  StudyPeriod,
+} from '@/academic-record/data/studentApi'
 import type { Course } from '@pomi/planner-domain/curriculum'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Field, FieldError, FieldLabel } from '@/components/patterns/Field'

@@ -3,8 +3,18 @@ import { useEffect, useState } from 'react'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { getProfessorEvaluation, putProfessorEvaluation } from '@/academic-record/data/studentApi'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  getProfessorEvaluation,
+  putProfessorEvaluation,
+} from '@/academic-record/data/studentApi'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 export type ProfessorEvaluationTarget = Readonly<{

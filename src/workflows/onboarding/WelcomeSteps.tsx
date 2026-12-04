@@ -6,8 +6,15 @@ import { isApiError } from '@/api/errors'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { createCurriculumCatalogDataSource } from '@/catalog/data/curriculumCatalogApi'
 import { CourseProfilePanel } from '@/features/student/components/CourseProfilePanel'
-import { createStudentProfile, getStudentAcademicProfile, patchStudentProfile } from '@/academic-record/data/studentApi'
-import { getPublicProfile, updatePublicProfile } from '@/social-profile/data/userSocialApi'
+import {
+  createStudentProfile,
+  getStudentAcademicProfile,
+  patchStudentProfile,
+} from '@/academic-record/data/studentApi'
+import {
+  getPublicProfile,
+  updatePublicProfile,
+} from '@/social-profile/data/userSocialApi'
 import { MediaEditor } from '@/media/MediaEditor'
 import { invalidateIdentityImages } from '@/integrations/tanstack-query/invalidateIdentityImages'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'

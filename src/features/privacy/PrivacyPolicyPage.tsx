@@ -266,13 +266,14 @@ export function PrivacyPolicyPage() {
               <strong className="text-foreground">
                 Consentimento do titular (Art. 7º, I da LGPD):
               </strong>{' '}
-              a ativação de perfil público, a exibição de biografia, o estabelecimento
-              de conexões de amizade na plataforma e o compartilhamento de planejamentos
-              de estudos com outros usuários, bem como a inscrição em alertas por
-              e-mail, fundamentam-se exclusivamente no consentimento explícito do 
-              titular (manifestação livre, informada e inequívoca). Essas funcionalidades 
-              sociais são inteiramente opcionais e o consentimento pode ser revogado 
-              a qualquer momento nas configurações.
+              a ativação de perfil público, a exibição de biografia, o
+              estabelecimento de conexões de amizade na plataforma e o
+              compartilhamento de planejamentos de estudos com outros usuários,
+              bem como a inscrição em alertas por e-mail, fundamentam-se
+              exclusivamente no consentimento explícito do titular (manifestação
+              livre, informada e inequívoca). Essas funcionalidades sociais são
+              inteiramente opcionais e o consentimento pode ser revogado a
+              qualquer momento nas configurações.
             </li>
           </ul>
         </PolicySection>
@@ -323,14 +324,17 @@ export function PrivacyPolicyPage() {
             para fins publicitários ou comerciais em nenhuma hipótese.
           </p>
           <p>
-            Perfis públicos, conexões de amizade e planejamentos de estudos compartilhados
-            são funcionalidades estritamente opcionais que operam sob o princípio de
-            privacidade por padrão, estando desativadas e 
-            ocultas inicialmente. A visibilidade dessas informações para outros usuários 
-            da plataforma só ocorre mediante <strong>ação afirmativa e consentimento 
-            explícito do aluno (opt-in)</strong>. O usuário tem total controle para 
-            escolher o que deseja exibir e pode ocultar seu perfil, desfazer conexões 
-            ou revogar o compartilhamento de planejamentos a qualquer momento.
+            Perfis públicos, conexões de amizade e planejamentos de estudos
+            compartilhados são funcionalidades estritamente opcionais que operam
+            sob o princípio de privacidade por padrão, estando desativadas e
+            ocultas inicialmente. A visibilidade dessas informações para outros
+            usuários da plataforma só ocorre mediante{' '}
+            <strong>
+              ação afirmativa e consentimento explícito do aluno (opt-in)
+            </strong>
+            . O usuário tem total controle para escolher o que deseja exibir e
+            pode ocultar seu perfil, desfazer conexões ou revogar o
+            compartilhamento de planejamentos a qualquer momento.
           </p>
         </PolicySection>
 
@@ -421,8 +425,8 @@ export function PrivacyPolicyPage() {
             administração da plataforma.
           </p>
           <p>
-            O POMI se compromete a comunicar o usuário e a Agência Nacional
-            de Proteção de Dados (ANPD) em prazo adequado caso ocorra algum
+            O POMI se compromete a comunicar o usuário e a Agência Nacional de
+            Proteção de Dados (ANPD) em prazo adequado caso ocorra algum
             incidente de segurança relevante que possa acarretar risco ou dano
             relevante aos seus direitos e liberdades pessoais, nos termos do
             Art. 48 da LGPD.

@@ -1,6 +1,22 @@
 import { useEffect, useRef } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, Handshake, Info, Laptop, LockKeyhole, LogIn, LogOut, Menu, MessageSquarePlus, MessageSquareText, Moon, MoreHorizontal, Sun, UserRound } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Handshake,
+  Info,
+  Laptop,
+  LockKeyhole,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageSquarePlus,
+  MessageSquareText,
+  Moon,
+  MoreHorizontal,
+  Sun,
+  UserRound,
+} from 'lucide-react'
 import type { NavigationItem } from '@/app/navigation/navigationItems'
 import type { ReactNode } from 'react'
 import { useAdminAccess } from '@/features/administration'
@@ -11,15 +27,55 @@ import { ThemeMenu } from '@/components/ThemeMenu'
 import { useTheme } from '@/components/ThemeProvider'
 import { AccountAvatar } from '@/app/account/AccountAvatar'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarProvider,
+  useSidebar,
+} from '@/components/ui/sidebar'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useFeedbackReport } from '@/integrations/feedback/FeedbackReportContext'
 
-import { matchesNavigationItem, mobilePrimaryNavigationItems, navigationGroups } from '@/app/navigation/navigationItems'
+import {
+  matchesNavigationItem,
+  mobilePrimaryNavigationItems,
+  navigationGroups,
+} from '@/app/navigation/navigationItems'
 
 function displayName(profile: ReturnType<typeof useAuth>['profile']) {
   return String(profile?.name || 'Minha conta')

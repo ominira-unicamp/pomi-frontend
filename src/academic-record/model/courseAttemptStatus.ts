@@ -1,4 +1,7 @@
-import type { StudentCourseAttemptStatus, StudentCourseEvaluationMode } from '../data/studentApi'
+import type {
+  StudentCourseAttemptStatus,
+  StudentCourseEvaluationMode,
+} from '../data/studentApi'
 
 export const evaluationModes = [
   ['GRADE_AND_ATTENDANCE', 'Nota e frequência'],

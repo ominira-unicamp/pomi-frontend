@@ -1,9 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GroupEventCreatePage, GroupEventDetailPage, GroupEventEditPage, GroupEventsManagementPage } from './GroupEventManagement'
-import { GroupInvitePage, GroupMemberDetailPage, GroupPeopleManagementPage } from './GroupPeopleManagement'
-import { GroupAccessManagementPage, GroupRoleAssignmentPage, GroupRoleDetailPage } from './GroupAccessManagement'
+import {
+  GroupEventCreatePage,
+  GroupEventDetailPage,
+  GroupEventEditPage,
+  GroupEventsManagementPage,
+} from './GroupEventManagement'
+import {
+  GroupInvitePage,
+  GroupMemberDetailPage,
+  GroupPeopleManagementPage,
+} from './GroupPeopleManagement'
+import {
+  GroupAccessManagementPage,
+  GroupRoleAssignmentPage,
+  GroupRoleDetailPage,
+} from './GroupAccessManagement'
 import type { ReactNode } from 'react'
 import { ApiError } from '@/api/errors'
 

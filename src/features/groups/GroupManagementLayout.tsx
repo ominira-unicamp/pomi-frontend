@@ -10,7 +10,11 @@ import { UserIdentityState } from '@/features/identity/UserIdentityState'
 import { GroupAvatar } from '@/media/IdentityImages'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { AuthRequiredState } from '@/components/AuthRequiredState'
-import { ErrorState, LoadingState, PageContainer } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+} from '@/components/PageLayout'
 import { useUserContext } from '@/features/identity'
 
 type ManagementContext = {

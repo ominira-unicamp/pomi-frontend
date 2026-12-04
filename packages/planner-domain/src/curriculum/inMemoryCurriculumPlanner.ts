@@ -950,7 +950,8 @@ export function createInMemoryCurriculumPlanner({
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
 }: InMemoryCurriculumPlannerOptions): CurriculumPlanner {
   let staticDataPromise:
-    Promise<PlannerResult<CurriculumPlannerStaticData>> | undefined
+    | Promise<PlannerResult<CurriculumPlannerStaticData>>
+    | undefined
   let statePromise: Promise<PlannerResult<MutableState>> | undefined
   let queue = Promise.resolve()
 

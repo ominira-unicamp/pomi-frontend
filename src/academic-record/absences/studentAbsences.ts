@@ -1,4 +1,7 @@
-import type { StudentClassSchedule, StudentCourseAttempt } from '@/academic-record/data/studentApi'
+import type {
+  StudentClassSchedule,
+  StudentCourseAttempt,
+} from '@/academic-record/data/studentApi'
 import type { StudentAbsence } from '@/academic-record/data/studentAbsenceApi'
 
 export type ClassOccurrence = Readonly<{

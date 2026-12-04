@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStudentAbsence, deleteStudentAbsence, listStudentAbsences } from '@/academic-record/data/studentAbsenceApi'
+import {
+  createStudentAbsence,
+  deleteStudentAbsence,
+  listStudentAbsences,
+} from '@/academic-record/data/studentAbsenceApi'
 
 const getAccessToken = vi.fn(() => Promise.resolve('access-token'))
 

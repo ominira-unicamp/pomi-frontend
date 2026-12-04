@@ -4,7 +4,12 @@ import type { ComponentProps, ReactNode } from 'react'
 import type { NavigationSearch } from '@/lib/navigation'
 import { eventManagementReturnTo } from '@/features/groups/groupNavigation'
 import { courseContextSearch } from '@/catalog/model/courseNavigation'
-import { isContextualDestination, navigationHref, parseNavigationSearch, readReturnTo } from '@/lib/navigation'
+import {
+  isContextualDestination,
+  navigationHref,
+  parseNavigationSearch,
+  readReturnTo,
+} from '@/lib/navigation'
 
 const NavigationContext = createContext<{
   pathname: string

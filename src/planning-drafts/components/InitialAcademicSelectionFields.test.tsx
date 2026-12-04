@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CatalogProgramId, CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogProgramId,
+  CurriculumPlannerStaticData,
+} from '@pomi/planner-domain/curriculum'
 import { InitialAcademicSelectionFields } from '@/planning-drafts/components/InitialAcademicSelectionFields'
 
 const staticData: CurriculumPlannerStaticData = {

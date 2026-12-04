@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
 import type { StudyPeriodYearPeriod } from '@/catalog/model/studyPeriod'
-import { groupCourseHistory, parseGrade } from '@/features/course-situation/model/model'
+import {
+  groupCourseHistory,
+  parseGrade,
+} from '@/features/course-situation/model/model'
 
 function attempt(
   id: number,

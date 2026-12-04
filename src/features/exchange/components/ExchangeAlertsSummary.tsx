@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BellOff, CheckCircle2, LogIn } from 'lucide-react'
-import { ContextLink as Link, useNavigationContext } from '@/app/navigation/NavigationContext'
+import {
+  ContextLink as Link,
+  useNavigationContext,
+} from '@/app/navigation/NavigationContext'
 import { navigationHref } from '@/lib/navigation'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'

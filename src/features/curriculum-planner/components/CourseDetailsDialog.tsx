@@ -1,7 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { ExternalLink, MessageSquareWarning, Trash2 } from 'lucide-react'
-import { periodReference, specialRequirementCode } from '@pomi/planner-domain/curriculum'
-import type { Course, CurriculumPlannerSnapshot, PlanningPeriod, PlanningPeriodId } from '@pomi/planner-domain/curriculum'
+import {
+  periodReference,
+  specialRequirementCode,
+} from '@pomi/planner-domain/curriculum'
+import type {
+  Course,
+  CurriculumPlannerSnapshot,
+  PlanningPeriod,
+  PlanningPeriodId,
+} from '@pomi/planner-domain/curriculum'
 import type { CoursePrerequisiteMenuState } from '@/features/curriculum-planner/components/CourseCard'
 import type { CurriculumPlannerContextValue } from '@/features/curriculum-planner/CurriculumPlannerProvider'
 import type { CatalogCourseDetails } from '@/catalog/data/courseDetailsApi'
@@ -9,8 +17,20 @@ import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { CatalogCourseDetailsContent } from '@/catalog/components/CatalogCourseDetailsContent'
 import { getCatalogCourseDetails } from '@/catalog/data/courseDetailsApi'
 import { useFeedbackReport } from '@/integrations/feedback/FeedbackReportContext'

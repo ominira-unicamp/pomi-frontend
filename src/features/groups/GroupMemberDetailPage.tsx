@@ -3,17 +3,26 @@ import { Link, useBlocker } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ManagedGroupMembership } from '@ominira/pomi-sdk/generated/app'
 import { groupApi } from '@/features/groups/data/groupApi'
-import { displayLocalDateTime, preserveUnchangedInstant } from '@/features/groups/dateFields'
+import {
+  displayLocalDateTime,
+  preserveUnchangedInstant,
+} from '@/features/groups/dateFields'
 import { Failure } from '@/features/groups/EditorFeedback'
 import { useGroupManagement } from '@/features/groups/GroupManagementLayout'
 import { LocalDateTimeField } from '@/features/groups/LocalDateTimeField'
-import { formatEventDate, formatGroupDate } from '@/features/groups/presentation'
+import {
+  formatEventDate,
+  formatGroupDate,
+} from '@/features/groups/presentation'
 import { PersonAvatar } from '@/media/IdentityImages'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { peoplePath, useManagedMembers } from '@/features/groups/peopleManagementQueries'
+import {
+  peoplePath,
+  useManagedMembers,
+} from '@/features/groups/peopleManagementQueries'
 
 type Position = ManagedGroupMembership['positions'][number]
 

@@ -1,6 +1,9 @@
 import { beforeEach, expect, it } from 'vitest'
 import { emptyGuide } from '@pomi/planner-domain/semester'
-import { readPromotionProgress, writePromotionProgress } from './draftPromotionProgress'
+import {
+  readPromotionProgress,
+  writePromotionProgress,
+} from './draftPromotionProgress'
 import type { PlanningDraftHandoff } from '@/planning-drafts/data/planningDraftHandoff'
 
 const draft: PlanningDraftHandoff = {

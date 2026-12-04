@@ -50,10 +50,7 @@ export function CreationWizard({
               Voltar
             </Button>
           )}
-          <Button
-            disabled={!canContinue || isSubmitting}
-            onClick={onContinue}
-          >
+          <Button disabled={!canContinue || isSubmitting} onClick={onContinue}>
             {lastStep ? submitLabel : 'Continuar'}
           </Button>
         </div>

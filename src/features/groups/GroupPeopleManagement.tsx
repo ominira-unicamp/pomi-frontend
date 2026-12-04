@@ -4,7 +4,10 @@ import { useGroupManagement } from '@/features/groups/GroupManagementLayout'
 import { PersonAvatar } from '@/media/IdentityImages'
 import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { buttonVariants } from '@/components/ui/button'
-import { useManagedInvitations, useManagedMembers } from '@/features/groups/peopleManagementQueries'
+import {
+  useManagedInvitations,
+  useManagedMembers,
+} from '@/features/groups/peopleManagementQueries'
 
 import { SentInvitations } from '@/features/groups/SentInvitations'
 

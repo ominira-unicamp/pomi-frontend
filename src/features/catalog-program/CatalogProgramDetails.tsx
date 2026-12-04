@@ -1,14 +1,46 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronLeft, ChevronRight, MessageSquareWarning, Network } from 'lucide-react'
-import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquareWarning,
+  Network,
+} from 'lucide-react'
+import {
+  Fragment,
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { suggestionLabel } from '@pomi/planner-domain/curriculum'
-import type { CatalogProgramNavigationOptions, CatalogProgramSearch, CatalogProgramTab } from './CatalogProgramPage'
-import type { CatalogProgramOption, CatalogProgramVariantId, CatalogProgramVariantOption, Course, CourseId, CourseRequirement, CourseSelector, CurriculumBlocks, CurriculumPlannerStaticData, CurriculumSuggestion } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogProgramNavigationOptions,
+  CatalogProgramSearch,
+  CatalogProgramTab,
+} from './CatalogProgramPage'
+import type {
+  CatalogProgramOption,
+  CatalogProgramVariantId,
+  CatalogProgramVariantOption,
+  Course,
+  CourseId,
+  CourseRequirement,
+  CourseSelector,
+  CurriculumBlocks,
+  CurriculumPlannerStaticData,
+  CurriculumSuggestion,
+} from '@pomi/planner-domain/curriculum'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { scrollElementIntoView } from '@/lib/dom'
 import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { CatalogProgramAbout } from '@/features/catalog-program/CatalogProgramAbout'
-import { CatalogProgramDependencyTree, catalogProgramTreeCourseIds } from '@/features/catalog-program/CatalogProgramDependencyTree'
+import {
+  CatalogProgramDependencyTree,
+  catalogProgramTreeCourseIds,
+} from '@/features/catalog-program/CatalogProgramDependencyTree'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 import { EmptyState, ErrorState, LoadingState } from '@/components/PageLayout'

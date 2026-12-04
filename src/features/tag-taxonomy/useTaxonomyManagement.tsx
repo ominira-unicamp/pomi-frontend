@@ -5,12 +5,33 @@ import { isApiError } from '@ominira/pomi-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { EditorState } from '@/features/tag-taxonomy/TaxonomyEditor'
-import type { Category, Tag, TagInput } from '@/features/tag-taxonomy/data/tagTaxonomyApi'
+import type {
+  Category,
+  Tag,
+  TagInput,
+} from '@/features/tag-taxonomy/data/tagTaxonomyApi'
 import type { TaxonomyManageSearch } from '@/features/tag-taxonomy/data/tagTaxonomyNavigation'
-import { createCategory, createTag, deleteCategory, deleteTag, getCategory, getTag, listCategories, listTags, updateCategory, updateTag } from '@/features/tag-taxonomy/data/tagTaxonomyApi'
-import { buildTagTree, filterTagTree } from '@/features/tag-taxonomy/data/tagTaxonomyTree'
+import {
+  createCategory,
+  createTag,
+  deleteCategory,
+  deleteTag,
+  getCategory,
+  getTag,
+  listCategories,
+  listTags,
+  updateCategory,
+  updateTag,
+} from '@/features/tag-taxonomy/data/tagTaxonomyApi'
+import {
+  buildTagTree,
+  filterTagTree,
+} from '@/features/tag-taxonomy/data/tagTaxonomyTree'
 import { normalizeTagSearch } from '@/features/tag-taxonomy/data/tagTaxonomyNavigation'
-import { invalidateTagConsumers, taxonomyKeys } from '@/features/tag-taxonomy/data/tagTaxonomyQueries'
+import {
+  invalidateTagConsumers,
+  taxonomyKeys,
+} from '@/features/tag-taxonomy/data/tagTaxonomyQueries'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 
 import { useConfirmation } from '@/components/patterns/useConfirmation'

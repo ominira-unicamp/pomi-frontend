@@ -3,9 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ReactNode } from 'react'
 
-import type { CourseId, CurriculumCourseState } from '@pomi/planner-domain/curriculum'
+import type {
+  CourseId,
+  CurriculumCourseState,
+} from '@pomi/planner-domain/curriculum'
 import type { VisualPrerequisiteLink } from '@/catalog/model/prerequisiteTreeLayout'
-import { buildPrerequisiteTreeGrid, buildPrerequisiteTreeLevels, combinedPrerequisiteTreeCourseIds, prerequisiteTreeCourseIds } from '@/catalog/model/prerequisiteTreeLayout'
+import {
+  buildPrerequisiteTreeGrid,
+  buildPrerequisiteTreeLevels,
+  combinedPrerequisiteTreeCourseIds,
+  prerequisiteTreeCourseIds,
+} from '@/catalog/model/prerequisiteTreeLayout'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 

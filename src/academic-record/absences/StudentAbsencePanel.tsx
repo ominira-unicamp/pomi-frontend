@@ -3,16 +3,34 @@ import { useMemo, useState } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
 import type { StudentAbsenceController } from '@/academic-record/absences/useStudentAbsences'
-import type { StudentClassSchedule, StudentCourseAttempt } from '@/academic-record/data/studentApi'
+import type {
+  StudentClassSchedule,
+  StudentCourseAttempt,
+} from '@/academic-record/data/studentApi'
 import type { StudentAbsence } from '@/academic-record/data/studentAbsenceApi'
 import { ApiError } from '@/api/errors'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { academicDateKey, formatOccurrenceDate, occurrenceFromMeeting } from '@/academic-record/absences/studentAbsences'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import {
+  academicDateKey,
+  formatOccurrenceDate,
+  occurrenceFromMeeting,
+} from '@/academic-record/absences/studentAbsences'
 import { listClassSchedulesByStudyPeriod } from '@/academic-record/data/studentApi'
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'

@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ManagedGroupEvent } from '@ominira/pomi-sdk/generated/app'
-import { ContextLink as Link, useNavigationContext } from '@/app/navigation/NavigationContext'
+import {
+  ContextLink as Link,
+  useNavigationContext,
+} from '@/app/navigation/NavigationContext'
 import { parseNavigationSearch, readReturnTo } from '@/lib/navigation'
 import { groupApi } from '@/features/groups/data/groupApi'
 import { eventPeriod } from '@/features/groups/eventTiming'

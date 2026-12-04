@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { StudentClassSchedule, StudentCourseAttempt } from '@/academic-record/data/studentApi'
+import type {
+  StudentClassSchedule,
+  StudentCourseAttempt,
+} from '@/academic-record/data/studentApi'
 import type { StudentAbsence } from '@/academic-record/data/studentAbsenceApi'
-import { academicDateKey, findOccurrenceAbsence, occurrencesForDate, recentClassOccurrences } from '@/academic-record/absences/studentAbsences'
+import {
+  academicDateKey,
+  findOccurrenceAbsence,
+  occurrencesForDate,
+  recentClassOccurrences,
+} from '@/academic-record/absences/studentAbsences'
 
 const attempt: StudentCourseAttempt = {
   id: 11,

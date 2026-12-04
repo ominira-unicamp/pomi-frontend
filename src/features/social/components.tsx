@@ -1,6 +1,9 @@
 import { Check, UserPlus } from 'lucide-react'
 
-import type { Friendship, PublicPerson } from '@/social-profile/data/userSocialApi'
+import type {
+  Friendship,
+  PublicPerson,
+} from '@/social-profile/data/userSocialApi'
 import type { RelationshipState } from './types'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { PersonAvatar } from '@/media/IdentityImages'

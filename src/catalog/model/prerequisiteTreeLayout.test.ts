@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { CourseId, PrerequisiteLink } from '@pomi/planner-domain/curriculum'
-import { buildPrerequisiteTreeGrid, buildPrerequisiteTreeLevels, combinedPrerequisiteTreeCourseIds, prerequisiteTreeCourseIds } from '@/catalog/model/prerequisiteTreeLayout'
+import type {
+  CourseId,
+  PrerequisiteLink,
+} from '@pomi/planner-domain/curriculum'
+import {
+  buildPrerequisiteTreeGrid,
+  buildPrerequisiteTreeLevels,
+  combinedPrerequisiteTreeCourseIds,
+  prerequisiteTreeCourseIds,
+} from '@/catalog/model/prerequisiteTreeLayout'
 
 const id = (value: string) => value as CourseId
 const link = (

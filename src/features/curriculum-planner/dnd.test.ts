@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Course, CourseId, PlanningPeriodId } from '@pomi/planner-domain/curriculum'
+import type {
+  Course,
+  CourseId,
+  PlanningPeriodId,
+} from '@pomi/planner-domain/curriculum'
 import type { PlannerDragData } from '@/features/curriculum-planner/components/CourseCard'
 import { commandForCourseDrop } from '@/features/curriculum-planner/dnd'
 

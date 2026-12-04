@@ -7,19 +7,38 @@ import type { NavigationOptions, SituationSearch } from '@/lib/navigation'
 import type { CourseProfileValues } from '@/features/student/components/CourseProfilePanel'
 import type { ProfessorEvaluationTarget } from '@/academic-record/components/ProfessorEvaluationDialog'
 import type { CourseAttemptFormState } from '@/features/course-situation/components/CourseAttemptDialog'
-import type { StudentCourseAttempt, StudentCourseAttemptStatus } from '@/academic-record/data/studentApi'
+import type {
+  StudentCourseAttempt,
+  StudentCourseAttemptStatus,
+} from '@/academic-record/data/studentApi'
 import type { StudyPeriodYearPeriod } from '@/catalog/model/studyPeriod'
 import { useHistoryImport } from '@/academic-record/hooks/useHistoryImport'
 import { UserIdentityState } from '@/features/identity/UserIdentityState'
-import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
 import { Card } from '@/components/ui/card'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { privateQueryKeys, publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
+import {
+  privateQueryKeys,
+  publicQueryKeys,
+} from '@/integrations/tanstack-query/queryKeys'
 import { StudentAbsencePanel } from '@/academic-record/absences/StudentAbsencePanel'
 import { useStudentAbsences } from '@/academic-record/absences/useStudentAbsences'
 import { CourseProfilePanel } from '@/features/student/components/CourseProfilePanel'
@@ -30,9 +49,18 @@ import { EnrolledCoursesSection } from '@/features/course-situation/components/E
 import { StudentProgramCurriculum } from '@/features/course-situation/components/StudentProgramCurriculum'
 import { HistoryImportDialog } from '@/academic-record/components/HistoryImportDialog'
 import { LambdaHistoryImportDialog } from '@/academic-record/components/LambdaHistoryImportDialog'
-import { groupCourseHistory, parseGrade } from '@/features/course-situation/model/model'
+import {
+  groupCourseHistory,
+  parseGrade,
+} from '@/features/course-situation/model/model'
 import { useCourseSituationQueries } from '@/features/course-situation/hooks/useCourseSituationQueries'
-import { createStudentCourseAttempt, deleteStudentCourseAttempt, listClassSchedulesByStudyPeriod, patchStudentCourseAttempt, patchStudentProfile } from '@/academic-record/data/studentApi'
+import {
+  createStudentCourseAttempt,
+  deleteStudentCourseAttempt,
+  listClassSchedulesByStudyPeriod,
+  patchStudentCourseAttempt,
+  patchStudentProfile,
+} from '@/academic-record/data/studentApi'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 
 type SituationTab = 'enrolled' | 'history' | 'curriculum'

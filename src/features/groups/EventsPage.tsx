@@ -7,7 +7,13 @@ import { eventPeriod } from './eventTiming'
 import type { GroupEvent } from '@ominira/pomi-sdk/generated/app'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { GroupAvatar } from '@/media/IdentityImages'
-import { EmptyState, ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
 
 type AgendaView = 'upcoming' | 'past' | 'undated'

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseStudentHistoryText, studentHistoryImportFormat } from '@/academic-record/historyImport/studentHistoryParser'
+import {
+  parseStudentHistoryText,
+  studentHistoryImportFormat,
+} from '@/academic-record/historyImport/studentHistoryParser'
 
 describe('student history parser', () => {
   it('parses DAC semester rows and preserves course codes', () => {

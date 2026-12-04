@@ -10,7 +10,12 @@ import { ActionBar } from '@/components/patterns/ActionBar'
 import { Badge } from '@/components/patterns/Badge'
 import { DataRow } from '@/components/patterns/DataList'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 function statusVariant(status: StudentCourseAttempt['status']) {
   if (

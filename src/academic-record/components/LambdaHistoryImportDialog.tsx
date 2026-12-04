@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 
-import type { StudentHistoryImportSemester, StudentHistoryParseResult } from '@/academic-record/historyImport/studentHistoryParser'
-import { studentHistoryImportFormat, studentHistoryImportVersion } from '@/academic-record/historyImport/studentHistoryParser'
+import type {
+  StudentHistoryImportSemester,
+  StudentHistoryParseResult,
+} from '@/academic-record/historyImport/studentHistoryParser'
+import {
+  studentHistoryImportFormat,
+  studentHistoryImportVersion,
+} from '@/academic-record/historyImport/studentHistoryParser'
 import { ActionBar } from '@/components/patterns/ActionBar'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'

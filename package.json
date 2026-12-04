@@ -2,7 +2,9 @@
   "name": "pomi-frontend",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/planner-domain"],
+  "workspaces": [
+    "packages/planner-domain"
+  ],
   "scripts": {
     "dev": "vite --port 5174 --strictPort",
     "build": "npm run feature:check && npm run domain:check && vite build && tsc",

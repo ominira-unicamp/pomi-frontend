@@ -4,7 +4,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { AuthRequiredState } from '@/components/AuthRequiredState'
-import { LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { getPublicProfile } from '@/social-profile/data/userSocialApi'
 import { useUserContext } from '@/features/identity'

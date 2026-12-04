@@ -3,7 +3,11 @@ import { ArrowLeft } from 'lucide-react'
 
 import { buttonVariants } from '@/components/ui/button'
 import { useNavigationContext } from '@/app/navigation/NavigationContext'
-import { parseNavigationSearch, readReturnTo, returnLabel } from '@/lib/navigation'
+import {
+  parseNavigationSearch,
+  readReturnTo,
+  returnLabel,
+} from '@/lib/navigation'
 import { cn } from '@/lib/utils'
 
 type ContextBackLinkProps = Readonly<{

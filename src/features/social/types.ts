@@ -1,4 +1,7 @@
-import type { Friendship, PublicPerson } from '@/social-profile/data/userSocialApi'
+import type {
+  Friendship,
+  PublicPerson,
+} from '@/social-profile/data/userSocialApi'
 
 export type RelationshipState =
   | 'SELF'

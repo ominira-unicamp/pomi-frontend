@@ -4,7 +4,10 @@ import { formatGroupDate } from '@/features/groups/presentation'
 import { PersonAvatar } from '@/media/IdentityImages'
 import { LoadingState } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
-import { hasPendingInvitation, invitationStatus } from '@/features/groups/peopleManagementQueries'
+import {
+  hasPendingInvitation,
+  invitationStatus,
+} from '@/features/groups/peopleManagementQueries'
 
 export function SentInvitations({
   invitations,

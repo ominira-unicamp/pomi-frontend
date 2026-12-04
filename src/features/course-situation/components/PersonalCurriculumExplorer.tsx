@@ -3,12 +3,24 @@ import { Link } from '@tanstack/react-router'
 import { buildPersonalCurriculum } from '@pomi/planner-domain/curriculum'
 import { labelForStatus } from '../model/model'
 import type { NavigationOptions, SituationSearch } from '@/lib/navigation'
-import type { CatalogProgramOption, CatalogProgramVariantOption, Course, CourseId, LanguageId } from '@pomi/planner-domain/curriculum'
-import type { StudentCourseAttempt, StudentProfile } from '@/academic-record/data/studentApi'
+import type {
+  CatalogProgramOption,
+  CatalogProgramVariantOption,
+  Course,
+  CourseId,
+  LanguageId,
+} from '@pomi/planner-domain/curriculum'
+import type {
+  StudentCourseAttempt,
+  StudentProfile,
+} from '@/academic-record/data/studentApi'
 import type { CatalogProgramDetailsSearch } from '@/features/catalog-program'
 import { isApprovedStudentCourseAttempt } from '@/academic-record/data/studentApi'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
-import { CatalogProgramDetails, CompletedCoursesToggle } from '@/features/catalog-program'
+import {
+  CatalogProgramDetails,
+  CompletedCoursesToggle,
+} from '@/features/catalog-program'
 import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { Badge } from '@/components/patterns/Badge'
 import { DataList, DataRow } from '@/components/patterns/DataList'

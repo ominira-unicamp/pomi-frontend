@@ -4,7 +4,11 @@ import { useState } from 'react'
 
 import { groupApi } from './data/groupApi'
 import { Failure } from './EditorFeedback'
-import type { Group, OwnGroupMembership, Tag } from '@ominira/pomi-sdk/generated/app'
+import type {
+  Group,
+  OwnGroupMembership,
+  Tag,
+} from '@ominira/pomi-sdk/generated/app'
 import { pomiSdk } from '@/api/client'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { MediaEditor } from '@/media/MediaEditor'

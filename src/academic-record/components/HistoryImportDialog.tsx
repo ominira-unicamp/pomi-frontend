@@ -2,8 +2,14 @@ import { useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
-import type { StudentHistoryImport, StudentHistoryParseResult } from '@/academic-record/historyImport/studentHistoryParser'
-import { historyImportPreview, selectedHistoryImport } from '@/academic-record/model/historyImportPreview'
+import type {
+  StudentHistoryImport,
+  StudentHistoryParseResult,
+} from '@/academic-record/historyImport/studentHistoryParser'
+import {
+  historyImportPreview,
+  selectedHistoryImport,
+} from '@/academic-record/model/historyImportPreview'
 import { labelForStatus } from '@/academic-record/model/courseAttemptStatus'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ActionBar } from '@/components/patterns/ActionBar'

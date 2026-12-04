@@ -3,7 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
 import type { StudentHistoryImportSummary } from '@/academic-record/data/studentApi'
 import { welcomeReturnTo } from '@/workflows/onboarding/welcomeNavigation'
-import { AcademicWelcomeStep, PrivacyWelcomeStep, PublicWelcomeStep, useWelcomeProfile } from '@/workflows/onboarding/WelcomeSteps'
+import {
+  AcademicWelcomeStep,
+  PrivacyWelcomeStep,
+  PublicWelcomeStep,
+  useWelcomeProfile,
+} from '@/workflows/onboarding/WelcomeSteps'
 import { useCurrentUser } from '@/features/identity/index'
 import { HistoryImportPanel } from '@/academic-record/components/HistoryImportPanel'
 import { pomiSdk } from '@/api/client'
@@ -14,7 +19,12 @@ import { ActionBar } from '@/components/patterns/ActionBar'
 import { Section, SectionTitle } from '@/components/patterns/Section'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { ThemeMenu } from '@/components/ThemeMenu'
-import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 const steps = [

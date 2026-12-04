@@ -39,14 +39,16 @@ export async function loadSemesterPlannerStaticData(
   ])
   let mappedClasses = semesterClasses.get(classes)
   if (!mappedClasses) {
-    mappedClasses = classes.map((item): SemesterClass => ({
-      id: item.id,
-      code: item.code,
-      courseId: item.courseId,
-      courseCode: item.courseCode,
-      professors: item.professors,
-      reservationPrograms: item.reservationPrograms,
-    }))
+    mappedClasses = classes.map(
+      (item): SemesterClass => ({
+        id: item.id,
+        code: item.code,
+        courseId: item.courseId,
+        courseCode: item.courseCode,
+        professors: item.professors,
+        reservationPrograms: item.reservationPrograms,
+      }),
+    )
     semesterClasses.set(classes, mappedClasses)
   }
   const cached = await readCachedSemesterPlannerData(studyPeriodId)

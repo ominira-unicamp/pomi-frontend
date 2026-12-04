@@ -1,10 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { getCurrentUser } from '@/features/identity/index'
-import { getCurriculum, listCurricula } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
+import {
+  getCurriculum,
+  listCurricula,
+} from '@/features/curriculum-planner/data/curriculumPersistenceApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
-import { getStudentAcademicProfile, isApprovedStudentCourseAttempt, listStudentCourseAttempts } from '@/academic-record/data/studentApi'
+import {
+  getStudentAcademicProfile,
+  isApprovedStudentCourseAttempt,
+  listStudentCourseAttempts,
+} from '@/academic-record/data/studentApi'
 
 export type CurriculumRemoteData = Readonly<{
   userId?: number

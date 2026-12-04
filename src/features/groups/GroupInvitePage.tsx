@@ -12,7 +12,12 @@ import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { searchPeople } from '@/social-profile/data/userSocialApi'
-import { hasPendingInvitation, inviteConflict, peoplePath, useManagedInvitations } from '@/features/groups/peopleManagementQueries'
+import {
+  hasPendingInvitation,
+  inviteConflict,
+  peoplePath,
+  useManagedInvitations,
+} from '@/features/groups/peopleManagementQueries'
 
 export function GroupInvitePage() {
   const { group, own, userId, refresh } = useGroupManagement()

@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClassOccurrence } from '@/academic-record/absences/studentAbsences'
 import type { StudentAbsence } from '@/academic-record/data/studentAbsenceApi'
 import { occurrenceKey } from '@/academic-record/absences/studentAbsences'
-import { createStudentAbsence, deleteStudentAbsence, listStudentAbsences } from '@/academic-record/data/studentAbsenceApi'
+import {
+  createStudentAbsence,
+  deleteStudentAbsence,
+  listStudentAbsences,
+} from '@/academic-record/data/studentAbsenceApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 

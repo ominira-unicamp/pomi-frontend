@@ -93,15 +93,15 @@ const staticData: CurriculumPlannerStaticData = {
           },
         ],
       },
-        variants: [
-          {
-            id: '2' as never,
-            specializationId: null,
-            code: 'GERAL',
-            name: 'Geral',
-            blocks: { mandatory: [], electives: [] },
-          },
-        ],
+      variants: [
+        {
+          id: '2' as never,
+          specializationId: null,
+          code: 'GERAL',
+          name: 'Geral',
+          blocks: { mandatory: [], electives: [] },
+        },
+      ],
       languages: [],
     },
   ],

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { catalogProgramVariantForSelection } from '@pomi/planner-domain/curriculum'
-import type { CurriculumPlannerSnapshot, CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
+import type {
+  CurriculumPlannerSnapshot,
+  CurriculumPlannerStaticData,
+} from '@pomi/planner-domain/curriculum'
 import type { PlannerDispatch } from '@/features/curriculum-planner/types'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { InlineMessage } from '@/components/patterns/InlineMessage'

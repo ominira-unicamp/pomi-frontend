@@ -10,7 +10,12 @@ import { ApiError } from '@/api/errors'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { EventBack, eventTime, statusLabel, useManagedEvents } from '@/features/groups/eventManagementQueries'
+import {
+  EventBack,
+  eventTime,
+  statusLabel,
+  useManagedEvents,
+} from '@/features/groups/eventManagementQueries'
 
 import { EventForm } from '@/features/groups/GroupEventForm'
 

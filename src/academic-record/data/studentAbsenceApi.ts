@@ -1,4 +1,9 @@
-import type { DayOfWeek, StudentAbsence, YearPeriod, createStudentAbsencesInput } from '@ominira/pomi-sdk/generated/app'
+import type {
+  DayOfWeek,
+  StudentAbsence,
+  YearPeriod,
+  createStudentAbsencesInput,
+} from '@ominira/pomi-sdk/generated/app'
 import { pomiSdk } from '@/api/client'
 
 export type StudentAbsenceDayOfWeek = DayOfWeek

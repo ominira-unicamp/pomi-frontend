@@ -1,4 +1,8 @@
-import { Outlet, createRootRouteWithContext, useRouterState } from '@tanstack/react-router'
+import {
+  Outlet,
+  createRootRouteWithContext,
+  useRouterState,
+} from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
 
 import { WelcomeGate } from '@/workflows/onboarding'

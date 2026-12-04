@@ -221,7 +221,6 @@ confirmação e reabrir. A mensagem da equipe é opcional e aparece em Meus feed
 para o autor identificado. Os filtros são locais sobre a coleção carregada pelo
 SDK. Atualizações simultâneas seguem a semântica atual da API: a última prevalece.
 
-
 ### Categorias do formulário de feedback
 
 O formulário oferece Início, Situação do curso, Planejamento de currículo,

@@ -1,4 +1,7 @@
-import type { CourseId, PrerequisiteLink } from '@pomi/planner-domain/curriculum'
+import type {
+  CourseId,
+  PrerequisiteLink,
+} from '@pomi/planner-domain/curriculum'
 
 export type PrerequisiteTreeLevel = ReadonlyArray<CourseId>
 export type VisualPrerequisiteLink = PrerequisiteLink &

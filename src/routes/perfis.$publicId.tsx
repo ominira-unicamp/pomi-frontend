@@ -4,7 +4,9 @@ import { readReturnTo } from '@/lib/navigation'
 import { PersonProfilePage } from '@/features/social'
 
 export const Route = createFileRoute('/perfis/$publicId')({
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => ({ returnTo: readReturnTo(search.returnTo) }),
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => ({
+    returnTo: readReturnTo(search.returnTo),
+  }),
   component: PersonProfileRoute,
 })
 

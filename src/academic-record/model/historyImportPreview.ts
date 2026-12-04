@@ -1,5 +1,8 @@
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
-import type { StudentHistoryImport, StudentHistoryImportCourse } from '@/academic-record/historyImport/studentHistoryParser'
+import type {
+  StudentHistoryImport,
+  StudentHistoryImportCourse,
+} from '@/academic-record/historyImport/studentHistoryParser'
 
 export function historyImportPreview(
   value: StudentHistoryImport,

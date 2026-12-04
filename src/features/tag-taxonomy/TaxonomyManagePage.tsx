@@ -8,7 +8,13 @@ import { TaxonomyEditor } from '@/features/tag-taxonomy/TaxonomyEditor'
 
 import { normalizeTagSearch } from '@/features/tag-taxonomy/data/tagTaxonomyNavigation'
 
-import { EmptyState, ErrorState, LoadingState, PageContainer, PageHeader } from '@/components/PageLayout'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+} from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/patterns/Field'

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
 import type { StudentHistoryImport } from '@/academic-record/historyImport/studentHistoryParser'
-import { historyImportPreview, selectedHistoryImport } from '@/academic-record/model/historyImportPreview'
+import {
+  historyImportPreview,
+  selectedHistoryImport,
+} from '@/academic-record/model/historyImportPreview'
 
 const value = {
   format: 'pomi-student-history',

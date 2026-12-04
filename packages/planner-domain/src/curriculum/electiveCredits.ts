@@ -14,7 +14,10 @@ export type ElectiveCreditsBalance = Readonly<{
   remainingCredits: number
 }>
 
-export function courseMatchesSelector(course: Course, selector: CourseSelector) {
+export function courseMatchesSelector(
+  course: Course,
+  selector: CourseSelector,
+) {
   if (selector.type === 'anyCourse') return true
   if (selector.type === 'specificCourse') return course.id === selector.courseId
   return course.code

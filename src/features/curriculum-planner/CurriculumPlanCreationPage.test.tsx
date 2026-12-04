@@ -2,9 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CurriculumPlanCreationPage, buildInitialState } from './CurriculumPlanCreationPage'
+import {
+  CurriculumPlanCreationPage,
+  buildInitialState,
+} from './CurriculumPlanCreationPage'
 import type { ReactNode } from 'react'
-import type { CatalogProgramId, CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogProgramId,
+  CurriculumPlannerStaticData,
+} from '@pomi/planner-domain/curriculum'
 
 const authState = vi.hoisted(() => ({
   initialized: true,

@@ -1,11 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  ArrowRight,
-  Clock3,
-  GraduationCap,
-  Plus,
-  Star,
-} from 'lucide-react'
+import { ArrowRight, Clock3, GraduationCap, Plus, Star } from 'lucide-react'
 
 import type { CurriculumPlannerContextValue } from '@/features/curriculum-planner/CurriculumPlannerProvider'
 import { EmptyState, PageContainer, PageHeader } from '@/components/PageLayout'
@@ -49,7 +43,9 @@ export function CurriculumPlanningSelection({
                 }
               >
                 <Plus />
-                {planner.isAuthenticated ? 'Novo planejamento' : 'Novo rascunho'}
+                {planner.isAuthenticated
+                  ? 'Novo planejamento'
+                  : 'Novo rascunho'}
               </Button>
             </ActionTooltip>
           </>

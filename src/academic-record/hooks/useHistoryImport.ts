@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { StudentHistoryImport, StudentHistoryImportSummary } from '@/academic-record/data/studentApi'
+import type {
+  StudentHistoryImport,
+  StudentHistoryImportSummary,
+} from '@/academic-record/data/studentApi'
 import type { StudentHistoryParseResult } from '@/academic-record/historyImport/studentHistoryParser'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { importStudentHistory } from '@/academic-record/data/studentApi'

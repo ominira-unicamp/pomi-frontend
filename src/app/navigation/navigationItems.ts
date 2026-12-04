@@ -1,4 +1,17 @@
-import { BookOpen, BookOpenCheck, CalendarDays, FileSearch, GraduationCap, Handshake, House, MessageSquareText, PanelsTopLeft, Tags, UserRound, Users } from 'lucide-react'
+import {
+  BookOpen,
+  BookOpenCheck,
+  CalendarDays,
+  FileSearch,
+  GraduationCap,
+  Handshake,
+  House,
+  MessageSquareText,
+  PanelsTopLeft,
+  Tags,
+  UserRound,
+  Users,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export type NavigationItem = Readonly<{
