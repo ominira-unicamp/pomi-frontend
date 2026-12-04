@@ -84,6 +84,12 @@ export function filterClassesGuide({
   const selectedCourseIds = new Set(
     selectedClasses.map((classItem) => classItem.courseId),
   )
+  const meetingsByClass = new Map<number, Array<ClassMeeting>>()
+  for (const meeting of meetings) {
+    const group = meetingsByClass.get(meeting.classId) ?? []
+    group.push(meeting)
+    meetingsByClass.set(meeting.classId, group)
+  }
   const filterStart = filters.start ? minutes(filters.start) : undefined
   const filterEnd = filters.end ? minutes(filters.end) : undefined
   const periodRanges = filters.timePeriods.map((period) => {
@@ -116,9 +122,7 @@ export function filterClassesGuide({
       return false
     if (filters.withoutCompleted && completedCourseIds.has(classItem.courseId))
       return false
-    const classMeetings = meetings.filter(
-      (meeting) => meeting.classId === classItem.id,
-    )
+    const classMeetings = meetingsByClass.get(classItem.id) ?? []
     if (filters.withoutIncluded && selectedCourseIds.has(classItem.courseId))
       return false
     if (

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 
 export function ClassesGuidePanel({
   canEdit = true,
+  view = 'table',
   courses,
   classes,
   allClasses,
@@ -30,6 +31,7 @@ export function ClassesGuidePanel({
   onSelectedClassClick,
 }: {
   canEdit?: boolean
+  view?: 'cards' | 'table'
   courses: ReadonlyArray<SemesterCourse>
   classes: ReadonlyArray<SemesterClass>
   allClasses: ReadonlyArray<SemesterClass>
@@ -56,7 +58,13 @@ export function ClassesGuidePanel({
   useEffect(() => setPage(1), [classes])
 
   return (
-    <section className="-mx-3 divide-y divide-border">
+    <section
+      className={
+        view === 'cards'
+          ? 'grid grid-cols-1 gap-2 sm:grid-cols-2'
+          : '-mx-3 divide-y divide-border'
+      }
+    >
       {visibleClasses.map((classItem) => {
         const course = courseById.get(classItem.courseId)
         const classMeetings = meetings.filter(
@@ -77,7 +85,7 @@ export function ClassesGuidePanel({
         return (
           <article
             key={classItem.id}
-            className={`space-y-2 px-3 py-3 hover:bg-muted/40 ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
+            className={`space-y-2 px-3 py-3 hover:bg-muted/40 ${view === 'cards' ? 'rounded border border-border' : ''} ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
             onMouseEnter={() => onPreview(classItem.id)}
             onMouseLeave={() => onPreview(undefined)}
             onFocus={() => onPreview(classItem.id)}
@@ -181,7 +189,7 @@ export function ClassesGuidePanel({
         </p>
       )}
       {pageCount > 1 && (
-        <div className="flex items-center justify-between gap-3 px-3 pt-3">
+        <div className="col-span-full flex items-center justify-between gap-3 px-3 pt-3">
           <Button
             size="sm"
             variant="outline"

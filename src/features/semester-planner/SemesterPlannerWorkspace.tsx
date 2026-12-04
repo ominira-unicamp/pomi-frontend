@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { LayoutGrid, Table2 } from 'lucide-react'
 import {
   scheduleDays as days,
@@ -14,11 +15,21 @@ import {
   SemesterPrerequisiteDetails,
 } from './components/SemesterEligibilityDetails'
 
-import type { SemesterCourse } from '@pomi/planner-domain/semester'
+import type {
+  SemesterClass,
+  SemesterCourse,
+} from '@pomi/planner-domain/semester'
 
 import type { useSemesterPlanner } from './useSemesterPlanner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -46,6 +57,74 @@ import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramC
 
 function courseColor() {
   return 'border-strong-border bg-background text-foreground dark:border-border'
+}
+function ClassPicker({
+  courseCode,
+  classes,
+  selectedId,
+  disabled,
+  onSelect,
+  onPreview,
+}: {
+  courseCode: string
+  classes: ReadonlyArray<SemesterClass>
+  selectedId?: number
+  disabled: boolean
+  onSelect: (id: number) => Promise<void>
+  onPreview: (id: number | undefined) => void
+}) {
+  const [pending, setPending] = useState<string>()
+  const [open, setOpen] = useState(false)
+  return (
+    <Select
+      value={pending ?? String(selectedId ?? '')}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) onPreview(undefined)
+      }}
+      disabled={disabled || pending !== undefined || classes.length === 0}
+      onValueChange={(value) => {
+        setOpen(false)
+        onPreview(undefined)
+        setPending(value)
+        setTimeout(() => {
+          void onSelect(Number(value)).finally(() => setPending(undefined))
+        }, 0)
+      }}
+    >
+      <SelectTrigger
+        aria-label={`Selecionar turma de ${courseCode}`}
+        className={`h-full min-h-10 w-full rounded-none border-0 bg-transparent px-2 text-xs data-[placeholder]:text-muted-foreground hover:bg-muted/40 ${classes.length === 0 ? '[&>svg]:hidden' : ''}`}
+      >
+        <SelectValue
+          placeholder={classes.length ? 'Selecionar' : 'Indisponível'}
+        />
+      </SelectTrigger>
+      <SelectContent className="max-w-64 border-border shadow-[3px_3px_0_var(--border)]">
+        {[...classes]
+          .sort((a, b) =>
+            a.code.localeCompare(b.code, 'pt-BR', { numeric: true }),
+          )
+          .map((item) => (
+            <SelectItem
+              className="cursor-pointer [&>span:first-child]:truncate"
+              key={item.id}
+              value={String(item.id)}
+              onPointerMove={() => onPreview(item.id)}
+              onPointerLeave={() => onPreview(undefined)}
+              onFocus={() => onPreview(item.id)}
+              onBlur={() => onPreview(undefined)}
+            >
+              {item.code}
+              {item.professors[0]?.name
+                ? ` - ${item.professors[0].name.trim()}`
+                : ''}
+            </SelectItem>
+          ))}
+      </SelectContent>
+    </Select>
+  )
 }
 export function SemesterPlannerWorkspace({
   controller,
@@ -225,6 +304,7 @@ export function SemesterPlannerWorkspace({
     coursesForElectiveRequirement,
     detailedConflicts,
     disciplineMatchesFilters,
+    disciplineGuideClasses,
     disciplineResultCount,
     filteredGuideClasses,
     guideClassContext,
@@ -566,6 +646,11 @@ export function SemesterPlannerWorkspace({
   const showCourseDetails = (courseId: number) => {
     setSelectedCourseDetailsId(courseId)
   }
+  const classesByCourse = new Map<number, typeof query.data.classes>()
+  for (const item of disciplineGuideClasses) {
+    const group = classesByCourse.get(item.courseId) ?? []
+    classesByCourse.set(item.courseId, [...group, item])
+  }
   const renderDisciplineCollection = (
     courses: ReadonlyArray<SemesterCourse>,
   ) => {
@@ -613,20 +698,22 @@ export function SemesterPlannerWorkspace({
     }
 
     return (
-      <div className="-mx-3 w-[calc(100%+1.5rem)] overflow-hidden border-y border-border">
-        <table className="w-full table-fixed border-collapse text-left text-xs">
+      <div className="-mx-3 w-[calc(100%+1.5rem)] overflow-x-auto border-y border-border">
+        <table className="w-full min-w-[34rem] table-fixed border-collapse text-left text-xs">
           <colgroup>
             <col className="w-16" />
             <col />
-            <col className="w-14" />
-            <col className="w-20" />
+            <col className="w-16" />
+            <col className="w-28" />
+            <col className="w-24" />
           </colgroup>
           <thead className="bg-muted/60 text-muted-foreground">
             <tr>
               <th className="px-2 py-1.5 font-bold">Código</th>
               <th className="px-2 py-1.5 font-bold">Disciplina</th>
               <th className="px-2 py-1.5 font-bold">Créditos</th>
-              <th className="px-2 py-1.5 text-right font-bold">Ação</th>
+              <th className="px-2 py-1.5 font-bold">Adicionar</th>
+              <th className="px-2 py-1.5 text-center font-bold">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -657,10 +744,31 @@ export function SemesterPlannerWorkspace({
                 <td className="px-2 py-2 whitespace-nowrap">
                   {course.credits}
                 </td>
-                <td className="px-2 py-1 text-right">
+                <td className="p-0">
+                  <ClassPicker
+                    courseCode={course.code}
+                    onPreview={setPreviewClassId}
+                    classes={classesByCourse.get(course.id) ?? []}
+                    selectedId={document.classIds.find(
+                      (id) => classById.get(id)?.courseId === course.id,
+                    )}
+                    disabled={!offersEditable}
+                    onSelect={(classId) =>
+                      dispatch({
+                        type: document.classIds.some(
+                          (id) => classById.get(id)?.courseId === course.id,
+                        )
+                          ? 'replaceClass'
+                          : 'addClass',
+                        classId,
+                      })
+                    }
+                  />
+                </td>
+                <td className="px-2 py-1 text-center">
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="default"
                     onClick={() => showCourseClasses(course.id)}
                   >
                     Turmas
@@ -1017,7 +1125,7 @@ export function SemesterPlannerWorkspace({
             className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col rounded-lg border-2 border-strong-border bg-card lg:h-full xl:flex xl:rounded-none xl:border-0 xl:border-l xl:border-border`}
           >
             <div className="flex items-center gap-2 border-b border-border p-3">
-              <div className="grid min-w-0 flex-1 grid-cols-2">
+              <div className="grid min-w-0 flex-1 grid-cols-2 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none">
                 <Button
                   size="sm"
                   variant={guideTab === 'disciplines' ? 'default' : 'ghost'}
@@ -1033,17 +1141,17 @@ export function SemesterPlannerWorkspace({
                   Turmas
                 </Button>
               </div>
-              {guideTab === 'disciplines' && (
+              {
                 <div
-                  className="flex shrink-0 rounded border border-strong-border p-0.5"
+                  className="flex shrink-0 rounded border border-border p-0.5 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none"
                   role="group"
-                  aria-label="Visualização das disciplinas"
+                  aria-label="Visualização dos resultados"
                 >
                   <Button
                     className="size-7 p-0"
                     size="icon"
                     variant={disciplineView === 'cards' ? 'default' : 'ghost'}
-                    aria-label="Visualizar disciplinas em cards"
+                    aria-label="Visualizar resultados em cards"
                     aria-pressed={disciplineView === 'cards'}
                     title="Cards"
                     onClick={() => setDisciplineView('cards')}
@@ -1054,7 +1162,7 @@ export function SemesterPlannerWorkspace({
                     className="size-7 p-0"
                     size="icon"
                     variant={disciplineView === 'table' ? 'default' : 'ghost'}
-                    aria-label="Visualizar disciplinas em tabela"
+                    aria-label="Visualizar resultados em lista"
                     aria-pressed={disciplineView === 'table'}
                     title="Tabela"
                     onClick={() => setDisciplineView('table')}
@@ -1062,7 +1170,7 @@ export function SemesterPlannerWorkspace({
                     <Table2 className="size-4" aria-hidden="true" />
                   </Button>
                 </div>
-              )}
+              }
             </div>
             {guideTab === 'classes' && filters.courseId && (
               <div className="flex items-center gap-3 border-b border-border px-3 py-2">
@@ -1192,6 +1300,7 @@ export function SemesterPlannerWorkspace({
               {guideTab === 'classes' ? (
                 <ClassesGuidePanel
                   canEdit={offersEditable}
+                  view={disciplineView}
                   courses={query.data.courses}
                   classes={filteredGuideClasses}
                   allClasses={query.data.classes}
@@ -1353,7 +1462,7 @@ export function SemesterPlannerWorkspace({
               ) : guideMode === 'curriculum' ? (
                 <>
                   <Button
-                    className="w-full"
+                    className="w-full border-border"
                     variant="outline"
                     onClick={() => setManualCourseDialogOpen(true)}
                   >
@@ -1396,7 +1505,7 @@ export function SemesterPlannerWorkspace({
               ) : guideMode === 'program' ? (
                 <>
                   <Button
-                    className="w-full"
+                    className="w-full border-border"
                     variant="outline"
                     onClick={() => setManualCourseDialogOpen(true)}
                   >
@@ -1429,7 +1538,6 @@ export function SemesterPlannerWorkspace({
                             return []
                           if (course) {
                             if (
-                              scheduledCourseIds.has(course.id) ||
                               manualCourseIdSet.has(course.id) ||
                               !disciplineMatchesFilters(course)
                             )
@@ -1498,7 +1606,7 @@ export function SemesterPlannerWorkspace({
               ) : (
                 <>
                   <Button
-                    className="w-full"
+                    className="w-full border-border"
                     variant="outline"
                     onClick={() => setManualCourseDialogOpen(true)}
                   >

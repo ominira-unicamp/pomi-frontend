@@ -65,6 +65,10 @@ export function ClassesFilterToolbar({
     definitions,
     onChange: (next) => onChange(next),
   })
+  const appliedItems = controller.activeItems.filter(
+    (item) =>
+      item.key !== 'withoutCompleted' && item.key !== 'withoutUnavailable',
+  )
   const filterKeys = controller.definitions.map(({ key }) => key as FilterKey)
 
   function clearFilter(key: FilterKey) {
@@ -113,7 +117,7 @@ export function ClassesFilterToolbar({
   )
 
   return (
-    <section className="mb-3 space-y-2 rounded-lg border-2 border-strong-border bg-card p-2.5 xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
+    <section className="mb-3 space-y-2 rounded-lg border-2 border-border bg-card p-2.5 xl:mb-0 xl:rounded-none xl:border-0 xl:border-b xl:border-border">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:flex">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">
@@ -124,7 +128,7 @@ export function ClassesFilterToolbar({
             type="search"
             value={filters.search}
             placeholder="Buscar disciplina, turma ou professor"
-            className="h-10 w-full rounded-md border-2 border-input bg-background pr-3 pl-9 text-sm"
+            className="h-10 w-full rounded-md border-2 border-border bg-background pr-3 pl-9 text-sm"
             onChange={(event) => onChange({ search: event.target.value })}
           />
         </label>
@@ -132,11 +136,15 @@ export function ClassesFilterToolbar({
           open={filterView !== 'results'}
           onOpenChange={(open) => setFilterView(open ? 'filters' : 'results')}
           title={
-            controller.activeCount === 0
+            appliedItems.length === 0
               ? 'Nenhum filtro'
-              : `${controller.activeCount} filtros`
+              : `${appliedItems.length} filtros`
           }
-          trigger={<FiltersButton count={controller.activeCount} />}
+          trigger={
+            <span className="[&_button]:border-border">
+              <FiltersButton count={appliedItems.length} />
+            </span>
+          }
         >
           {filterContent}
         </ResponsiveFilterSurface>
@@ -145,7 +153,7 @@ export function ClassesFilterToolbar({
         <span className="text-xs font-extrabold text-muted-foreground">
           Turno
         </span>
-        <div className="flex shrink-0 overflow-hidden rounded-md border-2 border-strong-border">
+        <div className="flex shrink-0 overflow-hidden rounded-md border-2 border-border">
           <QuickFilter
             active={filters.timePeriods.includes('morning')}
             label="Manhã"
@@ -173,36 +181,40 @@ export function ClassesFilterToolbar({
           }
         />
         <QuickFilter
-          active={filters.withoutCompleted}
-          label="Só pendentes"
-          onClick={() =>
-            onChange({ withoutCompleted: !filters.withoutCompleted })
-          }
-        />
-        <QuickFilter
           active={filters.withoutIncluded}
           label="Ocultar adicionadas"
           onClick={() =>
             onChange({ withoutIncluded: !filters.withoutIncluded })
           }
         />
-        {mode === 'disciplines' && (
-          <QuickFilter
-            active={filters.withoutUnavailable}
-            label="Ocultar sem turmas"
+        <div className="flex shrink-0 items-center gap-4 sm:ml-auto">
+          <VisibilityToggle
+            checked={!filters.withoutCompleted}
+            label="Mostrar concluídas"
             onClick={() =>
-              onChange({ withoutUnavailable: !filters.withoutUnavailable })
+              onChange({ withoutCompleted: !filters.withoutCompleted })
             }
           />
-        )}
+          {mode === 'disciplines' && (
+            <VisibilityToggle
+              checked={filters.withoutUnavailable}
+              label="Ocultar sem turmas"
+              onClick={() =>
+                onChange({ withoutUnavailable: !filters.withoutUnavailable })
+              }
+            />
+          )}
+        </div>
       </div>
-      {controller.activeItems.length > 0 && (
+      {appliedItems.length > 0 && (
         <AppliedFilters
           className="flex-nowrap overflow-x-auto pb-1 [&>div]:min-h-8 [&>div]:shrink-0 [&>div]:shadow-none"
-          items={controller.activeItems}
+          items={appliedItems}
           onEdit={(key) => setFilterView(key as FilterKey)}
           onRemove={(key) => clearFilter(key as FilterKey)}
-          onClear={controller.clearAll}
+          onClear={() => {
+            for (const item of appliedItems) clearFilter(item.key as FilterKey)
+          }}
         />
       )}
     </section>
@@ -229,7 +241,7 @@ function QuickFilter({
     <span
       className={
         segmented
-          ? 'relative shrink-0 border-r-2 border-strong-border last:border-r-0'
+          ? 'relative shrink-0 border-r-2 border-border last:border-r-0'
           : 'relative shrink-0'
       }
       title={hint}
@@ -238,7 +250,9 @@ function QuickFilter({
         className={
           segmented
             ? 'shrink-0 rounded-none border-0 shadow-none hover:translate-x-0 hover:translate-y-0 hover:shadow-none'
-            : 'shrink-0'
+            : active
+              ? 'shrink-0'
+              : 'shrink-0 border-border'
         }
         size="sm"
         variant={active ? 'default' : 'outline'}
@@ -255,5 +269,35 @@ function QuickFilter({
         </span>
       )}
     </span>
+  )
+}
+
+function VisibilityToggle({
+  checked,
+  label,
+  onClick,
+}: {
+  checked: boolean
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onClick}
+      className="flex shrink-0 items-center gap-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      {label}
+      <span
+        aria-hidden="true"
+        className={`relative h-5 w-9 rounded-full border-2 transition-colors ${checked ? 'border-primary bg-primary' : 'border-border bg-background'}`}
+      >
+        <span
+          className={`absolute top-0.5 size-3 rounded-full transition-all ${checked ? 'left-4 bg-primary-foreground' : 'left-0.5 bg-muted-foreground'}`}
+        />
+      </span>
+    </button>
   )
 }

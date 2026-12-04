@@ -4,7 +4,10 @@ import type { ClassesGuideFilters } from '../model/classGuideFilters'
 import { emptyFilters } from '@/features/semester-planner/model/classGuideFilters'
 
 export function useClassesGuideFilters() {
-  const [filters, setFilters] = useState<ClassesGuideFilters>(emptyFilters)
+  const [filters, setFilters] = useState<ClassesGuideFilters>({
+    ...emptyFilters,
+    withoutCompleted: true,
+  })
 
   function updateFilters(changes: Partial<ClassesGuideFilters>) {
     setFilters((current) => ({ ...current, ...changes }))
@@ -20,7 +23,11 @@ export function useClassesGuideFilters() {
   }
 
   function clearFilters() {
-    setFilters((current) => ({ ...emptyFilters, search: current.search }))
+    setFilters((current) => ({
+      ...emptyFilters,
+      withoutCompleted: true,
+      search: current.search,
+    }))
   }
 
   return { filters, updateFilters, toggleDay, clearFilters }

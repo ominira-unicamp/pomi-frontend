@@ -186,8 +186,6 @@ export function buildSemesterGuideView({
     filters.timePeriods.length ||
     filters.days.length ||
     filters.withoutConflict ||
-    filters.withoutCompleted ||
-    filters.withoutIncluded ||
     filters.prerequisitesSatisfied ||
     filters.reservationMatched,
   )
@@ -204,11 +202,11 @@ export function buildSemesterGuideView({
       !matchingCourseIds.has(course.id)
     )
       return false
-    if (matchingCourseIds.has(course.id)) return true
     if (filters.withoutCompleted && completedCourseIds.has(course.id))
       return false
     if (filters.withoutIncluded && selectedCourseIds.has(course.id))
       return false
+    if (matchingCourseIds.has(course.id)) return true
     if (
       normalizedDisciplineSearch &&
       !`${course.code} ${course.name}`
@@ -220,7 +218,7 @@ export function buildSemesterGuideView({
       return false
     const totalClasses = courseClassAvailability.get(course.id)?.total ?? 0
     if (totalClasses === 0) return !filters.withoutUnavailable
-    return hasRestrictiveGuideFilters
+    return !hasRestrictiveGuideFilters
   }
   const disciplineResultCount = [...matchingCourseIds].filter(
     (courseId) => !scheduledCourseIds.has(courseId),
@@ -247,7 +245,6 @@ export function buildSemesterGuideView({
       .flatMap((courseId) => {
         const course = courseById.get(courseId)
         return course &&
-          !scheduledCourseIds.has(course.id) &&
           !manualCourseIdSet.has(course.id) &&
           disciplineMatchesFilters(course)
           ? [course]
@@ -257,18 +254,14 @@ export function buildSemesterGuideView({
   }
   const visibleManualCourses = manualCourseIds.flatMap((courseId) => {
     const course = courseById.get(courseId)
-    return course &&
-      !scheduledCourseIds.has(course.id) &&
-      disciplineMatchesFilters(course)
+    return course && disciplineMatchesFilters(course)
       ? [{ course, semester: 0 }]
       : []
   })
   const visibleDisciplineGroups = guideCourses
     .filter(
       ({ course }) =>
-        !scheduledCourseIds.has(course.id) &&
-        !manualCourseIdSet.has(course.id) &&
-        disciplineMatchesFilters(course),
+        !manualCourseIdSet.has(course.id) && disciplineMatchesFilters(course),
     )
     .reduce<Array<{ semester: number; courses: typeof guideCourses }>>(
       (groups, item) => {
@@ -300,6 +293,7 @@ export function buildSemesterGuideView({
     coursesForElectiveRequirement,
     detailedConflicts,
     disciplineMatchesFilters,
+    disciplineGuideClasses,
     disciplineResultCount,
     filteredGuideClasses,
     guideClassContext,

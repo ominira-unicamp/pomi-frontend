@@ -53,7 +53,7 @@ export function SemesterScheduleGrid({
   const activeSelection = selection.activeSelection
 
   return (
-    <section className="h-[32rem] min-w-0 overflow-auto rounded-lg border-2 border-strong-border bg-card xl:h-full xl:rounded-none xl:border-0">
+    <section className="h-[32rem] min-w-0 overflow-auto rounded-lg border-2 border-border bg-card xl:h-full xl:rounded-none xl:border-0">
       <div className="flex h-full min-w-[37rem] flex-col">
         <div className="grid shrink-0 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
           <div className="sticky left-0 z-20 border-b border-border bg-card" />
@@ -77,7 +77,7 @@ export function SemesterScheduleGrid({
               {Array.from({ length: endHour - startHour }, (_, index) => (
                 <div
                   key={index}
-                  className="border-b border-border/60 pr-2 pt-1 text-right text-xs text-muted-foreground"
+                  className="border-b border-border pr-2 pt-1 text-right text-xs text-muted-foreground"
                 >
                   {String(startHour + index).padStart(2, '0')}:00
                 </div>
@@ -86,7 +86,7 @@ export function SemesterScheduleGrid({
             {days.map(([day]) => (
               <div
                 key={day}
-                className="grid border-l border-border/60"
+                className="grid border-l border-border"
                 style={{
                   gridTemplateRows: `repeat(${endHour - startHour}, minmax(0, 1fr))`,
                 }}
@@ -94,7 +94,7 @@ export function SemesterScheduleGrid({
                 {Array.from({ length: endHour - startHour }, (_, index) => (
                   <div
                     key={index}
-                    className="border-b border-border/50"
+                    className="border-b border-border"
                   />
                 ))}
               </div>
@@ -146,13 +146,13 @@ export function SemesterScheduleGrid({
               ))}
           </div>
           <div className="grid shrink-0 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
-            <div className="border-b border-border/60 pr-2 text-right text-xs text-muted-foreground">
+            <div className="border-b border-border pr-2 text-right text-xs text-muted-foreground">
               {String(endHour).padStart(2, '0')}:00
             </div>
             {days.map(([day]) => (
               <div
                 key={day}
-                className="border-b border-l border-border/50"
+                className="border-b border-l border-border"
               />
             ))}
           </div>

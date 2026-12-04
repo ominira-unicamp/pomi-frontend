@@ -3,6 +3,7 @@ import {
   MoreHorizontal,
   Pencil,
   Save,
+  Settings2,
   Share2,
   Trash2,
 } from 'lucide-react'
@@ -139,40 +140,41 @@ export function SemesterPlanningHeader({
             <option value="program">Programa</option>
             <option value="none">Nenhum</option>
           </select>
-          {guideMode !== 'none' && (
-            <Button
-              variant="outline"
-              onClick={onConfigureGuide}
-              disabled={!canEditOffers}
-            >
-              Configurar
-            </Button>
-          )}
-          {activePlanId && (
-            <Button
-              variant="outline"
-              disabled={isSaving}
-              title="Alterar a publicidade do planejamento"
-              onClick={onConfigureVisibility}
-            >
-              <Share2 className="size-4" /> {visibilityLabel(visibility)}
-            </Button>
-          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
-                <MoreHorizontal className="size-4" /> Ações
+                <MoreHorizontal className="size-4" /> Opções
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!canExport} onSelect={onExport}>
-                <Download className="size-4" /> Exportar PNG
-              </DropdownMenuItem>
+              {guideMode !== 'none' && (
+                <DropdownMenuItem
+                  disabled={!canEditOffers}
+                  onSelect={onConfigureGuide}
+                >
+                  <Settings2 className="size-4" /> Configurar guia
+                </DropdownMenuItem>
+              )}
+              {activePlanId && (
+                <DropdownMenuItem
+                  disabled={isSaving}
+                  onSelect={onConfigureVisibility}
+                >
+                  <Share2 className="size-4" /> Visibilidade:{' '}
+                  {visibilityLabel(visibility)}
+                </DropdownMenuItem>
+              )}
               {activePlanId && (
                 <DropdownMenuItem onSelect={onRename}>
                   <Pencil className="size-4" /> Editar nome
                 </DropdownMenuItem>
               )}
+              {(guideMode !== 'none' || activePlanId) && (
+                <DropdownMenuSeparator />
+              )}
+              <DropdownMenuItem disabled={!canExport} onSelect={onExport}>
+                <Download className="size-4" /> Exportar PNG
+              </DropdownMenuItem>
               {activePlanId && (
                 <>
                   <DropdownMenuSeparator />

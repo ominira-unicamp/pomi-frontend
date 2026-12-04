@@ -130,7 +130,7 @@ export function classesGuideFilterDefinitions({
     ...(
       [
         ['withoutConflict', 'Sem conflitos'],
-        ['withoutCompleted', 'Só pendentes'],
+        ['withoutCompleted', 'Ocultar concluídas'],
         ['withoutIncluded', 'Ocultar adicionadas'],
         ['withoutUnavailable', 'Ocultar sem turmas'],
         ['prerequisitesSatisfied', 'Pré-requisitos atendidos'],
