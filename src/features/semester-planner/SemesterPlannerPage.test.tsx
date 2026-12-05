@@ -36,6 +36,8 @@ const mocks = vi.hoisted(() => ({
   offersUpdatedAt: 0,
   beforeRefresh: undefined as (() => Promise<void>) | undefined,
   patch: vi.fn(),
+  create: vi.fn(),
+  persistedPlans: [] as Array<typeof plan>,
   refetch: vi.fn(),
   token: vi.fn(() => Promise.resolve('token')),
 }))
@@ -44,6 +46,8 @@ const plan = {
   name: 'Meu semestre',
   studyPeriodId: 1,
   curriculumId: null,
+  studyPeriodYear: 2026,
+  studyPeriodYearPeriod: 'FIRST_SEMESTER',
   visibility: 'PRIVATE',
   classes: [],
   guide: {
@@ -89,8 +93,12 @@ vi.mock('@/auth/AuthProvider', () => ({
 vi.mock('./hooks/useSemesterPlannerQueries', () => ({
   useSemesterPlannerQueries: (options: {
     beforeRefresh: () => Promise<void>
+    planningId?: string
   }) => {
     mocks.beforeRefresh = options.beforeRefresh
+    const plans = mocks.persistedPlans.length ? mocks.persistedPlans : [plan]
+    const selectedPlan =
+      plans.find((item) => String(item.id) === options.planningId) ?? plan
     return {
       userId: 7,
       query: {
@@ -102,7 +110,7 @@ vi.mock('./hooks/useSemesterPlannerQueries', () => ({
       refreshOffers: mocks.refetch,
       catalogListQuery: query(mocks.catalogs),
       studentProfileQuery: query(undefined),
-      plansQuery: query(mocks.planError ? [] : [plan]),
+      plansQuery: query(mocks.planError ? [] : plans),
       courseAttemptsQuery: query([]),
       professorEvaluationSummariesQuery: query([]),
       curriculaQuery: query([]),
@@ -116,8 +124,8 @@ vi.mock('./hooks/useSemesterPlannerQueries', () => ({
           mocks.planError
             ? undefined
             : {
-                ...plan,
-                guide: mocks.guideOverride ?? plan.guide,
+                ...selectedPlan,
+                guide: mocks.guideOverride ?? selectedPlan.guide,
                 classes: mocks.missingSelectedClass ? [{ id: 999 }] : [],
               },
         ),
@@ -143,8 +151,11 @@ vi.mock('./hooks/useSemesterEligibility', () => ({
 vi.mock('./data/semesterPlanningApi', async (original) => ({
   ...(await original<object>()),
   patchSemesterPlanning: mocks.patch,
+  createSemesterPlanning: mocks.create,
 }))
 beforeEach(() => {
+  mocks.persistedPlans = []
+  mocks.create.mockReset()
   mocks.guideOverride = undefined
   mocks.catalogData = undefined
   mocks.catalogs = []
@@ -202,7 +213,7 @@ it('keeps the edited name visible after a failed save and confirms it only after
     </QueryClientProvider>,
   )
   expect(
-    await screen.findByText('Meu semestre', { selector: 'h1' }),
+    await screen.findByRole('heading', { name: /Meu semestre/ }),
   ).toBeTruthy()
   fireEvent.keyDown(screen.getByText('Opções', { selector: 'button' }), {
     key: 'ArrowDown',
@@ -211,7 +222,7 @@ it('keeps the edited name visible after a failed save and confirms it only after
     await screen.findByText('Editar nome', { selector: '[role=menuitem]' }),
   )
   expect(
-    await screen.findByText('Nome editado', { selector: 'h1' }),
+    await screen.findByRole('heading', { name: /Nome editado/ }),
   ).toBeTruthy()
   const retry = await screen.findByText('Tentar novamente', {
     selector: 'button',
@@ -857,4 +868,223 @@ it('keeps catalog changes staged and restores the saved configuration on cancel'
     ).toBe('Catálogo 2026'),
   )
   expect(mocks.patch).not.toHaveBeenCalled()
+})
+
+function renderAlternatives() {
+  mocks.persistedPlans = [
+    { ...plan, id: 10, name: 'Outra alternativa' },
+    { ...plan, id: 11, name: 'Outro período', studyPeriodId: 2 },
+    plan,
+  ]
+  const root = createRootRoute({ component: Outlet })
+  const route = createRoute({
+    getParentRoute: () => root,
+    path: '/planejamentos-de-semestre/$planejamentoId',
+    component: () => {
+      const { planejamentoId } = route.useParams()
+      return <SemesterPlannerPage planningId={planejamentoId} />
+    },
+  })
+  const outside = createRoute({
+    getParentRoute: () => root,
+    path: '/fora',
+    component: () => <h1>Fora</h1>,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([route, outside]),
+    history: createMemoryHistory({
+      initialEntries: ['/planejamentos-de-semestre/9'],
+    }),
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  )
+  return { router, client }
+}
+
+async function openAlternatives() {
+  fireEvent.keyDown(
+    within(await screen.findByRole('heading', { level: 1 })).getByRole(
+      'button',
+    ),
+    { key: 'ArrowDown' },
+  )
+  return screen.findByRole('menu')
+}
+
+async function renameCurrentAlternative(name: string) {
+  vi.spyOn(window, 'prompt').mockReturnValue(name)
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Opções' }), {
+    key: 'ArrowDown',
+  })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar nome' }))
+  await screen.findByRole('heading', { name })
+}
+
+it('switches only between alternatives of the same period and supports browser history', async () => {
+  const { router } = renderAlternatives()
+  const dialog = await openAlternatives()
+  expect(
+    within(dialog).queryByRole('menuitem', { name: /Outro período/ }),
+  ).toBeNull()
+  expect(
+    within(dialog)
+      .getByRole('menuitem', { name: 'Meu semestre' })
+      .getAttribute('aria-current'),
+  ).toBe('true')
+  fireEvent.click(
+    within(dialog).getByRole('menuitem', { name: /Outra alternativa/ }),
+  )
+  await screen.findByRole('heading', { name: 'Outra alternativa' })
+  expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/10')
+  router.history.back()
+  await screen.findByRole('heading', { name: 'Meu semestre' })
+  router.history.forward()
+  await screen.findByRole('heading', { name: 'Outra alternativa' })
+})
+
+it('switches immediately while the previous alternative saves and restores its pending document', async () => {
+  const { router } = renderAlternatives()
+  let finishSave!: (value: typeof plan) => void
+  mocks.patch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishSave = resolve
+      }),
+  )
+  await renameCurrentAlternative('Nome pendente')
+  await waitFor(() => expect(finishSave).toBeTypeOf('function'))
+  const menu = await openAlternatives()
+  fireEvent.click(
+    within(menu).getByRole('menuitem', { name: 'Outra alternativa' }),
+  )
+  await screen.findByRole('heading', { name: 'Outra alternativa' })
+  expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/10')
+  expect(screen.getByText('Salvando “Nome pendente”…')).toBeTruthy()
+  const back = await openAlternatives()
+  fireEvent.click(
+    within(back).getByRole('menuitem', { name: /Meu semestre|Nome pendente/ }),
+  )
+  await screen.findByRole('heading', { name: 'Nome pendente' })
+  finishSave({ ...plan, name: 'Nome pendente' })
+  await waitFor(() =>
+    expect(screen.queryByText('Salvando alterações…')).toBeNull(),
+  )
+})
+
+it('shows a background failure on the active alternative and retries without losing edits', async () => {
+  const { router } = renderAlternatives()
+  let rejectSave!: (error: Error) => void
+  mocks.patch.mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        rejectSave = reject
+      }),
+  )
+  await renameCurrentAlternative('Rascunho preservado')
+  await waitFor(() => expect(rejectSave).toBeTypeOf('function'))
+  const menu = await openAlternatives()
+  fireEvent.click(
+    within(menu).getByRole('menuitem', { name: 'Outra alternativa' }),
+  )
+  await screen.findByRole('heading', { name: 'Outra alternativa' })
+  rejectSave(new Error('offline'))
+  expect(
+    await screen.findByText(
+      'Não foi possível salvar “Rascunho preservado”. As alterações foram mantidas.',
+    ),
+  ).toBeTruthy()
+  mocks.patch.mockResolvedValue({ ...plan, name: 'Rascunho preservado' })
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar salvar' }))
+  await waitFor(() =>
+    expect(
+      screen.queryByText(
+        'Não foi possível salvar “Rascunho preservado”. As alterações foram mantidas.',
+      ),
+    ).toBeNull(),
+  )
+  const back = await openAlternatives()
+  fireEvent.click(
+    within(back).getByRole('menuitem', { name: /Rascunho preservado/ }),
+  )
+  await screen.findByRole('heading', { name: 'Rascunho preservado' })
+  expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/9')
+})
+
+it('protects leaving the planner while an inactive alternative still has pending changes', async () => {
+  const { router } = renderAlternatives()
+  let finishSave!: (value: typeof plan) => void
+  mocks.patch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishSave = resolve
+      }),
+  )
+  await renameCurrentAlternative('Pendente em outra alternativa')
+  await waitFor(() => expect(finishSave).toBeTypeOf('function'))
+  const menu = await openAlternatives()
+  fireEvent.click(
+    within(menu).getByRole('menuitem', { name: 'Outra alternativa' }),
+  )
+  await screen.findByRole('heading', { name: 'Outra alternativa' })
+  router.history.push('/fora')
+  const guard = await screen.findByRole('dialog', {
+    name: 'Alterações não salvas',
+  })
+  fireEvent.click(
+    within(guard).getByRole('button', { name: 'Salvar todas e sair' }),
+  )
+  expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/10')
+  finishSave({ ...plan, name: 'Pendente em outra alternativa' })
+  await screen.findByRole('heading', { name: 'Fora' })
+})
+
+it('duplicates the confirmed current document into an independent alternative and opens it', async () => {
+  const { router } = renderAlternatives()
+  mocks.patch.mockImplementation(async (_userId, id, document) => ({
+    ...plan,
+    id,
+    name: document.name,
+  }))
+  await renameCurrentAlternative('Original salvo')
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Opções' }), {
+    key: 'ArrowDown',
+  })
+  fireEvent.click(
+    await screen.findByRole('menuitem', { name: 'Duplicar alternativa' }),
+  )
+  expect(
+    screen.getByText(/Será criada como um planejamento privado/),
+  ).toBeTruthy()
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Nome da alternativa' }),
+    { target: { value: 'Minha cópia' } },
+  )
+  mocks.create.mockImplementation(async (_userId, document) => {
+    const copy = { ...plan, id: 12, name: document.name }
+    mocks.persistedPlans.push(copy)
+    return copy
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Criar e abrir alternativa' }),
+  )
+  await screen.findByRole('heading', { name: 'Minha cópia' })
+  expect(mocks.create).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({
+      name: 'Minha cópia',
+      studyPeriodId: 1,
+      classIds: [],
+      guide: expect.objectContaining({ mode: 'none', manualCourseIds: [] }),
+    }),
+    mocks.token,
+  )
+  expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/12')
 })

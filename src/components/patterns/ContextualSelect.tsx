@@ -1,7 +1,3 @@
-import { useContext } from 'react'
-
-import { InlineSelect } from '@/components/patterns/InlineSelect'
-import { ModalContext } from '@/components/ui/modal-context'
 import {
   Select,
   SelectContent,
@@ -29,20 +25,6 @@ export function ContextualSelect({
   placeholder?: string
   describedBy?: string
 }) {
-  const insideModal = useContext(ModalContext)
-  if (insideModal)
-    return (
-      <InlineSelect
-        id={id}
-        label={label}
-        value={value}
-        options={options}
-        onChange={onChange}
-        disabled={disabled}
-        placeholder={placeholder}
-        describedBy={describedBy}
-      />
-    )
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy}>

@@ -7,15 +7,17 @@ function PlanningChangesBlocker({
   pending,
   flush,
   discard,
+  hasPending,
 }: {
   pending: boolean
   flush: () => Promise<boolean>
   discard: () => void
+  hasPending?: () => boolean
 }) {
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const blocker = useBlocker({
-    shouldBlockFn: () => pending,
+    shouldBlockFn: () => hasPending?.() ?? pending,
     enableBeforeUnload: pending,
     withResolver: true,
   })

@@ -1,4 +1,8 @@
-import { classMeetings, scheduleConflicts } from './semesterPlanner'
+import {
+  classMeetings,
+  scheduleConflicts,
+  semesterPlannerIndex,
+} from './semesterPlanner'
 import type {
   ClassEvaluation,
   SemesterPlanner,
@@ -37,11 +41,12 @@ export function createInMemorySemesterPlanner({
   staticData: SemesterPlannerStaticData
   initialDocument?: SemesterPlanningDocument
 }>): SemesterPlanner {
+  const index = semesterPlannerIndex(staticData)
   let document = structuredClone(initialDocument)
 
   function snapshot(): SemesterPlannerSnapshot {
     const selectedClasses = document.classIds
-      .map((id) => staticData.classes.find((item) => item.id === id))
+      .map((id) => index.classById.get(id))
       .filter((item): item is SemesterPlannerStaticData['classes'][number] =>
         Boolean(item),
       )
@@ -55,7 +60,7 @@ export function createInMemorySemesterPlanner({
   function evaluateClass(
     classId: number,
   ): Promise<SemesterPlannerResult<ClassEvaluation>> {
-    const classItem = staticData.classes.find((item) => item.id === classId)
+    const classItem = index.classById.get(classId)
     if (!classItem)
       return Promise.resolve(
         fail({ code: 'notFound', entity: 'class', id: String(classId) }),
@@ -64,13 +69,12 @@ export function createInMemorySemesterPlanner({
       return Promise.resolve(
         fail({ code: 'notFound', entity: 'studyPeriod', id: '' }),
       )
-    const offered = staticData.classes.some((item) => item.id === classId)
+    const offered = index.classById.has(classId)
     if (!offered)
       return Promise.resolve(fail({ code: 'classOutsideStudyPeriod', classId }))
     const replacesClassId = document.classIds.find(
       (selectedId) =>
-        staticData.classes.find((item) => item.id === selectedId)?.courseId ===
-        classItem.courseId,
+        index.classById.get(selectedId)?.courseId === classItem.courseId,
     )
     const classIds = replacesClassId
       ? document.classIds.map((id) => (id === replacesClassId ? classId : id))

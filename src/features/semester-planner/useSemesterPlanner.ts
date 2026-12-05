@@ -12,6 +12,8 @@ import { buildSemesterGuideView } from './model/semesterGuideView'
 
 import { useSemesterEligibility } from './hooks/useSemesterEligibility'
 import { useSemesterPlanningSession } from './hooks/useSemesterPlanningSession'
+import { useSemesterAlternatives } from './hooks/useSemesterAlternatives'
+import type { SemesterSessionRegistry } from './application/semesterSessionRegistry'
 import type {
   GuideChanges,
   GuideMode,
@@ -22,6 +24,7 @@ import type {
 import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
 import type { SemesterPlanningVisibility } from '@/features/semester-planner/data/semesterPlanningApi'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
+import type { useSemesterPlannerPreferences } from './hooks/useSemesterPlannerPreferences'
 import { isPublicOffersSessionValidated } from '@/lib/publicDataRevisions'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
@@ -39,17 +42,18 @@ import { saveDraftHandoff } from '@/planning-drafts/data/planningDraftHandoff'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
 import { useScheduleGridSelection } from '@/features/semester-planner/hooks/useScheduleGridSelection'
-import { useClassesGuideFilters } from '@/features/semester-planner/hooks/useClassesGuideFilters'
 import { compareProgramCodes } from '@/catalog/model/programOrdering'
 
 import { useTheme } from '@/components/ThemeProvider'
 
-type GuideTab = 'disciplines' | 'classes'
-type DisciplineView = 'cards' | 'table'
 export function useSemesterPlanner({
   planningId = 'rascunho',
+  preferences,
+  registry,
 }: {
   planningId?: string
+  preferences: ReturnType<typeof useSemesterPlannerPreferences>
+  registry: SemesterSessionRegistry
 }) {
   const { resolvedTheme } = useTheme()
   const [exportData, setExportData] = useState<SemesterPlanningExportData>()
@@ -76,13 +80,17 @@ export function useSemesterPlanner({
   const [visibilityDraft, setVisibilityDraft] =
     useState<SemesterPlanningVisibility>('PRIVATE')
   const [visibilityDialogOpen, setVisibilityDialogOpen] = useState(false)
-  const [previewClassId, setPreviewClassId] = useState<number>()
   const [selectedClassDetailsId, setSelectedClassDetailsId] = useState<number>()
   const [selectedCourseDetailsId, setSelectedCourseDetailsId] =
     useState<number>()
-  const [mobileView, setMobileView] = useState<
-    'builder' | 'schedule' | 'selection'
-  >('builder')
+  const {
+    mobileView,
+    setMobileView,
+    guideTab,
+    setGuideTab,
+    disciplineView,
+    setDisciplineView,
+  } = preferences
   const [isSaving, setIsSaving] = useState(false)
   const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
   const [guideMode, setGuideMode] = useState<GuideMode>('none')
@@ -91,8 +99,6 @@ export function useSemesterPlanner({
   const [configurationMode, setConfigurationMode] = useState<
     'custom_curriculum' | 'program'
   >('custom_curriculum')
-  const [guideTab, setGuideTab] = useState<GuideTab>('disciplines')
-  const [disciplineView, setDisciplineView] = useState<DisciplineView>('cards')
   const [manualCourseIds, setManualCourseIds] = useState<ReadonlyArray<number>>(
     [],
   )
@@ -100,7 +106,7 @@ export function useSemesterPlanner({
   const [openedCourseId, setOpenedCourseId] = useState<number>()
   const [addingClass, setAddingClass] = useState(false)
   const [classPickerCourseId, setClassPickerCourseId] = useState('')
-  const { filters, updateFilters } = useClassesGuideFilters()
+  const { filters, updateFilters } = preferences
   const {
     ref: gridSelectionRef,
     activeSelection: activeGridSelection,
@@ -186,10 +192,27 @@ export function useSemesterPlanner({
     planningId: activePlanId,
     getAccessToken: auth.getAccessToken,
     onConfirmed: () => undefined,
+    registry,
+  })
+  const alternatives = useSemesterAlternatives({
+    session,
+    sessionSubject,
+    userId,
+    activePlanId,
+    studyPeriodId,
+    getAccessToken: auth.getAccessToken,
+    plans: plansQuery.data,
   })
   flushPending.current = session
     ? () => (session.hasPending() ? session.flush() : Promise.resolve(true))
     : undefined
+  useEffect(() => {
+    registry.setAllowed(
+      (plansQuery.data ?? [])
+        .filter((plan) => plan.studyPeriodId === studyPeriodId)
+        .map((plan) => plan.id),
+    )
+  }, [registry, plansQuery.data, studyPeriodId])
   const offersEditable =
     !studyPeriodId ||
     Boolean(
@@ -200,6 +223,20 @@ export function useSemesterPlanner({
     )
   const document = sessionState?.snapshot?.document ?? initialDocument
   const snapshot = sessionState?.snapshot
+  useEffect(() => {
+    if (
+      query.data &&
+      filters.courseId &&
+      !query.data.courses.some(
+        (course) => String(course.id) === filters.courseId,
+      )
+    ) {
+      updateFilters({ courseId: '' })
+      setError(
+        'O filtro de disciplina foi removido porque ela não está disponível neste período.',
+      )
+    }
+  }, [query.data, filters.courseId])
   useEffect(() => {
     if (studyPeriodId && snapshot && !snapshot.document.studyPeriodId)
       void session?.dispatch({ type: 'selectStudyPeriod', studyPeriodId })
@@ -603,7 +640,9 @@ export function useSemesterPlanner({
     setVisibility(plan.visibility)
     setStudyPeriodLocked(true)
     setStudyPeriodId(plan.studyPeriodId)
-    const nextGuide = guideFromApi(plan.guide)
+    const existingDocument = registry.get(plan.id)?.getState()
+      .snapshot?.document
+    const nextGuide = existingDocument?.guide ?? guideFromApi(plan.guide)
     setGuideMode(nextGuide.mode)
     setGuideCurriculumId(nextGuide.customCurriculumId)
     setAnonymousSuggestionId(
@@ -627,10 +666,11 @@ export function useSemesterPlanner({
     )
     setManualCourseIds(nextGuide.manualCourseIds)
     setDocument({
-      name: plan.name,
+      name: existingDocument?.name ?? plan.name,
       studyPeriodId: plan.studyPeriodId,
       curriculumId: nextGuide.customCurriculumId,
-      classIds: plan.classes.map((item) => item.id),
+      classIds:
+        existingDocument?.classIds ?? plan.classes.map((item) => item.id),
       guide: nextGuide,
     })
     setError(undefined)
@@ -692,6 +732,8 @@ export function useSemesterPlanner({
     selectPlan(targetId)
   }, [activePlanId, planningId, planQuery.data, plansQuery.data])
   return {
+    registry,
+    alternatives,
     session: {
       studyPeriodId,
       studyPeriodLocked,
@@ -748,8 +790,6 @@ export function useSemesterPlanner({
       selectedAnonymousSuggestion,
     },
     selection: {
-      previewClassId,
-      setPreviewClassId,
       selectedClassDetailsId,
       setSelectedClassDetailsId,
       selectedCourseDetailsId,

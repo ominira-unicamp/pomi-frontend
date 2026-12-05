@@ -12,7 +12,7 @@ const options = [
 
 describe('InlineSelect', () => {
   it.each(['dialog', 'sheet'] as const)(
-    'keeps selection inside the %s and closes the list on Escape',
+    'shows choices immediately inside the %s',
     (surface) => {
       const onOpenChange = vi.fn()
       const onChange = vi.fn()
@@ -41,17 +41,10 @@ describe('InlineSelect', () => {
           </Sheet>
         ),
       )
-      const trigger = screen.getByRole('button', { name: 'Opção' })
-      fireEvent.click(trigger)
       const radio = screen.getByRole('radio', { name: 'Segunda' })
       expect(radio.closest('[role="dialog"]')).toBeTruthy()
       fireEvent.click(radio)
       expect(onChange).toHaveBeenCalledWith('b')
-      expect(screen.queryByRole('radio', { name: 'Segunda' })).toBeNull()
-      fireEvent.click(trigger)
-      trigger.focus()
-      fireEvent.keyDown(trigger, { key: 'Escape' })
-      expect(screen.queryByRole('radio', { name: 'Segunda' })).toBeNull()
       expect(onOpenChange).not.toHaveBeenCalled()
     },
   )

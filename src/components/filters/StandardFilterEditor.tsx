@@ -36,7 +36,6 @@ export function StandardFilterEditor<TState>({
   if (editor.type === 'select')
     return (
       <InlineSelect
-        alwaysOpen
         label={definition.label}
         value={value === undefined || value === '' ? '__all' : String(value)}
         onChange={(next) =>
@@ -75,21 +74,23 @@ export function StandardFilterEditor<TState>({
         ['minimum', editor.minimumLabel ?? 'A partir de'],
         ['maximum', editor.maximumLabel ?? 'Até'],
       ].map(([key, label]) => (
-        <div key={key} className="text-xs font-bold">
+        <label key={key} className="text-xs font-bold">
           {label}
           {editor.options ? (
-            <InlineSelect
-              label={label}
+            <select
               value={range[key as keyof typeof range] ?? ''}
-              onChange={(next) => update({ ...range, [key]: next })}
-              options={[
-                { value: '', label: 'Qualquer' },
-                ...editor.options.map((option) => ({
-                  value: String(option.value),
-                  label: option.label,
-                })),
-              ]}
-            />
+              onChange={(event) =>
+                update({ ...range, [key]: event.target.value })
+              }
+              className="mt-1 h-9 w-full rounded-md border-2 border-input bg-background px-2 text-sm"
+            >
+              <option value="">Qualquer</option>
+              {editor.options.map((option) => (
+                <option key={String(option.value)} value={String(option.value)}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           ) : (
             <Input
               className="mt-1"
@@ -100,7 +101,7 @@ export function StandardFilterEditor<TState>({
               }
             />
           )}
-        </div>
+        </label>
       ))}
     </div>
   )

@@ -116,11 +116,34 @@ export interface SemesterPlanner {
   dispatch: (command: SemesterPlannerCommand) => Promise<SemesterPlannerResult>
 }
 
+export type SemesterPlannerIndex = Readonly<{
+  classById: ReadonlyMap<number, SemesterClass>
+  meetingsByClass: ReadonlyMap<number, ReadonlyArray<ClassMeeting>>
+}>
+
+const indexes = new WeakMap<SemesterPlannerStaticData, SemesterPlannerIndex>()
+export function semesterPlannerIndex(
+  data: SemesterPlannerStaticData,
+): SemesterPlannerIndex {
+  const existing = indexes.get(data)
+  if (existing) return existing
+  const classById = new Map(data.classes.map((item) => [item.id, item]))
+  const meetingsByClass = new Map<number, Array<ClassMeeting>>()
+  for (const meeting of data.meetings) {
+    const group = meetingsByClass.get(meeting.classId) ?? []
+    group.push(meeting)
+    meetingsByClass.set(meeting.classId, group)
+  }
+  const result = { classById, meetingsByClass }
+  indexes.set(data, result)
+  return result
+}
+
 export function classMeetings(
   data: SemesterPlannerStaticData,
   classId: number,
 ) {
-  return data.meetings.filter((meeting) => meeting.classId === classId)
+  return semesterPlannerIndex(data).meetingsByClass.get(classId) ?? []
 }
 
 function toMinutes(value: string) {

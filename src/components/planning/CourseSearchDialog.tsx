@@ -217,7 +217,6 @@ export function CourseSearchDialog<T extends string | number>({
         />
       ) : filterView === 'prefix' ? (
         <InlineSelect
-          alwaysOpen
           label="Filtrar por prefixo"
           value={prefix ?? 'all'}
           onChange={(value) => setPrefix(value === 'all' ? undefined : value)}
@@ -228,7 +227,6 @@ export function CourseSearchDialog<T extends string | number>({
         />
       ) : (
         <InlineSelect
-          alwaysOpen
           label="Filtrar por créditos"
           value={credits === undefined ? 'all' : String(credits)}
           onChange={(value) =>

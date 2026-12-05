@@ -34,6 +34,7 @@ export function createSemesterPlanningSession({
   let state: SemesterSessionState = { confirmed: document, saveStatus: 'clean' }
   let active = true
   const isActive = () => active
+  let queuedCommands = 0
   let sequence = 0
   let confirmedSequence = 0
   let commands = Promise.resolve()
@@ -81,6 +82,7 @@ export function createSemesterPlanningSession({
   const dispatch: SemesterPlanner['dispatch'] = (
     command: SemesterPlannerCommand,
   ) => {
+    queuedCommands += 1
     const operation = commands.then(async () => {
       await initialize
       if (!isActive())
@@ -100,8 +102,12 @@ export function createSemesterPlanningSession({
       return result
     })
     commands = operation.then(
-      () => undefined,
-      () => undefined,
+      () => {
+        queuedCommands -= 1
+      },
+      () => {
+        queuedCommands -= 1
+      },
     )
     return operation
   }
@@ -142,6 +148,7 @@ export function createSemesterPlanningSession({
     activate() {
       active = true
     },
-    hasPending: () => Boolean(save) && confirmedSequence < sequence,
+    hasPending: () =>
+      Boolean(save) && (queuedCommands > 0 || confirmedSequence < sequence),
   }
 }

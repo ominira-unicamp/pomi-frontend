@@ -1,14 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { guideFromApi } from '@pomi/planner-domain/semester'
 import { createSemesterPlanningSession } from '../application/semesterPlanningSession'
 import { patchSemesterPlanning } from '../data/semesterPlanningApi'
-import type { listSemesterPlannings } from '../data/semesterPlanningApi'
+import type { SemesterSessionRegistry } from '../application/semesterSessionRegistry'
 import type {
   SemesterPlannerStaticData,
   SemesterPlanningDocument,
 } from '@pomi/planner-domain/semester'
-import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 export function useSemesterPlanningSession({
   data,
@@ -19,6 +17,7 @@ export function useSemesterPlanningSession({
   planningId,
   getAccessToken,
   onConfirmed,
+  registry,
 }: {
   data?: SemesterPlannerStaticData
   initialDocument: SemesterPlanningDocument
@@ -28,56 +27,20 @@ export function useSemesterPlanningSession({
   planningId?: number
   getAccessToken: () => Promise<string>
   onConfirmed: () => void
+  registry: SemesterSessionRegistry
 }) {
-  const queryClient = useQueryClient()
   const confirmedRef = useRef(onConfirmed)
   confirmedRef.current = onConfirmed
   const session = useMemo(
     () =>
       data
-        ? createSemesterPlanningSession({
-            data,
-            document: initialDocument,
-            onConfirmed: () => confirmedRef.current(),
-            save:
-              userId && planningId
-                ? async (document) => {
-                    const saved = await patchSemesterPlanning(
-                      userId,
-                      planningId,
-                      document,
-                      getAccessToken,
-                    )
-                    queryClient.setQueryData(
-                      privateQueryKeys.semesterPlanning(
-                        sessionSubject,
-                        userId,
-                        String(planningId),
-                      ),
-                      saved,
-                    )
-                    queryClient.setQueryData<
-                      Awaited<ReturnType<typeof listSemesterPlannings>>
-                    >(
-                      privateQueryKeys.semesterPlannings(
-                        sessionSubject,
-                        userId,
-                      ),
-                      (items) =>
-                        items?.map((item) =>
-                          item.id === saved.id ? { ...item, ...saved } : item,
-                        ),
-                    )
-                    return {
-                      name: saved.name,
-                      studyPeriodId: saved.studyPeriodId,
-                      curriculumId: saved.guide.customCurriculumId,
-                      classIds: saved.classes.map((item) => item.id),
-                      guide: guideFromApi(saved.guide),
-                    }
-                  }
-                : undefined,
-          })
+        ? planningId && initialDocument.studyPeriodId
+          ? registry.getOrCreate(
+              planningId,
+              initialDocument.studyPeriodId,
+              create,
+            )
+          : create()
         : undefined,
     [
       Boolean(data),
@@ -85,16 +48,45 @@ export function useSemesterPlanningSession({
       userId,
       planningId,
       getAccessToken,
-      queryClient,
       sessionSubject,
+      registry,
     ],
   )
+  function create() {
+    return createSemesterPlanningSession({
+      data: data!,
+      document: initialDocument,
+      onConfirmed: () => confirmedRef.current(),
+      save:
+        userId && planningId
+          ? async (document) => {
+              const saved = await patchSemesterPlanning(
+                userId,
+                planningId,
+                document,
+                getAccessToken,
+              )
+              return {
+                name: saved.name,
+                studyPeriodId: saved.studyPeriodId,
+                curriculumId: saved.guide.customCurriculumId,
+                classIds: saved.classes.map((item) => item.id),
+                guide: guideFromApi(saved.guide),
+              }
+            }
+          : undefined,
+    })
+  }
   useEffect(() => {
     session?.activate()
-    return () => session?.dispose()
+    return () => {
+      if (!planningId) session?.dispose()
+    }
   }, [session])
   useEffect(() => {
-    if (data) void session?.updateData(data)
+    if (data && initialDocument.studyPeriodId)
+      void registry.updatePeriod(initialDocument.studyPeriodId, data)
+    else if (data) void session?.updateData(data)
   }, [data, session])
   const state = useSyncExternalStore(
     session?.subscribe ?? noSubscribe,

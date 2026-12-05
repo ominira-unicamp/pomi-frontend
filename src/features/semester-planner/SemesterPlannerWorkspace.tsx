@@ -16,6 +16,7 @@ import {
   SemesterPrerequisiteDetails,
 } from './components/SemesterEligibilityDetails'
 
+import { SemesterAlternativeSelector } from './components/SemesterAlternativeSelector'
 import type {
   SemesterClass,
   SemesterCourse,
@@ -35,7 +36,6 @@ import {
 import { LoadingState, PageContainer } from '@/components/PageLayout'
 
 import { CourseSearchDialog } from '@/components/planning/CourseSearchDialog'
-import { PendingPlanningChanges } from '@/components/planning/PendingPlanningChanges'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 
 import { ClassesGuidePanel } from '@/features/semester-planner/components/ClassesGuidePanel'
@@ -224,6 +224,7 @@ export function SemesterPlannerWorkspace({
   const desktopLayout = useDesktopLayout()
   const [previewStore] = useState(createPreviewStore)
   const [manualCoursePrefix, setManualCoursePrefix] = useState<string>()
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
   const {
     studyPeriodId,
     studyPeriodLocked,
@@ -278,8 +279,6 @@ export function SemesterPlannerWorkspace({
     anonymousSuggestions,
   } = controller.guide
   const {
-    previewClassId,
-    setPreviewClassId,
     selectedClassDetailsId,
     setSelectedClassDetailsId,
     selectedCourseDetailsId,
@@ -925,14 +924,12 @@ export function SemesterPlannerWorkspace({
     setSelectedClassDetailsId(undefined)
   }
   return (
-    <PageContainer size="wide" className="pt-5 pb-8">
-      {session && (
-        <PendingPlanningChanges
-          pending={session.hasPending()}
-          flush={() => session.flush()}
-          discard={() => session.dispose()}
-        />
-      )}
+    <PageContainer
+      size="wide"
+      className="pt-5 pb-8"
+      inert={controller.alternatives.transitioning}
+      aria-busy={controller.alternatives.transitioning}
+    >
       {activePlanId && sessionState && sessionState.saveStatus !== 'clean' && (
         <div
           role="status"
@@ -983,6 +980,21 @@ export function SemesterPlannerWorkspace({
         </Alert>
       )}
       <SemesterPlanningHeader
+        alternativeSelector={
+          activePlanId ? (
+            <SemesterAlternativeSelector
+              {...controller.alternatives}
+              name={document.name}
+              activePlanId={activePlanId}
+              loading={plansQuery.isFetching}
+              failed={plansQuery.isError}
+              onRetry={() => void plansQuery.refetch()}
+              duplicating={duplicateOpen}
+              setDuplicating={setDuplicateOpen}
+            />
+          ) : undefined
+        }
+        onDuplicate={() => setDuplicateOpen(true)}
         canEditOffers={offersEditable}
         onRefreshOffers={() => void refreshOffers()}
         refreshingOffers={query.isFetching}
@@ -1104,9 +1116,6 @@ export function SemesterPlannerWorkspace({
                 meetings={query.data.meetings}
                 coursesById={courseById}
                 conflictingClassIds={selectedClassIdsWithConflict}
-                previewClass={
-                  previewClassId ? classById.get(previewClassId) : undefined
-                }
                 filterDays={filters.days}
                 timePeriods={filters.timePeriods}
                 onToggleFilterDay={(day) =>
@@ -1149,7 +1158,7 @@ export function SemesterPlannerWorkspace({
                     size="sm"
                     variant={guideTab === 'disciplines' ? 'default' : 'ghost'}
                     onClick={() => {
-                      setPreviewClassId(undefined)
+                      previewStore.set('classId', undefined)
                       setGuideTab('disciplines')
                     }}
                   >
@@ -1343,7 +1352,7 @@ export function SemesterPlannerWorkspace({
                     professorEvaluationSummaries={professorEvaluationSummaries}
                     eligibility={eligibility}
                     onDispatch={(command) => void dispatch(command)}
-                    onPreview={setPreviewClassId}
+                    onPreview={(id) => previewStore.set('classId', id)}
                     onSelectedClassClick={setSelectedClassDetailsId}
                   />
                 ) : openedCourseId || addingClass ? (
@@ -1360,7 +1369,7 @@ export function SemesterPlannerWorkspace({
                           variant="ghost"
                           onClick={() => {
                             setOpenedCourseId(undefined)
-                            setPreviewClassId(undefined)
+                            previewStore.set('classId', undefined)
                             setAddingClass(false)
                           }}
                         >
@@ -1412,15 +1421,17 @@ export function SemesterPlannerWorkspace({
                                   key={classItem.id}
                                   className="space-y-2 border-b border-border py-3 last:border-b-0"
                                   onMouseEnter={() =>
-                                    setPreviewClassId(classItem.id)
+                                    previewStore.set('classId', classItem.id)
                                   }
                                   onMouseLeave={() =>
-                                    setPreviewClassId(undefined)
+                                    previewStore.set('classId', undefined)
                                   }
                                   onFocus={() =>
-                                    setPreviewClassId(classItem.id)
+                                    previewStore.set('classId', classItem.id)
                                   }
-                                  onBlur={() => setPreviewClassId(undefined)}
+                                  onBlur={() =>
+                                    previewStore.set('classId', undefined)
+                                  }
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div>

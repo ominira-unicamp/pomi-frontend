@@ -17,6 +17,7 @@ import {
   loadSemesterPlannerStaticData,
   readCachedSemesterPlannerData,
 } from '@/features/semester-planner/data/semesterPlanningApi'
+import { isPublicOffersSessionValidated } from '@/lib/publicDataRevisions'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
   privateQueryKeys,
@@ -59,7 +60,7 @@ export function useSemesterPlannerQueries({
   const plansQuery = useQuery({
     queryKey: privateQueryKeys.semesterPlannings(sessionSubject, userId),
     queryFn: () => listSemesterPlannings(userId!, getAccessToken),
-    enabled: Boolean(userId) && !planningId,
+    enabled: Boolean(userId) && planningId !== 'rascunho',
     retry: false,
   })
   const courseAttemptsQuery = useQuery({
@@ -83,6 +84,9 @@ export function useSemesterPlannerQueries({
       planningId !== 'rascunho' &&
       Number.isInteger(numericPlanningId),
     retry: false,
+    initialData: () =>
+      plansQuery.data?.find((plan) => plan.id === numericPlanningId),
+    initialDataUpdatedAt: () => plansQuery.dataUpdatedAt,
   })
   const effectiveStudyPeriodId = studyPeriodId ?? planQuery.data?.studyPeriodId
   const query = useQuery({
@@ -114,6 +118,11 @@ export function useSemesterPlannerQueries({
       planningId === 'rascunho' ||
       effectiveStudyPeriodId != null,
     staleTime: 0,
+    refetchOnMount: (cached) =>
+      cached.state.isInvalidated ||
+      !cached.state.data ||
+      !effectiveStudyPeriodId ||
+      !isPublicOffersSessionValidated(effectiveStudyPeriodId),
     refetchInterval: false,
   })
   async function refreshOffers() {

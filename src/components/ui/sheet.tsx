@@ -2,7 +2,6 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { ComponentProps, HTMLAttributes } from 'react'
 
-import { ModalContext } from '@/components/ui/modal-context'
 import { cn } from '@/lib/utils'
 
 export const Sheet = DialogPrimitive.Root
@@ -31,7 +30,6 @@ export function SheetContent({
   side = 'left',
   closeButtonClassName,
   closeButtonLabel = 'Fechar menu',
-  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
@@ -56,18 +54,9 @@ export function SheetContent({
           position,
           className,
         )}
-        onEscapeKeyDown={(event) => {
-          if (
-            document.activeElement?.closest('[data-inline-select-open="true"]')
-          ) {
-            event.preventDefault()
-            return
-          }
-          onEscapeKeyDown?.(event)
-        }}
         {...props}
       >
-        <ModalContext.Provider value>{children}</ModalContext.Provider>
+        {children}
         <DialogPrimitive.Close
           className={cn(
             'pomi-focus absolute top-4 right-4 rounded-sm p-2 text-sidebar-foreground hover:bg-sidebar-accent',

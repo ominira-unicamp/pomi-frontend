@@ -12,7 +12,7 @@ import type {
   SemesterPlanningExportData,
 } from '../model/semesterPlanningExport'
 import type { ExportPreferences } from '../model/semesterExportPreferences'
-import { InlineSelect } from '@/components/patterns/InlineSelect'
+import { ContextualSelect } from '@/components/patterns/ContextualSelect'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -124,7 +124,7 @@ export function SemesterPlanningExportDialog({
         >
           <div className="space-y-2">
             <p className="text-sm font-bold">Modelo</p>
-            <InlineSelect
+            <ContextualSelect
               label="Modelo"
               value={preferences.model}
               onChange={(model) =>
@@ -139,7 +139,7 @@ export function SemesterPlanningExportDialog({
           </div>
           <div className="space-y-2">
             <p className="text-sm font-bold">Tema da imagem</p>
-            <InlineSelect
+            <ContextualSelect
               label="Tema da imagem"
               value={theme}
               onChange={(value) => {
@@ -154,7 +154,7 @@ export function SemesterPlanningExportDialog({
           </div>
           <div className="space-y-2">
             <p className="text-sm font-bold">Visualização da prévia</p>
-            <InlineSelect
+            <ContextualSelect
               label="Visualização da prévia"
               value={previewMode}
               disabled={!url}
@@ -187,7 +187,7 @@ export function SemesterPlanningExportDialog({
                   </label>
                 ))}
               <p className="text-sm font-bold">Qualidade</p>
-              <InlineSelect
+              <ContextualSelect
                 label="Qualidade"
                 value={String(options.quality)}
                 onChange={(value) =>
@@ -206,7 +206,7 @@ export function SemesterPlanningExportDialog({
                 ]}
               />
               <p className="text-sm font-bold">Proporção</p>
-              <InlineSelect
+              <ContextualSelect
                 label="Proporção"
                 value={options.aspect}
                 onChange={(value) =>

@@ -26,6 +26,31 @@ describe('AutocompleteSelect', () => {
     expect(screen.queryByText('Engenharia Mecânica')).toBeNull()
   })
 
+  it('shows searchable options immediately in a single-selection view', () => {
+    const onValueChange = vi.fn()
+    render(
+      <AutocompleteSelect
+        alwaysOpen
+        ariaLabel="Disciplina"
+        value="1"
+        options={[
+          { value: '1', label: 'Álgebra' },
+          { value: '2', label: 'Cálculo' },
+        ]}
+        emptyLabel="Todas as disciplinas"
+        onValueChange={onValueChange}
+      />,
+    )
+    const input = screen.getByRole('combobox', { name: 'Disciplina' })
+    expect(screen.getByRole('option', { name: 'Álgebra' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Cálculo' })).toBeTruthy()
+    fireEvent.change(input, { target: { value: 'calculo' } })
+    expect(screen.queryByRole('option', { name: 'Álgebra' })).toBeNull()
+    fireEvent.change(input, { target: { value: '' } })
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('option', { name: 'Álgebra' })).toBeTruthy()
+  })
+
   it('selects an option inside a modal', async () => {
     const onValueChange = vi.fn()
     const onOpenChange = vi.fn()

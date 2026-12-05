@@ -1,7 +1,6 @@
 import { ChevronDown, Search, X } from 'lucide-react'
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
-import { ModalContext } from '@/components/ui/modal-context'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -35,7 +34,6 @@ export function SearchableMultiSelect<T extends string | number>({
   emptyLabel?: string
   inline?: boolean
 }) {
-  const insideDialog = useContext(ModalContext)
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(inline)
@@ -68,11 +66,7 @@ export function SearchableMultiSelect<T extends string | number>({
       }
     }
     const closeWithEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        setOpen(false)
-      }
+      if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('pointerdown', closeWhenOutside)
     document.addEventListener('keydown', closeWithEscape)
@@ -83,11 +77,7 @@ export function SearchableMultiSelect<T extends string | number>({
   }, [inline, open])
 
   return (
-    <div
-      ref={containerRef}
-      data-inline-select-open={insideDialog && open && !inline}
-      className="relative min-w-0"
-    >
+    <div ref={containerRef} className="relative min-w-0">
       {!inline && (
         <Button
           className="w-full justify-between border-input bg-background font-medium hover:bg-background"
@@ -105,11 +95,11 @@ export function SearchableMultiSelect<T extends string | number>({
       {open && !disabled && (
         <div
           id={listId}
-          role={inline || insideDialog ? 'group' : 'dialog'}
+          role="dialog"
           aria-label={`Selecionar ${label}`}
           className={
-            inline || insideDialog
-              ? 'w-full mt-1 rounded-md border-2 border-border bg-card p-3'
+            inline
+              ? 'w-full'
               : 'absolute z-50 mt-1 w-full min-w-72 rounded-md border-2 border-strong-border bg-card p-3 text-card-foreground shadow-[5px_5px_0_var(--strong-border)]'
           }
         >
@@ -124,11 +114,7 @@ export function SearchableMultiSelect<T extends string | number>({
                 placeholder={`Buscar ${label.toLocaleLowerCase('pt-BR')}`}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Escape' && !inline) {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setOpen(false)
-                  }
+                  if (event.key === 'Escape') setOpen(false)
                 }}
               />
             </div>

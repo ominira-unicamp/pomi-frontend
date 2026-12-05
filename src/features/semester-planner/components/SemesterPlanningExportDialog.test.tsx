@@ -76,13 +76,13 @@ describe('semester export dialog', () => {
     ).toBe(true)
     await screen.findByRole('img')
     expect(
-      screen.getByRole('button', { name: 'Tema da imagem' }).textContent,
+      screen.getByRole('combobox', { name: 'Tema da imagem' }).textContent,
     ).toContain('Escuro')
     expect(
       screen.getByRole('link', { name: 'Baixar PNG' }).getAttribute('download'),
     ).toBe('planejamento-2027s1.png')
-    fireEvent.click(screen.getByRole('button', { name: 'Tema da imagem' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Claro' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Tema da imagem' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Claro' }))
     await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2))
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:png')
     await screen.findByRole('img', { name: /tema claro/ })
@@ -122,8 +122,8 @@ describe('semester export dialog', () => {
       />,
     )
     await waitFor(() => expect(toBlob).toHaveBeenCalledOnce())
-    fireEvent.click(screen.getByRole('button', { name: 'Tema da imagem' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Escuro' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Tema da imagem' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Escuro' }))
     await screen.findByRole('img', { name: /tema escuro/ })
     await act(async () => {
       finishFirst(new Blob(['old']))
@@ -143,8 +143,8 @@ it('updates model defaults, preserves explicit settings and persists only presen
     />,
   )
   await screen.findByRole('img')
-  fireEvent.click(screen.getByRole('button', { name: 'Modelo' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Completo' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Modelo' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Completo' }))
   await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2))
   await screen.findByRole('img')
   fireEvent.click(screen.getByText('Personalizar imagem'))
@@ -155,8 +155,8 @@ it('updates model defaults, preserves explicit settings and persists only presen
   ).toBe('checked')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Exibir salas' }))
   await screen.findByRole('img')
-  fireEvent.click(screen.getByRole('button', { name: 'Modelo' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Agenda por dia' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Modelo' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Agenda por dia' }))
   await screen.findByRole('img')
   expect(
     screen
@@ -179,9 +179,9 @@ it('updates model defaults, preserves explicit settings and persists only presen
   expect(stored).not.toContain(data.name)
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar padrões' }))
   await screen.findByRole('img')
-  expect(screen.getByRole('button', { name: 'Modelo' }).textContent).toContain(
-    'Horário',
-  )
+  expect(
+    screen.getByRole('combobox', { name: 'Modelo' }).textContent,
+  ).toContain('Horário')
 })
 
 it('fills preview width by default and changes zoom without rasterizing again', async () => {
@@ -197,18 +197,21 @@ it('fills preview width by default and changes zoom without rasterizing again', 
   expect(
     screen
       .getByRole('region', { name: 'Configurações da exportação' })
-      .contains(screen.getByRole('button', { name: 'Visualização da prévia' })),
+      .contains(
+        screen.getByRole('combobox', { name: 'Visualização da prévia' }),
+      ),
   ).toBe(true)
   expect(screen.getByText(/2400 × 1200 px/)).toBeTruthy()
   expect(screen.getByRole('img').className).toContain('w-full')
   const selectMode = (name: string) => {
     fireEvent.click(
-      screen.getByRole('button', { name: 'Visualização da prévia' }),
+      screen.getByRole('combobox', { name: 'Visualização da prévia' }),
     )
-    fireEvent.click(screen.getByRole('radio', { name }))
+    fireEvent.click(screen.getByRole('option', { name }))
   }
   expect(
-    screen.getByRole('button', { name: 'Visualização da prévia' }).textContent,
+    screen.getByRole('combobox', { name: 'Visualização da prévia' })
+      .textContent,
   ).toContain('Preencher largura')
   selectMode('Tamanho original')
   expect(screen.getByRole('img').style.width).toBe('1200px')
@@ -237,8 +240,8 @@ it('refuses excessive canvases and lets the user lower quality without losing op
   expect((await screen.findByRole('alert')).textContent).toContain('8192px')
   expect(toBlob).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Personalizar imagem'))
-  fireEvent.click(screen.getByRole('button', { name: 'Qualidade' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Padrão · 1×' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Qualidade' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Padrão · 1×' }))
   await screen.findByRole('img')
   expect(toBlob.mock.calls[0][1].pixelRatio).toBe(1)
 })
@@ -254,16 +257,16 @@ it('explains a fixed aspect limitation instead of exporting cropped content', as
   )
   await screen.findByRole('img')
   fireEvent.click(screen.getByText('Personalizar imagem'))
-  fireEvent.click(screen.getByRole('button', { name: 'Proporção' }))
-  fireEvent.click(screen.getByRole('radio', { name: '16:9 · horizontal' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Proporção' }))
+  fireEvent.click(screen.getByRole('option', { name: '16:9 · horizontal' }))
   await screen.findByRole('img')
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1200)
-  fireEvent.click(screen.getByRole('button', { name: 'Proporção' }))
-  fireEvent.click(screen.getByRole('radio', { name: '1:1 · quadrada' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Proporção' }))
+  fireEvent.click(screen.getByRole('option', { name: '1:1 · quadrada' }))
   await screen.findByRole('img')
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1300)
-  fireEvent.click(screen.getByRole('button', { name: 'Proporção' }))
-  fireEvent.click(screen.getByRole('radio', { name: '16:9 · horizontal' }))
+  fireEvent.click(screen.getByRole('combobox', { name: 'Proporção' }))
+  fireEvent.click(screen.getByRole('option', { name: '16:9 · horizontal' }))
   expect((await screen.findByRole('alert')).textContent).toContain(
     'não cabe nesta proporção',
   )

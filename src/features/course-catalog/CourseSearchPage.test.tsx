@@ -41,5 +41,9 @@ describe('CourseSearchPage filters', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Fechar$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Mais filtros' }))
     expect(screen.getByPlaceholderText('Buscar filtro...')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Unidade/ }))
+    expect(
+      screen.getByRole('radio', { name: 'Todas as unidades' }),
+    ).toBeTruthy()
   })
 })

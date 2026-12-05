@@ -48,6 +48,7 @@ export function classesGuideFilterDefinitions({
         type: 'custom',
         render: ({ value, onChange }) => (
           <AutocompleteSelect
+            alwaysOpen
             ariaLabel="Filtrar turmas por disciplina"
             value={value}
             emptyLabel="Todas as disciplinas"

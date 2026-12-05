@@ -12,6 +12,7 @@ import {
   PageHeader,
 } from '@/components/PageLayout'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
+import { InlineSelect } from '@/components/patterns/InlineSelect'
 import {
   AppliedFilters,
   FilterPropertyList,
@@ -22,13 +23,6 @@ import { ResponsiveFilterSurface } from '@/components/patterns/ResponsiveFilterS
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   listCatalogs,
   listCategories,
@@ -395,6 +389,7 @@ function TagFilterSelect({
 }) {
   return (
     <AutocompleteSelect
+      alwaysOpen
       ariaLabel={label}
       value={value === undefined ? '' : String(value)}
       options={options.map((option) => ({
@@ -415,37 +410,28 @@ function FilterSelect({
   value,
   placeholder,
   options,
-  showLabel,
   onChange,
 }: {
   label: string
   value?: number
   placeholder: string
   options: ReadonlyArray<Readonly<{ value: number; label: string }>>
-  showLabel?: boolean
   onChange: (value?: number) => void
 }) {
   return (
-    <label className="space-y-2 text-sm font-bold">
-      {showLabel !== false && <span>{label}</span>}
-      <Select
-        value={value === undefined ? 'all' : String(value)}
-        onValueChange={(nextValue) =>
-          onChange(nextValue === 'all' ? undefined : Number(nextValue))
-        }
-      >
-        <SelectTrigger>
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">{placeholder}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={String(option.value)}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
+    <InlineSelect
+      label={label}
+      value={value === undefined ? 'all' : String(value)}
+      onChange={(nextValue) =>
+        onChange(nextValue === 'all' ? undefined : Number(nextValue))
+      }
+      options={[
+        { value: 'all', label: placeholder },
+        ...options.map((option) => ({
+          value: String(option.value),
+          label: option.label,
+        })),
+      ]}
+    />
   )
 }

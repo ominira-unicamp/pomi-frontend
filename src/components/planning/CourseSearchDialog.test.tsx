@@ -38,6 +38,11 @@ describe('CourseSearchDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar filtro' }))
     fireEvent.click(screen.getByRole('button', { name: 'Mais filtros' }))
     expect(screen.getByPlaceholderText('Buscar filtro...')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Prefixo/ }))
+    expect(screen.getByRole('radio', { name: 'MC---' })).toBeTruthy()
+    expect(
+      screen.getByRole('radio', { name: 'Todos os prefixos' }),
+    ).toBeTruthy()
     matchMedia.mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),

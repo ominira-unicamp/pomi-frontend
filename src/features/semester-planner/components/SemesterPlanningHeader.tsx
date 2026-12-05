@@ -1,4 +1,5 @@
 import {
+  Copy,
   Download,
   MoreHorizontal,
   Pencil,
@@ -9,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { GuideMode, StudyPeriod } from '@pomi/planner-domain/semester'
+import type { ReactNode } from 'react'
 
 import type { SemesterPlanningVisibility } from '@/features/semester-planner/data/semesterPlanningApi'
 import { PageHeader } from '@/components/PageLayout'
@@ -51,6 +53,8 @@ export function SemesterPlanningHeader({
   canEditOffers = true,
   onRefreshOffers,
   refreshingOffers = false,
+  alternativeSelector,
+  onDuplicate,
 }: {
   name: string
   planningId: string
@@ -73,6 +77,8 @@ export function SemesterPlanningHeader({
   canExport?: boolean
   onRefreshOffers?: () => void
   refreshingOffers?: boolean
+  alternativeSelector?: ReactNode
+  onDuplicate?: () => void
 }) {
   const selectedStudyPeriod = studyPeriods.find(
     (period) => period.id === studyPeriodId,
@@ -82,7 +88,7 @@ export function SemesterPlanningHeader({
       compact
       className="mb-4 gap-2 pb-3 [&>div:first-child>p]:hidden sm:[&>div:first-child>p]:block"
       eyebrow="Planejamento acadêmico"
-      title={name}
+      title={alternativeSelector ?? name}
       description="Monte seu horário a partir das turmas oferecidas."
       actions={
         <>
@@ -167,6 +173,11 @@ export function SemesterPlanningHeader({
                 >
                   <Share2 className="size-4" /> Visibilidade:{' '}
                   {visibilityLabel(visibility)}
+                </DropdownMenuItem>
+              )}
+              {activePlanId && onDuplicate && (
+                <DropdownMenuItem onSelect={onDuplicate}>
+                  <Copy className="size-4" /> Duplicar alternativa
                 </DropdownMenuItem>
               )}
               {activePlanId && (
