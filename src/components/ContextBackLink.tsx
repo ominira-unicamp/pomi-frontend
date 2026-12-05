@@ -14,6 +14,7 @@ type ContextBackLinkProps = Readonly<{
   to:
     | '/'
     | '/disciplinas'
+    | '/professores'
     | '/pessoas'
     | '/editais-de-intercambio'
     | '/taxonomia'
@@ -48,7 +49,7 @@ export function ContextBackLink({
       search={
         target
           ? parseNavigationSearch(target.searchParams)
-          : to === '/disciplinas'
+          : to === '/disciplinas' || to === '/professores'
             ? { ...search, page: 1 }
             : to === '/taxonomia'
               ? search

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ResponsiveFilterSurface } from './ResponsiveFilterSurface'
+import { FiltersButton } from './AppliedFilters'
 
 function mockDesktop(matches: boolean) {
   vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -54,6 +55,28 @@ function SurfaceHarness() {
       trigger={<button>Abrir filtros</button>}
     >
       <p>Lista de propriedades</p>
+    </ResponsiveFilterSurface>
+  )
+}
+
+it('restaura o foco no botão compartilhado de filtros após fechar', async () => {
+  mockDesktop(true)
+  render(<SharedTriggerHarness />)
+  const trigger = screen.getByRole('button', { name: 'Filtros' })
+  fireEvent.click(trigger)
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+})
+function SharedTriggerHarness() {
+  const [open, setOpen] = useState(false)
+  return (
+    <ResponsiveFilterSurface
+      open={open}
+      onOpenChange={setOpen}
+      title="Filtros"
+      trigger={<FiltersButton count={0} />}
+    >
+      <p>Conteúdo fictício</p>
     </ResponsiveFilterSurface>
   )
 }

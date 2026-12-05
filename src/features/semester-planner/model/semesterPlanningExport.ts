@@ -1,4 +1,9 @@
-import { scheduleDays, scheduleMinutes } from '@pomi/planner-domain/semester'
+import {
+  scheduleConflicts,
+  scheduleDays,
+  scheduleMinutes,
+} from '@pomi/planner-domain/semester'
+import { buildSemesterPlannerSummary } from './semesterPlannerView'
 import type {
   ClassMeeting,
   SemesterClass,
@@ -14,9 +19,57 @@ export type SemesterPlanningExportData = Readonly<{
   meetings: ReadonlyArray<ClassMeeting>
 }>
 
-export const semesterExportHourHeight = 84
+export type ExportOptions = {
+  model: 'schedule' | 'complete' | 'agenda'
+  fullWeek: boolean
+  compact: boolean
+  rooms: boolean
+  times: boolean
+  professors: boolean
+  legend: boolean
+  summary: boolean
+  conflictDetails: boolean
+  includeName: boolean
+  legendTimes: boolean
+  reservations: boolean
+  aspect: 'auto' | '9:16' | '4:5' | '1:1' | '16:9'
+  quality: 1 | 2 | 3
+}
+export const defaultExportOptions: ExportOptions = {
+  model: 'schedule',
+  fullWeek: false,
+  compact: false,
+  rooms: true,
+  times: true,
+  professors: false,
+  legend: false,
+  summary: true,
+  conflictDetails: false,
+  includeName: false,
+  legendTimes: false,
+  reservations: false,
+  aspect: 'auto',
+  quality: 2,
+}
+export const semesterExportHourHeight = 64
+export const minimumCompactGapMinutes = 120
+export const compactGapHeight = 36
+export const exportAspectRatios = {
+  '9:16': 9 / 16,
+  '4:5': 4 / 5,
+  '1:1': 1,
+  '16:9': 16 / 9,
+}
+export const minimumExportBlockHeight = 42
+export const exportBlockDetailsHeight = 88
+export const maximumInlineRoomLength = 12
+export const exportTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 
-export function buildSemesterPlanningExport(data: SemesterPlanningExportData) {
+export function buildSemesterPlanningExport(
+  data: SemesterPlanningExportData,
+  options: ExportOptions = defaultExportOptions,
+) {
   const ids = new Set(data.classes.map((item) => item.id))
   const meetings = data.meetings.filter((meeting) => ids.has(meeting.classId))
   const courses = new Map(data.courses.map((course) => [course.id, course]))
@@ -28,10 +81,16 @@ export function buildSemesterPlanningExport(data: SemesterPlanningExportData) {
     credits: courses.get(item.courseId)?.credits,
     meetings: meetings.filter((meeting) => meeting.classId === item.id),
   }))
-  const days: ReadonlyArray<readonly [ClassMeeting['dayOfWeek'], string]> =
-    meetings.some((meeting) => meeting.dayOfWeek === 'SUNDAY')
-      ? [...scheduleDays, ['SUNDAY', 'Dom']]
-      : scheduleDays
+  const availableDays: ReadonlyArray<
+    readonly [ClassMeeting['dayOfWeek'], string]
+  > = meetings.some((meeting) => meeting.dayOfWeek === 'SUNDAY')
+    ? [...scheduleDays, ['SUNDAY', 'Dom']]
+    : scheduleDays
+  const days = availableDays.filter(
+    ([day]) =>
+      (options.fullWeek && options.model !== 'agenda') ||
+      meetings.some((meeting) => meeting.dayOfWeek === day),
+  )
   const startHour = meetings.length
     ? Math.floor(
         Math.min(...meetings.map((meeting) => scheduleMinutes(meeting.start))) /
@@ -47,6 +106,45 @@ export function buildSemesterPlanningExport(data: SemesterPlanningExportData) {
         ),
       )
     : 23
+  const startMinute = meetings.length
+    ? Math.floor(
+        Math.min(...meetings.map((m) => scheduleMinutes(m.start))) / 30,
+      ) * 30
+    : 7 * 60
+  const endMinute = meetings.length
+    ? Math.ceil(Math.max(...meetings.map((m) => scheduleMinutes(m.end))) / 30) *
+      30
+    : 8 * 60
+  const hourHeight = Math.max(
+    semesterExportHourHeight,
+    ...meetings.map(
+      (meeting) =>
+        (minimumExportBlockHeight * 60) /
+        Math.max(
+          1,
+          scheduleMinutes(meeting.end) - scheduleMinutes(meeting.start),
+        ),
+    ),
+  )
+  const occupied = meetings
+    .map((m) => [scheduleMinutes(m.start), scheduleMinutes(m.end)])
+    .sort((a, b) => a[0] - b[0])
+  const gaps: Array<{ start: number; end: number }> = []
+  let cursor = startMinute
+  for (const [start, end] of occupied) {
+    if (options.compact && start - cursor >= minimumCompactGapMinutes)
+      gaps.push({ start: cursor, end: start })
+    cursor = Math.max(cursor, end)
+  }
+  const position = (minute: number) =>
+    ((minute - startMinute) * hourHeight) / 60 -
+    gaps.reduce(
+      (total, gap) =>
+        total +
+        Math.max(0, Math.min(minute, gap.end) - gap.start) *
+          (hourHeight / 60 - compactGapHeight / (gap.end - gap.start)),
+      0,
+    )
   const conflicts: Array<{ first: ClassMeeting; second: ClassMeeting }> = []
   const blocks = days.flatMap(([day], dayIndex) => {
     const sorted = meetings
@@ -91,12 +189,10 @@ export function buildSemesterPlanningExport(data: SemesterPlanningExportData) {
         dayIndex,
         lane,
         lanes: laneEnds.length,
-        top:
-          (scheduleMinutes(meeting.start) - startHour * 60) *
-          (semesterExportHourHeight / 60),
+        top: position(scheduleMinutes(meeting.start)),
         height:
-          (scheduleMinutes(meeting.end) - scheduleMinutes(meeting.start)) *
-          (semesterExportHourHeight / 60),
+          position(scheduleMinutes(meeting.end)) -
+          position(scheduleMinutes(meeting.start)),
         hasConflict: group.some(
           (other) =>
             other.classId !== meeting.classId &&
@@ -106,17 +202,69 @@ export function buildSemesterPlanningExport(data: SemesterPlanningExportData) {
       }))
     })
   })
+  const domainConflicts = scheduleConflicts(
+    {
+      courses: data.courses,
+      classes: data.classes,
+      meetings: data.meetings,
+      studyPeriods: [data.period],
+    },
+    data.classes.map((item) => item.id),
+  )
+  const summary = buildSemesterPlannerSummary({
+    selectedClasses: data.classes,
+    coursesById: courses,
+    meetings,
+    conflicts: domainConflicts,
+  })
+  const ticks = [
+    ...new Set([
+      startMinute,
+      ...Array.from(
+        { length: Math.max(0, endHour - startHour + 1) },
+        (_, index) => (startHour + index) * 60,
+      ),
+      endMinute,
+    ]),
+  ]
+    .sort((a, b) => a - b)
+    .filter(
+      (minute) =>
+        minute >= startMinute &&
+        minute <= endMinute &&
+        !gaps.some((gap) => minute > gap.start && minute < gap.end),
+    )
+    .map((minute) => ({ label: exportTime(minute), top: position(minute) }))
   return {
+    summary,
+    ticks,
+    gaps: gaps.map((gap) => ({ ...gap, top: position(gap.start) })),
+    width: Math.max(
+      1200,
+      144 +
+        days.length *
+          Math.max(
+            180,
+            ...blocks.map(
+              (block) =>
+                block.lanes *
+                Math.max(
+                  144,
+                  (block.classItem.courseCode.length +
+                    block.classItem.code.length) *
+                    10 +
+                    48,
+                ),
+            ),
+          ),
+    ),
     entries,
     blocks,
     conflicts,
     days,
     startHour,
     endHour,
-    height: (endHour - startHour) * semesterExportHourHeight,
-    credits: [...new Set(data.classes.map((item) => item.courseId))].reduce(
-      (total, id) => total + (courses.get(id)?.credits ?? 0),
-      0,
-    ),
+    height: position(endMinute),
+    credits: summary.credits,
   }
 }

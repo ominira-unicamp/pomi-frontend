@@ -202,3 +202,11 @@ function countClassesByCourse(classes: ReadonlyArray<SemesterClass>) {
 function toTime(value: number) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
 }
+
+export function formatPlanningDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const remainder = minutes % 60
+  return remainder
+    ? `${hours}h${String(remainder).padStart(2, '0')}`
+    : `${hours}h`
+}

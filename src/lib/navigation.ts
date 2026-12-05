@@ -253,6 +253,7 @@ export function isContextualDestination(to: unknown) {
   return (
     typeof to === 'string' &&
     (to === '/disciplinas/$courseId' ||
+      to === '/professores/$professorId' ||
       to === '/perfis/$publicId' ||
       to === '/eventos/$eventId' ||
       to === '/editais-de-intercambio/configuracoes' ||

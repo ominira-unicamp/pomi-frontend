@@ -7,9 +7,10 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { forwardRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import type { ButtonProps } from '@/components/ui/button'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -90,19 +91,16 @@ export function AppliedFilters<TKey extends string>({
   )
 }
 
-export function FiltersButton({
-  count,
-  onClick,
-}: {
-  count: number
-  onClick?: () => void
-}) {
+export const FiltersButton = forwardRef<
+  HTMLButtonElement,
+  ButtonProps & { count: number }
+>(function FiltersButton({ count, ...props }, ref) {
   return (
-    <Button type="button" variant="outline" onClick={onClick}>
+    <Button {...props} ref={ref} type="button" variant="outline">
       <SlidersHorizontal /> Filtros{count ? ` (${count})` : ''}
     </Button>
   )
-}
+})
 
 export function FilterViewHeader({
   title,

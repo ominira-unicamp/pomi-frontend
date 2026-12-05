@@ -25,6 +25,7 @@ type ResponsiveDialogProps = Readonly<{
   title: ReactNode
   description?: ReactNode
   children: ReactNode
+  footer?: ReactNode
   trigger?: ReactElement
   dialogContentClassName?: string
   sheetContentClassName?: string
@@ -39,6 +40,7 @@ export function ResponsiveDialog({
   title,
   description,
   children,
+  footer,
   trigger,
   dialogContentClassName,
   sheetContentClassName,
@@ -64,6 +66,11 @@ export function ResponsiveDialog({
             )}
           </DialogHeader>
           <div className={bodyClassName}>{children}</div>
+          {footer && (
+            <div className="shrink-0 border-t border-border bg-card pt-3">
+              {footer}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     )
@@ -99,6 +106,11 @@ export function ResponsiveDialog({
         >
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t border-border bg-card px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )

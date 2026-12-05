@@ -266,7 +266,8 @@ function AccountMenu() {
         </Button>
         <Button
           variant="ghost"
-          className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          className="px-2 sm:px-4 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          aria-label="Entrar"
           onClick={() => void login(window.location.href)}
         >
           <LogIn />

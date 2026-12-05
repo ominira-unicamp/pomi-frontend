@@ -108,6 +108,29 @@ describe('SemesterScheduleGrid course preview', () => {
     expect(screen.getByText('14:00').className).not.toContain('text-primary')
     expect(screen.getByText('19:00').className).toContain('text-primary')
     expect(props.selection.ref.current?.children).toHaveLength(2)
+    const otherClass = {
+      ...classItem,
+      id: 2,
+      courseId: 2,
+      courseCode: 'MA111',
+      code: 'B',
+    }
+    rerender(
+      <SemesterScheduleGrid
+        {...props}
+        coursePreview={undefined}
+        selectedClasses={[classItem, otherClass]}
+        meetings={[
+          { ...meeting, roomCode: 'CB01' },
+          { ...meeting, id: 2, roomCode: 'CB02' },
+          { ...meeting, id: 3, classId: 2 },
+        ]}
+      />,
+    )
+    const firstBlock = screen.getByTitle('MC102 — Turma A')
+    const secondBlock = screen.getByTitle('MA111 — Turma B')
+    expect(firstBlock.style.left).not.toBe(secondBlock.style.left)
+    expect(firstBlock.textContent).toContain('CB01, CB02')
     rerender(
       <SemesterScheduleGrid
         {...props}

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
-import { buildSemesterPlanningExport } from '@/features/semester-planner/model/semesterPlanningExport'
+import {
+  buildSemesterPlanningExport,
+  defaultExportOptions,
+} from '@/features/semester-planner/model/semesterPlanningExport'
 
 export const exportFixture: SemesterPlanningExportData = {
   name: 'Meu semestre',
@@ -119,7 +122,7 @@ describe('semester planning export', () => {
       ],
     })
     expect(model.days.map(([day]) => day)).toContain('SUNDAY')
-    expect(model.blocks[0].dayIndex).toBe(5)
+    expect(model.blocks[0].dayIndex).toBe(0)
     expect(model.endHour).toBe(23)
   })
   it('does not report meetings of the same class as a conflict', () => {
@@ -141,4 +144,13 @@ describe('semester planning export', () => {
     expect(model.blocks).toEqual([])
     expect(model.entries.every((item) => !item.meetings.length)).toBe(true)
   })
+})
+
+it('keeps the full academic week only when requested', () => {
+  const model = buildSemesterPlanningExport(exportFixture, {
+    ...defaultExportOptions,
+    fullWeek: true,
+  })
+  expect(model.days).toHaveLength(6)
+  expect(model.blocks[0].dayIndex).toBe(0)
 })

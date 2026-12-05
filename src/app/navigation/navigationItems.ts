@@ -22,6 +22,7 @@ export type NavigationItem = Readonly<{
     | '/planejamentos-de-semestre'
     | '/situacao-do-curso'
     | '/disciplinas'
+    | '/professores'
     | '/cursos'
     | '/perfil'
     | '/pessoas'
@@ -84,6 +85,12 @@ export const navigationGroups: ReadonlyArray<
         to: '/cursos',
         icon: GraduationCap,
         matches: ['/cursos'],
+      },
+      {
+        label: 'Professores',
+        to: '/professores',
+        icon: UserRound,
+        matches: ['/professores'],
       },
       {
         label: 'Disciplinas',

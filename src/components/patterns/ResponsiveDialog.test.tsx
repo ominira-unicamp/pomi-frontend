@@ -92,3 +92,30 @@ function Harness() {
     </ResponsiveDialog>
   )
 }
+
+it.each([true, false])(
+  'keeps an optional action footer outside the scrolling body (desktop=%s)',
+  (desktop) => {
+    mockLayout(desktop)
+    render(
+      <ResponsiveDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Exportação"
+        bodyClassName="export-test-scroll"
+        footer={<button>Baixar PNG</button>}
+      >
+        <p>Prévia</p>
+      </ResponsiveDialog>,
+    )
+    expect(
+      screen.getByText('Prévia').closest('.export-test-scroll'),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('button', { name: 'Baixar PNG' })
+        .closest('.export-test-scroll'),
+    ).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  },
+)

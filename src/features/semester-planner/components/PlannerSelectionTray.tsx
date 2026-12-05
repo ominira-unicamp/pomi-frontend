@@ -13,6 +13,7 @@ import type {
   PrerequisiteResult,
   ReservationResult,
 } from '@/features/semester-planner/model/semesterEligibility'
+import { formatPlanningDuration } from '@/features/semester-planner/model/semesterPlannerView'
 import { SelectedClassesPanel } from '@/features/semester-planner/components/SelectedClassesPanel'
 import { Button } from '@/components/ui/button'
 
@@ -100,7 +101,7 @@ function SummaryItems({ summary }: { summary: SemesterPlannerSummary }) {
   const items = [
     [BookOpen, summary.disciplines, 'disciplinas'],
     [GraduationCap, summary.credits, 'créditos'],
-    [Clock3, formatDuration(summary.weeklyMinutes), 'semanais'],
+    [Clock3, formatPlanningDuration(summary.weeklyMinutes), 'semanais'],
     [AlertTriangle, summary.conflicts, 'conflitos'],
   ] as const
   return (
@@ -117,12 +118,4 @@ function SummaryItems({ summary }: { summary: SemesterPlannerSummary }) {
       ))}
     </span>
   )
-}
-
-function formatDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60)
-  const remainder = minutes % 60
-  return remainder
-    ? `${hours}h${String(remainder).padStart(2, '0')}`
-    : `${hours}h`
 }

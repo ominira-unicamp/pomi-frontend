@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TaxonomiaRouteImport } from './routes/taxonomia'
 import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as SituacaoDoCursoRouteImport } from './routes/situacao-do-curso'
+import { Route as ProfessoresRouteImport } from './routes/professores'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as PlanejamentosDeCurriculoRouteImport } from './routes/planejamentos-de-curriculo'
 import { Route as PessoasRouteImport } from './routes/pessoas'
@@ -28,6 +29,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DesignSystemRouteImport } from './routes/[_]design-system'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TaxonomiaIndexRouteImport } from './routes/taxonomia.index'
+import { Route as ProfessoresIndexRouteImport } from './routes/professores.index'
 import { Route as PlanejamentosDeSemestreIndexRouteImport } from './routes/planejamentos-de-semestre.index'
 import { Route as PlanejamentosDeCurriculoIndexRouteImport } from './routes/planejamentos-de-curriculo.index'
 import { Route as PerfilIndexRouteImport } from './routes/perfil.index'
@@ -37,6 +39,7 @@ import { Route as EventosIndexRouteImport } from './routes/eventos.index'
 import { Route as DisciplinasIndexRouteImport } from './routes/disciplinas.index'
 import { Route as CursosIndexRouteImport } from './routes/cursos.index'
 import { Route as TaxonomiaOrganizarRouteImport } from './routes/taxonomia.organizar'
+import { Route as ProfessoresProfessorIdRouteImport } from './routes/professores.$professorId'
 import { Route as PlanejamentosDeSemestreNovoRouteImport } from './routes/planejamentos-de-semestre.novo'
 import { Route as PlanejamentosDeSemestrePlanejamentoIdRouteImport } from './routes/planejamentos-de-semestre.$planejamentoId'
 import { Route as PlanejamentosDeCurriculoNovoRouteImport } from './routes/planejamentos-de-curriculo.novo'
@@ -82,6 +85,11 @@ const SobreRoute = SobreRouteImport.update({
 const SituacaoDoCursoRoute = SituacaoDoCursoRouteImport.update({
   id: '/situacao-do-curso',
   path: '/situacao-do-curso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessoresRoute = ProfessoresRouteImport.update({
+  id: '/professores',
+  path: '/professores',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
@@ -165,6 +173,11 @@ const TaxonomiaIndexRoute = TaxonomiaIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TaxonomiaRoute,
 } as any)
+const ProfessoresIndexRoute = ProfessoresIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProfessoresRoute,
+} as any)
 const PlanejamentosDeSemestreIndexRoute =
   PlanejamentosDeSemestreIndexRouteImport.update({
     id: '/planejamentos-de-semestre/',
@@ -211,6 +224,11 @@ const TaxonomiaOrganizarRoute = TaxonomiaOrganizarRouteImport.update({
   id: '/organizar',
   path: '/organizar',
   getParentRoute: () => TaxonomiaRoute,
+} as any)
+const ProfessoresProfessorIdRoute = ProfessoresProfessorIdRouteImport.update({
+  id: '/$professorId',
+  path: '/$professorId',
+  getParentRoute: () => ProfessoresRoute,
 } as any)
 const PlanejamentosDeSemestreNovoRoute =
   PlanejamentosDeSemestreNovoRouteImport.update({
@@ -403,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/pessoas': typeof PessoasRoute
   '/planejamentos-de-curriculo': typeof PlanejamentosDeCurriculoRouteWithChildren
   '/privacidade': typeof PrivacidadeRoute
+  '/professores': typeof ProfessoresRouteWithChildren
   '/situacao-do-curso': typeof SituacaoDoCursoRoute
   '/sobre': typeof SobreRoute
   '/taxonomia': typeof TaxonomiaRouteWithChildren
@@ -421,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/planejamentos-de-curriculo/novo': typeof PlanejamentosDeCurriculoNovoRoute
   '/planejamentos-de-semestre/$planejamentoId': typeof PlanejamentosDeSemestrePlanejamentoIdRoute
   '/planejamentos-de-semestre/novo': typeof PlanejamentosDeSemestreNovoRoute
+  '/professores/$professorId': typeof ProfessoresProfessorIdRoute
   '/taxonomia/organizar': typeof TaxonomiaOrganizarRoute
   '/cursos/': typeof CursosIndexRoute
   '/disciplinas/': typeof DisciplinasIndexRoute
@@ -430,6 +450,7 @@ export interface FileRoutesByFullPath {
   '/perfil/': typeof PerfilIndexRoute
   '/planejamentos-de-curriculo/': typeof PlanejamentosDeCurriculoIndexRoute
   '/planejamentos-de-semestre': typeof PlanejamentosDeSemestreIndexRoute
+  '/professores/': typeof ProfessoresIndexRoute
   '/taxonomia/': typeof TaxonomiaIndexRoute
   '/grupos/$groupId/gerenciar': typeof GruposGroupIdGerenciarRouteWithChildren
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
@@ -474,6 +495,7 @@ export interface FileRoutesByTo {
   '/planejamentos-de-curriculo/novo': typeof PlanejamentosDeCurriculoNovoRoute
   '/planejamentos-de-semestre/$planejamentoId': typeof PlanejamentosDeSemestrePlanejamentoIdRoute
   '/planejamentos-de-semestre/novo': typeof PlanejamentosDeSemestreNovoRoute
+  '/professores/$professorId': typeof ProfessoresProfessorIdRoute
   '/taxonomia/organizar': typeof TaxonomiaOrganizarRoute
   '/cursos': typeof CursosIndexRoute
   '/disciplinas': typeof DisciplinasIndexRoute
@@ -483,6 +505,7 @@ export interface FileRoutesByTo {
   '/perfil': typeof PerfilIndexRoute
   '/planejamentos-de-curriculo': typeof PlanejamentosDeCurriculoIndexRoute
   '/planejamentos-de-semestre': typeof PlanejamentosDeSemestreIndexRoute
+  '/professores': typeof ProfessoresIndexRoute
   '/taxonomia': typeof TaxonomiaIndexRoute
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
   '/taxonomia/tags/$tagId': typeof TaxonomiaTagsTagIdRoute
@@ -517,6 +540,7 @@ export interface FileRoutesById {
   '/pessoas': typeof PessoasRoute
   '/planejamentos-de-curriculo': typeof PlanejamentosDeCurriculoRouteWithChildren
   '/privacidade': typeof PrivacidadeRoute
+  '/professores': typeof ProfessoresRouteWithChildren
   '/situacao-do-curso': typeof SituacaoDoCursoRoute
   '/sobre': typeof SobreRoute
   '/taxonomia': typeof TaxonomiaRouteWithChildren
@@ -535,6 +559,7 @@ export interface FileRoutesById {
   '/planejamentos-de-curriculo/novo': typeof PlanejamentosDeCurriculoNovoRoute
   '/planejamentos-de-semestre/$planejamentoId': typeof PlanejamentosDeSemestrePlanejamentoIdRoute
   '/planejamentos-de-semestre/novo': typeof PlanejamentosDeSemestreNovoRoute
+  '/professores/$professorId': typeof ProfessoresProfessorIdRoute
   '/taxonomia/organizar': typeof TaxonomiaOrganizarRoute
   '/cursos/': typeof CursosIndexRoute
   '/disciplinas/': typeof DisciplinasIndexRoute
@@ -544,6 +569,7 @@ export interface FileRoutesById {
   '/perfil/': typeof PerfilIndexRoute
   '/planejamentos-de-curriculo/': typeof PlanejamentosDeCurriculoIndexRoute
   '/planejamentos-de-semestre/': typeof PlanejamentosDeSemestreIndexRoute
+  '/professores/': typeof ProfessoresIndexRoute
   '/taxonomia/': typeof TaxonomiaIndexRoute
   '/grupos/$groupId_/gerenciar': typeof GruposGroupIdGerenciarRouteWithChildren
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
@@ -580,6 +606,7 @@ export interface FileRouteTypes {
     | '/pessoas'
     | '/planejamentos-de-curriculo'
     | '/privacidade'
+    | '/professores'
     | '/situacao-do-curso'
     | '/sobre'
     | '/taxonomia'
@@ -598,6 +625,7 @@ export interface FileRouteTypes {
     | '/planejamentos-de-curriculo/novo'
     | '/planejamentos-de-semestre/$planejamentoId'
     | '/planejamentos-de-semestre/novo'
+    | '/professores/$professorId'
     | '/taxonomia/organizar'
     | '/cursos/'
     | '/disciplinas/'
@@ -607,6 +635,7 @@ export interface FileRouteTypes {
     | '/perfil/'
     | '/planejamentos-de-curriculo/'
     | '/planejamentos-de-semestre'
+    | '/professores/'
     | '/taxonomia/'
     | '/grupos/$groupId/gerenciar'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
@@ -651,6 +680,7 @@ export interface FileRouteTypes {
     | '/planejamentos-de-curriculo/novo'
     | '/planejamentos-de-semestre/$planejamentoId'
     | '/planejamentos-de-semestre/novo'
+    | '/professores/$professorId'
     | '/taxonomia/organizar'
     | '/cursos'
     | '/disciplinas'
@@ -660,6 +690,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/planejamentos-de-curriculo'
     | '/planejamentos-de-semestre'
+    | '/professores'
     | '/taxonomia'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
     | '/taxonomia/tags/$tagId'
@@ -693,6 +724,7 @@ export interface FileRouteTypes {
     | '/pessoas'
     | '/planejamentos-de-curriculo'
     | '/privacidade'
+    | '/professores'
     | '/situacao-do-curso'
     | '/sobre'
     | '/taxonomia'
@@ -711,6 +743,7 @@ export interface FileRouteTypes {
     | '/planejamentos-de-curriculo/novo'
     | '/planejamentos-de-semestre/$planejamentoId'
     | '/planejamentos-de-semestre/novo'
+    | '/professores/$professorId'
     | '/taxonomia/organizar'
     | '/cursos/'
     | '/disciplinas/'
@@ -720,6 +753,7 @@ export interface FileRouteTypes {
     | '/perfil/'
     | '/planejamentos-de-curriculo/'
     | '/planejamentos-de-semestre/'
+    | '/professores/'
     | '/taxonomia/'
     | '/grupos/$groupId_/gerenciar'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
@@ -755,6 +789,7 @@ export interface RootRouteChildren {
   PessoasRoute: typeof PessoasRoute
   PlanejamentosDeCurriculoRoute: typeof PlanejamentosDeCurriculoRouteWithChildren
   PrivacidadeRoute: typeof PrivacidadeRoute
+  ProfessoresRoute: typeof ProfessoresRouteWithChildren
   SituacaoDoCursoRoute: typeof SituacaoDoCursoRoute
   SobreRoute: typeof SobreRoute
   TaxonomiaRoute: typeof TaxonomiaRouteWithChildren
@@ -787,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/situacao-do-curso'
       fullPath: '/situacao-do-curso'
       preLoaderRoute: typeof SituacaoDoCursoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professores': {
+      id: '/professores'
+      path: '/professores'
+      fullPath: '/professores'
+      preLoaderRoute: typeof ProfessoresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacidade': {
@@ -901,6 +943,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TaxonomiaIndexRouteImport
       parentRoute: typeof TaxonomiaRoute
     }
+    '/professores/': {
+      id: '/professores/'
+      path: '/'
+      fullPath: '/professores/'
+      preLoaderRoute: typeof ProfessoresIndexRouteImport
+      parentRoute: typeof ProfessoresRoute
+    }
     '/planejamentos-de-semestre/': {
       id: '/planejamentos-de-semestre/'
       path: '/planejamentos-de-semestre'
@@ -963,6 +1012,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/taxonomia/organizar'
       preLoaderRoute: typeof TaxonomiaOrganizarRouteImport
       parentRoute: typeof TaxonomiaRoute
+    }
+    '/professores/$professorId': {
+      id: '/professores/$professorId'
+      path: '/$professorId'
+      fullPath: '/professores/$professorId'
+      preLoaderRoute: typeof ProfessoresProfessorIdRouteImport
+      parentRoute: typeof ProfessoresRoute
     }
     '/planejamentos-de-semestre/novo': {
       id: '/planejamentos-de-semestre/novo'
@@ -1345,6 +1401,20 @@ const PlanejamentosDeCurriculoRouteWithChildren =
     PlanejamentosDeCurriculoRouteChildren,
   )
 
+interface ProfessoresRouteChildren {
+  ProfessoresProfessorIdRoute: typeof ProfessoresProfessorIdRoute
+  ProfessoresIndexRoute: typeof ProfessoresIndexRoute
+}
+
+const ProfessoresRouteChildren: ProfessoresRouteChildren = {
+  ProfessoresProfessorIdRoute: ProfessoresProfessorIdRoute,
+  ProfessoresIndexRoute: ProfessoresIndexRoute,
+}
+
+const ProfessoresRouteWithChildren = ProfessoresRoute._addFileChildren(
+  ProfessoresRouteChildren,
+)
+
 interface TaxonomiaRouteChildren {
   TaxonomiaOrganizarRoute: typeof TaxonomiaOrganizarRoute
   TaxonomiaIndexRoute: typeof TaxonomiaIndexRoute
@@ -1377,6 +1447,7 @@ const rootRouteChildren: RootRouteChildren = {
   PessoasRoute: PessoasRoute,
   PlanejamentosDeCurriculoRoute: PlanejamentosDeCurriculoRouteWithChildren,
   PrivacidadeRoute: PrivacidadeRoute,
+  ProfessoresRoute: ProfessoresRouteWithChildren,
   SituacaoDoCursoRoute: SituacaoDoCursoRoute,
   SobreRoute: SobreRoute,
   TaxonomiaRoute: TaxonomiaRouteWithChildren,

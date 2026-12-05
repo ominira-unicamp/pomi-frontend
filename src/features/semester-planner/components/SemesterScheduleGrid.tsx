@@ -15,7 +15,12 @@ import type {
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { CoursePreviewInterval } from '@/features/semester-planner/model/courseSchedulePreview'
 import type { TimePeriod } from '@/features/semester-planner/model/classGuideFilters'
+import type { ScheduleLane } from '@/features/semester-planner/model/scheduleBlockLayout'
 import { timePeriodRanges } from '@/features/semester-planner/model/classGuideFilters'
+import {
+  groupClassMeetings,
+  layoutScheduleBlocks,
+} from '@/features/semester-planner/model/scheduleBlockLayout'
 
 const dayNames: Record<(typeof days)[number][0], string> = {
   MONDAY: 'Segunda-feira',
@@ -79,6 +84,8 @@ export function SemesterScheduleGrid({
       group.push(meeting)
       indexed.set(meeting.classId, group)
     }
+    for (const [classId, classMeetings] of indexed)
+      indexed.set(classId, groupClassMeetings(classMeetings))
     return indexed
   }, [meetings])
   const activeSelection = selection.activeSelection
@@ -124,6 +131,16 @@ export function SemesterScheduleGrid({
   const previewMeetings = previewClass
     ? (meetingsByClassId.get(previewClass.id) ?? [])
     : (coursePreview?.meetings ?? [])
+  const laneLayout = layoutScheduleBlocks([
+    ...selectedMeetings.map((meeting) => ({
+      ...meeting,
+      key: `selected-${meeting.id}`,
+    })),
+    ...previewMeetings.map((meeting) => ({
+      ...meeting,
+      key: `preview-${meeting.dayOfWeek}-${meeting.start}-${meeting.end}`,
+    })),
+  ])
   const dayMeetings = selectedClasses
     .flatMap((classItem) =>
       (meetingsByClassId.get(classItem.id) ?? [])
@@ -319,7 +336,7 @@ export function SemesterScheduleGrid({
       <section className="hidden h-[32rem] min-w-0 overflow-auto rounded-lg border-2 border-border bg-card xl:block xl:h-full xl:rounded-none xl:border-0">
         <div className="flex h-full min-w-[37rem] flex-col">
           <div className="grid shrink-0 grid-cols-[3.5rem_repeat(6,minmax(5.5rem,1fr))]">
-            <div className="sticky left-0 z-20 border-b border-border bg-muted/30" />
+            <div className="sticky left-0 z-20 border-b border-border/50 bg-muted/30" />
             {days.map(([day, label]) => (
               <button
                 key={day}
@@ -416,8 +433,8 @@ export function SemesterScheduleGrid({
                     key={`${meeting.dayOfWeek}-${meeting.start}`}
                     code={coursePreview.code}
                     meeting={meeting}
-                    sideBySide={selectedMeetings.some((selected) =>
-                      meetingsOverlap(selected, meeting),
+                    layout={laneLayout.get(
+                      `preview-${meeting.dayOfWeek}-${meeting.start}-${meeting.end}`,
                     )}
                   />
                 ))}
@@ -429,9 +446,7 @@ export function SemesterScheduleGrid({
                     meeting={meeting}
                     course={coursesById.get(classItem.courseId)}
                     hasConflict={conflictingClassIds.has(classItem.id)}
-                    sideBySide={previewMeetings.some((preview) =>
-                      meetingsOverlap(meeting, preview),
-                    )}
+                    layout={laneLayout.get(`selected-${meeting.id}`)}
                     onClick={() => onSelectedClassClick(classItem.id)}
                   />
                 )),
@@ -444,8 +459,8 @@ export function SemesterScheduleGrid({
                       classItem={previewClass}
                       meeting={meeting}
                       preview
-                      sideBySide={selectedMeetings.some((selected) =>
-                        meetingsOverlap(selected, meeting),
+                      layout={laneLayout.get(
+                        `preview-${meeting.dayOfWeek}-${meeting.start}-${meeting.end}`,
                       )}
                     />
                   ),
@@ -461,11 +476,11 @@ export function SemesterScheduleGrid({
 function CoursePreviewBlock({
   code,
   meeting,
-  sideBySide,
+  layout,
 }: {
   code: string
   meeting: CoursePreviewInterval
-  sideBySide: boolean
+  layout?: ScheduleLane
 }) {
   const dayIndex = days.findIndex(([day]) => day === meeting.dayOfWeek)
   if (dayIndex < 0) return null
@@ -474,10 +489,7 @@ function CoursePreviewBlock({
       aria-label={`Horários possíveis de ${code}: turmas ${meeting.classCodes.join(', ')}`}
       className="pointer-events-none absolute z-20 overflow-hidden rounded border-2 border-dashed border-primary bg-primary/10 p-1 text-left text-[11px] font-bold opacity-45"
       style={{
-        left: `calc(3.5rem + ${dayIndex} * (100% - 3.5rem) / 6 + ${sideBySide ? '(100% - 3.5rem) / 12 + 1px' : '3px'})`,
-        width: sideBySide
-          ? 'calc((100% - 3.5rem) / 12 - 4px)'
-          : 'calc((100% - 3.5rem) / 6 - 6px)',
+        ...laneStyle(dayIndex, layout),
         top: `${((minutes(meeting.start) - startHour * 60) / ((endHour - startHour) * 60)) * 100}%`,
         height: `${((minutes(meeting.end) - minutes(meeting.start)) / ((endHour - startHour) * 60)) * 100}%`,
       }}
@@ -493,7 +505,7 @@ function ScheduleClassBlock({
   course,
   hasConflict = false,
   preview = false,
-  sideBySide = false,
+  layout,
   onClick,
 }: {
   classItem: SemesterClass
@@ -501,7 +513,7 @@ function ScheduleClassBlock({
   course?: SemesterCourse
   hasConflict?: boolean
   preview?: boolean
-  sideBySide?: boolean
+  layout?: ScheduleLane
   onClick?: () => void
 }) {
   const dayIndex = days.findIndex(([day]) => day === meeting.dayOfWeek)
@@ -514,10 +526,7 @@ function ScheduleClassBlock({
     100
   const className = `absolute overflow-hidden rounded-md border border-primary bg-primary/10 px-1.5 py-1 text-left text-[11px] font-bold ${preview ? 'pointer-events-none z-20 border-dashed opacity-45' : `z-10 shadow-sm ${hasConflict ? 'ring-2 ring-destructive' : ''}`}`
   const style = {
-    left: `calc(3.5rem + ${dayIndex} * (100% - 3.5rem) / 6 + ${preview && sideBySide ? '(100% - 3.5rem) / 12 + 1px' : '3px'})`,
-    width: sideBySide
-      ? 'calc((100% - 3.5rem) / 12 - 4px)'
-      : 'calc((100% - 3.5rem) / 6 - 6px)',
+    ...laneStyle(dayIndex, layout),
     top: `${top}%`,
     height: `${height}%`,
   }
@@ -545,13 +554,10 @@ function ScheduleClassBlock({
   )
 }
 
-function meetingsOverlap(
-  a: Pick<ClassMeeting, 'dayOfWeek' | 'start' | 'end'>,
-  b: Pick<ClassMeeting, 'dayOfWeek' | 'start' | 'end'>,
-) {
-  return (
-    a.dayOfWeek === b.dayOfWeek &&
-    minutes(a.start) < minutes(b.end) &&
-    minutes(b.start) < minutes(a.end)
-  )
+function laneStyle(dayIndex: number, layout?: ScheduleLane) {
+  const { lane, count } = layout ?? { lane: 0, count: 1 }
+  return {
+    left: `calc(3.5rem + (${dayIndex} + ${lane / count}) * (100% - 3.5rem) / 6 + 3px)`,
+    width: `calc((100% - 3.5rem) / ${6 * count} - 6px)`,
+  }
 }
