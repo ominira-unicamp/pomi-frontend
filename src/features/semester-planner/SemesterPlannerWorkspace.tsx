@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import { LayoutGrid, Table2 } from 'lucide-react'
+import { LayoutGrid, Table2, Trash2 } from 'lucide-react'
 import {
   scheduleDays as days,
   matchesGuideCourse,
@@ -22,7 +22,7 @@ import type {
 } from '@pomi/planner-domain/semester'
 
 import type { useSemesterPlanner } from './useSemesterPlanner'
-import type { ComponentProps, FocusEvent } from 'react'
+import type { ComponentProps, FocusEvent, ReactNode } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -223,6 +223,7 @@ export function SemesterPlannerWorkspace({
 }) {
   const desktopLayout = useDesktopLayout()
   const [previewStore] = useState(createPreviewStore)
+  const [manualCoursePrefix, setManualCoursePrefix] = useState<string>()
   const {
     studyPeriodId,
     studyPeriodLocked,
@@ -421,6 +422,51 @@ export function SemesterPlannerWorkspace({
   const selectedCourseDetails = selectedCourseDetailsId
     ? courseById.get(selectedCourseDetailsId)
     : undefined
+  const visibleProgramBlocks = selectedProgramBlocks
+    .map((group) => ({
+      ...group,
+      mandatoryCourses: group.blocks.mandatory.flatMap((requirement) => {
+        const course =
+          requirement.selector.type === 'specificCourse'
+            ? courseById.get(Number(requirement.selector.courseId))
+            : undefined
+        return course &&
+          !manualCourseIdSet.has(course.id) &&
+          !suggestionCourseIds.has(course.id) &&
+          disciplineMatchesFilters(course)
+          ? [course]
+          : []
+      }),
+      missingRequirements: group.blocks.mandatory.filter(
+        (requirement) =>
+          requirement.selector.type !== 'specificCourse' ||
+          !courseById.has(Number(requirement.selector.courseId)),
+      ),
+      electives: group.blocks.electives
+        .map((requirement, index) => ({
+          requirement,
+          index,
+          broadSelectors: requirement.eligibleCourses.filter(
+            (selector) => selector.type !== 'specificCourse',
+          ),
+          courses: coursesForElectiveRequirement({
+            ...requirement,
+            eligibleCourses: requirement.eligibleCourses.filter(
+              (selector) => selector.type === 'specificCourse',
+            ),
+          }),
+        }))
+        .filter(
+          (elective) =>
+            elective.courses.length > 0 || elective.broadSelectors.length > 0,
+        ),
+    }))
+    .filter(
+      (group) =>
+        group.mandatoryCourses.length > 0 ||
+        group.missingRequirements.length > 0 ||
+        group.electives.length > 0,
+    )
   const courseDetailsCatalogYear =
     query.data.studyPeriods.find((period) => period.id === studyPeriodId)
       ?.year ??
@@ -702,8 +748,10 @@ export function SemesterPlannerWorkspace({
   })
   const renderDisciplineCollection = (
     courses: ReadonlyArray<SemesterCourse>,
+    extra?: (table: boolean) => ReactNode,
+    manual = false,
   ) => {
-    if (!courses.length) return null
+    if (!courses.length && !extra) return null
 
     if (!desktopLayout || disciplineView === 'cards') {
       return (
@@ -712,8 +760,9 @@ export function SemesterPlannerWorkspace({
             <div
               key={course.id}
               {...coursePreviewHandlers(course.id)}
-              className={`rounded-md border-2 border-border px-2 py-2 text-xs sm:rounded ${courseColor()}`}
+              className={`relative rounded-md border-2 border-border px-2 py-2 text-xs sm:rounded ${courseColor()}`}
             >
+              {manual && renderRemoveManualCourse(course)}
               <button
                 type="button"
                 className="pomi-focus block rounded-sm font-black text-primary hover:text-primary/80"
@@ -743,239 +792,131 @@ export function SemesterPlannerWorkspace({
               />
             </div>
           ))}
+          {extra?.(false)}
         </div>
       )
     }
 
     return (
-      <div className="-mx-3 w-[calc(100%+1.5rem)] overflow-x-auto border-y border-border">
-        <table className="w-full min-w-[34rem] table-fixed border-collapse text-left text-xs">
-          <colgroup>
-            <col className="w-16" />
-            <col />
-            <col className="w-16" />
-            <col className="w-28" />
-            <col className="w-24" />
-          </colgroup>
-          <thead className="bg-muted/60 text-muted-foreground">
-            <tr>
-              <th className="px-2 py-1.5 font-bold">Código</th>
-              <th className="px-2 py-1.5 font-bold">Disciplina</th>
-              <th className="px-2 py-1.5 font-bold">Créditos</th>
-              <th className="px-2 py-1.5 font-bold">Adicionar</th>
-              <th className="px-2 py-1.5 text-center font-bold">Ação</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {courses.map((course) => (
-              <tr
-                key={course.id}
-                className="hover:bg-muted/40"
-                {...coursePreviewHandlers(course.id)}
-              >
-                <td className="px-2 py-2 font-black whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="pomi-focus rounded-sm text-primary hover:text-primary/80"
-                    onClick={() => showCourseDetails(course.id)}
-                  >
-                    {course.code}
-                  </button>
-                </td>
-                <td className="min-w-0 px-2 py-2 text-muted-foreground">
-                  <span className="block truncate" title={course.name}>
-                    {course.name}
-                  </span>
-                  <SemesterPrerequisiteDetails
-                    result={eligibility.prerequisites.get(course.id)}
-                  />
-                  {classAvailabilityStatus(course.id) && (
-                    <span className="block truncate font-semibold">
-                      {classAvailabilityStatus(course.id)}
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2 whitespace-nowrap">
-                  {course.credits}
-                </td>
-                <td className="p-0">
-                  <ClassPicker
-                    courseCode={course.code}
-                    onPreview={(id) => previewStore.set('classId', id)}
-                    classes={classesByCourse.get(course.id) ?? []}
-                    selectedId={document.classIds.find(
-                      (id) => classById.get(id)?.courseId === course.id,
-                    )}
-                    disabled={!offersEditable}
-                    onSelect={(classId) =>
-                      dispatch({
-                        type: document.classIds.some(
-                          (id) => classById.get(id)?.courseId === course.id,
-                        )
-                          ? 'replaceClass'
-                          : 'addClass',
-                        classId,
-                      })
-                    }
-                  />
-                </td>
-                <td className="px-2 py-1 text-center">
-                  <Button
-                    size="sm"
-                    variant="default"
-                    onClick={() => showCourseClasses(course.id)}
-                  >
-                    Turmas
-                  </Button>
-                </td>
+      <div>
+        <div className="w-full overflow-x-auto xl:-mx-3 xl:w-[calc(100%+1.5rem)]">
+          <table className="w-full min-w-[34rem] table-fixed border-collapse text-left text-xs">
+            <colgroup>
+              <col className="w-16" />
+              <col />
+              <col className="w-16" />
+              <col className="w-28" />
+              <col className="w-24" />
+            </colgroup>
+            <thead className="bg-muted/60 text-muted-foreground">
+              <tr>
+                <th className="px-2 py-1.5 font-bold">Código</th>
+                <th className="px-2 py-1.5 font-bold">Disciplina</th>
+                <th className="px-2 py-1.5 font-bold">Créditos</th>
+                <th className="px-2 py-1.5 font-bold">Adicionar</th>
+                <th className="px-2 py-1.5 text-center font-bold">Ação</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {courses.map((course) => (
+                <tr
+                  key={course.id}
+                  className="hover:bg-muted/40"
+                  {...coursePreviewHandlers(course.id)}
+                >
+                  <td className="px-2 py-2 font-black whitespace-nowrap">
+                    <button
+                      type="button"
+                      className="pomi-focus rounded-sm text-primary hover:text-primary/80"
+                      onClick={() => showCourseDetails(course.id)}
+                    >
+                      {course.code}
+                    </button>
+                  </td>
+                  <td className="min-w-0 px-2 py-2 text-muted-foreground">
+                    <span className="block truncate" title={course.name}>
+                      {course.name}
+                    </span>
+                    <SemesterPrerequisiteDetails
+                      result={eligibility.prerequisites.get(course.id)}
+                    />
+                    {classAvailabilityStatus(course.id) && (
+                      <span className="block truncate font-semibold">
+                        {classAvailabilityStatus(course.id)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2 whitespace-nowrap">
+                    {course.credits}
+                  </td>
+                  <td className="p-0">
+                    <ClassPicker
+                      courseCode={course.code}
+                      onPreview={(id) => previewStore.set('classId', id)}
+                      classes={classesByCourse.get(course.id) ?? []}
+                      selectedId={document.classIds.find(
+                        (id) => classById.get(id)?.courseId === course.id,
+                      )}
+                      disabled={!offersEditable}
+                      onSelect={(classId) =>
+                        dispatch({
+                          type: document.classIds.some(
+                            (id) => classById.get(id)?.courseId === course.id,
+                          )
+                            ? 'replaceClass'
+                            : 'addClass',
+                          classId,
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-2 py-1 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        className={manual ? 'px-2' : undefined}
+                        onClick={() => showCourseClasses(course.id)}
+                      >
+                        Turmas
+                      </Button>
+                      {manual && renderRemoveManualCourse(course, true)}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {extra?.(true)}
+            </tbody>
+          </table>
+        </div>
       </div>
     )
   }
-  const renderManualDiscipline = (course: SemesterCourse) => (
-    <div
-      key={`manual-${course.id}`}
-      {...coursePreviewHandlers(course.id)}
-      className="flex items-center rounded-md border-2 border-border sm:rounded sm:border-strong-border"
+  const renderRemoveManualCourse = (course: SemesterCourse, table = false) => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={`${table ? 'size-7 shrink-0' : 'absolute top-1 right-1 size-6'} text-destructive`}
+      aria-label={`Remover ${course.code} das disciplinas manuais`}
+      title="Remover disciplina do guia"
+      disabled={!offersEditable}
+      onClick={() => {
+        updateGuide(
+          guideWith({
+            manualCourseIds: document.guide.manualCourseIds.filter(
+              (courseId) => courseId !== course.id,
+            ),
+          }),
+        )
+      }}
     >
-      <div className={`rounded-l px-2 py-1 text-xs ${courseColor()}`}>
-        <button
-          type="button"
-          className="pomi-focus block rounded-sm font-black text-primary hover:text-primary/80"
-          onClick={() => showCourseDetails(course.id)}
-        >
-          {course.code}
-        </button>
-        <button
-          type="button"
-          className="block text-left font-semibold text-muted-foreground"
-          title={`${course.name} · ${course.credits} créditos`}
-          onClick={() => showCourseClasses(course.id)}
-        >
-          <span className="block">Ver turmas</span>
-          {classAvailabilityStatus(course.id) && (
-            <span className="block">{classAvailabilityStatus(course.id)}</span>
-          )}
-        </button>
-        <SemesterPrerequisiteDetails
-          result={eligibility.prerequisites.get(course.id)}
-        />
-      </div>
-      <button
-        type="button"
-        className="self-stretch border-l-2 border-border px-2 py-1 text-xs font-black text-destructive hover:bg-destructive/10 sm:border-strong-border"
-        aria-label={`Remover ${course.code} das disciplinas manuais`}
-        onClick={() => {
-          const nextManualCourseIds = document.guide.manualCourseIds.filter(
-            (courseId) => courseId !== course.id,
-          )
-          updateGuide(guideWith({ manualCourseIds: nextManualCourseIds }))
-        }}
-      >
-        Remover
-      </button>
-    </div>
+      <Trash2 aria-hidden="true" className="size-3.5" />
+    </Button>
   )
   const renderManualDisciplineCollection = (
     courses: ReadonlyArray<SemesterCourse>,
-  ) => {
-    if (!desktopLayout || disciplineView === 'cards') {
-      return (
-        <div className="flex flex-wrap gap-2">
-          {courses.map(renderManualDiscipline)}
-        </div>
-      )
-    }
-
-    return (
-      <div className="-mx-3 w-[calc(100%+1.5rem)] overflow-hidden border-y border-border">
-        <table className="w-full table-fixed border-collapse text-left text-xs">
-          <colgroup>
-            <col className="w-16" />
-            <col />
-            <col className="w-14" />
-            <col className="w-28" />
-          </colgroup>
-          <thead className="bg-muted/60 text-muted-foreground">
-            <tr>
-              <th className="px-2 py-1.5 font-bold">Código</th>
-              <th className="px-2 py-1.5 font-bold">Disciplina</th>
-              <th className="px-2 py-1.5 font-bold">Créditos</th>
-              <th className="px-2 py-1.5 text-right font-bold">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {courses.map((course) => (
-              <tr
-                key={course.id}
-                className="hover:bg-muted/40"
-                {...coursePreviewHandlers(course.id)}
-              >
-                <td className="px-2 py-2 font-black whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="pomi-focus rounded-sm text-primary hover:text-primary/80"
-                    onClick={() => showCourseDetails(course.id)}
-                  >
-                    {course.code}
-                  </button>
-                </td>
-                <td className="min-w-0 px-2 py-2 text-muted-foreground">
-                  <span className="block truncate" title={course.name}>
-                    {course.name}
-                  </span>
-                  <SemesterPrerequisiteDetails
-                    result={eligibility.prerequisites.get(course.id)}
-                  />
-                  {classAvailabilityStatus(course.id) && (
-                    <span className="block truncate font-semibold">
-                      {classAvailabilityStatus(course.id)}
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2 whitespace-nowrap">
-                  {course.credits}
-                </td>
-                <td className="px-1 py-1 text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Button
-                      className="h-7 px-1.5"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => showCourseClasses(course.id)}
-                    >
-                      Turmas
-                    </Button>
-                    <Button
-                      className="h-7 px-1.5 text-destructive"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Remover ${course.code} das disciplinas manuais`}
-                      onClick={() => {
-                        updateGuide(
-                          guideWith({
-                            manualCourseIds:
-                              document.guide.manualCourseIds.filter(
-                                (courseId) => courseId !== course.id,
-                              ),
-                          }),
-                        )
-                      }}
-                    >
-                      Remover
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
+  ) => renderDisciplineCollection(courses, undefined, true)
   function showCourseAlternatives(courseId: number) {
     previewStore.clear()
     updateFilters({ courseId: String(courseId) })
@@ -1334,9 +1275,13 @@ export function SemesterPlannerWorkspace({
               </ResponsiveDialog>
               <CourseSearchDialog
                 open={manualCourseDialogOpen}
-                onOpenChange={setManualCourseDialogOpen}
+                onOpenChange={(open) => {
+                  setManualCourseDialogOpen(open)
+                  if (!open) setManualCoursePrefix(undefined)
+                }}
                 courses={[...courseById.values()]}
                 excludedCourseIds={new Set(manualCourseIds)}
+                initialPrefix={manualCoursePrefix}
                 title="Adicionar disciplina ao guia"
                 description="Escolha uma disciplina para adicionar ao guia."
                 searchLabel="Buscar disciplina para o guia"
@@ -1683,72 +1628,113 @@ export function SemesterPlannerWorkspace({
                         )}
                       </section>
                     ))}
-                    {selectedProgramBlocks.map((group) => (
-                      <section key={group.title} className="space-y-2">
+                    {visibleProgramBlocks.map((group) => (
+                      <section key={group.title} className="space-y-3">
                         <h3 className="text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
                           {group.title}
                         </h3>
-                        {renderDisciplineCollection(
-                          group.blocks.mandatory.flatMap((requirement) => {
-                            const course =
-                              requirement.selector.type === 'specificCourse'
-                                ? courseById.get(
-                                    Number(requirement.selector.courseId),
-                                  )
-                                : undefined
-                            if (
-                              course &&
-                              (manualCourseIdSet.has(course.id) ||
-                                suggestionCourseIds.has(course.id))
+                        {renderDisciplineCollection(group.mandatoryCourses)}
+                        {group.missingRequirements.map((requirement, index) => (
+                          <span
+                            key={`${group.title}-mandatory-${index}`}
+                            className="inline-block rounded border-2 border-muted-foreground/50 px-2 py-1 text-xs font-bold text-muted-foreground"
+                          >
+                            {selectorLabel(requirement.selector)}
+                          </span>
+                        ))}
+                        {group.electives.map(
+                          ({ requirement, index, courses, broadSelectors }) => {
+                            return (
+                              <section
+                                key={`${group.title}-elective-${index}`}
+                                className="space-y-2"
+                              >
+                                <h4 className="text-xs font-black tracking-wide text-muted-foreground uppercase">
+                                  Eletiva: {requirement.requiredCredits}{' '}
+                                  créditos
+                                  {broadSelectors.length
+                                    ? ` · ${broadSelectors.map((selector) => selectorLabel(selector)).join(', ')}`
+                                    : ''}
+                                </h4>
+                                {renderDisciplineCollection(
+                                  courses,
+                                  broadSelectors.length
+                                    ? (table) =>
+                                        broadSelectors.map(
+                                          (selector, selectorIndex) =>
+                                            table ? (
+                                              <tr
+                                                key={`${selectorLabel(selector)}-${selectorIndex}`}
+                                              >
+                                                <td className="px-2 py-2 font-black text-primary">
+                                                  {selector.type === 'prefix'
+                                                    ? selectorLabel(selector)
+                                                    : 'Livre'}
+                                                </td>
+                                                <td className="px-2 py-2 text-muted-foreground">
+                                                  {selector.type === 'prefix'
+                                                    ? 'Escolha uma disciplina deste prefixo'
+                                                    : 'Escolha qualquer disciplina'}
+                                                </td>
+                                                <td className="px-2 py-2 text-muted-foreground">
+                                                  —
+                                                </td>
+                                                <td />
+                                                <td className="px-2 py-2 text-center">
+                                                  <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    aria-label={`Adicionar disciplina · ${selectorLabel(selector)}`}
+                                                    disabled={!offersEditable}
+                                                    onClick={() => {
+                                                      setManualCoursePrefix(
+                                                        selector.type ===
+                                                          'prefix'
+                                                          ? selector.prefix
+                                                          : undefined,
+                                                      )
+                                                      setManualCourseDialogOpen(
+                                                        true,
+                                                      )
+                                                    }}
+                                                  >
+                                                    Escolher
+                                                  </Button>
+                                                </td>
+                                              </tr>
+                                            ) : (
+                                              <button
+                                                key={`${selectorLabel(selector)}-${selectorIndex}`}
+                                                type="button"
+                                                aria-label={`Adicionar disciplina ${selectorLabel(selector)}`}
+                                                disabled={!offersEditable}
+                                                className="pomi-focus min-h-16 rounded-md border-2 border-dashed border-strong-border p-2 text-left text-xs font-bold text-primary hover:bg-accent disabled:opacity-50"
+                                                onClick={() => {
+                                                  setManualCoursePrefix(
+                                                    selector.type === 'prefix'
+                                                      ? selector.prefix
+                                                      : undefined,
+                                                  )
+                                                  setManualCourseDialogOpen(
+                                                    true,
+                                                  )
+                                                }}
+                                              >
+                                                <span className="block">
+                                                  + Adicionar disciplina
+                                                </span>
+                                                <span className="mt-1 block font-normal text-muted-foreground">
+                                                  {selectorLabel(selector)}
+                                                </span>
+                                              </button>
+                                            ),
+                                        )
+                                    : undefined,
+                                )}
+                              </section>
                             )
-                              return []
-                            if (course) {
-                              if (
-                                manualCourseIdSet.has(course.id) ||
-                                !disciplineMatchesFilters(course)
-                              )
-                                return []
-                              return [course]
-                            }
-                            return []
-                          }),
+                          },
                         )}
-                        {group.blocks.mandatory.map((requirement, index) =>
-                          requirement.selector.type !== 'specificCourse' ||
-                          !courseById.has(
-                            Number(requirement.selector.courseId),
-                          ) ? (
-                            <span
-                              key={`${group.title}-mandatory-${index}`}
-                              className="inline-block rounded border-2 border-muted-foreground/50 px-2 py-1 text-xs font-bold text-muted-foreground"
-                            >
-                              {selectorLabel(requirement.selector)}
-                            </span>
-                          ) : null,
-                        )}
-                        {group.blocks.electives.map((requirement, index) => {
-                          const courses =
-                            coursesForElectiveRequirement(requirement)
-                          const broadSelectors =
-                            requirement.eligibleCourses.filter(
-                              (selector) => selector.type !== 'specificCourse',
-                            )
-                          return (
-                            <section
-                              key={`${group.title}-elective-${index}`}
-                              className="space-y-2 border-t border-border pt-2"
-                            >
-                              <h4 className="text-xs font-black tracking-wide text-muted-foreground uppercase">
-                                Eletiva: {requirement.requiredCredits} créditos
-                                {broadSelectors.length
-                                  ? ` · ${broadSelectors.map((selector) => selectorLabel(selector)).join(', ')}`
-                                  : ''}
-                              </h4>
-                              {courses.length > 0 &&
-                                renderDisciplineCollection(courses)}
-                            </section>
-                          )
-                        })}
                       </section>
                     ))}
                     {!selectedProgramBlocks.length &&

@@ -7,7 +7,13 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SemesterPlannerPage } from './SemesterPlannerPage'
 import type { guideFromApi } from '@pomi/planner-domain/semester'
@@ -563,14 +569,27 @@ it('renders suggested semesters before remaining program blocks without includin
             { selector: { type: 'specificCourse', courseId: '1' } },
             { selector: { type: 'specificCourse', courseId: '2' } },
           ],
-          electives: [],
+          electives: [
+            {
+              requiredCredits: 12,
+              eligibleCourses: [{ type: 'specificCourse', courseId: '1' }],
+            },
+          ],
         },
         variants: [
           {
             id: '5',
             name: 'Curso',
             specializationId: null,
-            blocks: { mandatory: [], electives: [] },
+            blocks: {
+              mandatory: [],
+              electives: [
+                {
+                  requiredCredits: 12,
+                  eligibleCourses: [{ type: 'specificCourse', courseId: '1' }],
+                },
+              ],
+            },
           },
         ],
         languages: [],
@@ -594,6 +613,160 @@ it('renders suggested semesters before remaining program blocks without includin
   expect(screen.getAllByText('MC101')).toHaveLength(1)
   expect(screen.getByText('MC102')).toBeTruthy()
   expect(screen.queryByText('MC999')).toBeNull()
+  expect(screen.queryByRole('heading', { name: /Eletiva:/ })).toBeNull()
+  expect(
+    screen.queryByRole('heading', { name: 'Modalidade · Curso' }),
+  ).toBeNull()
+})
+
+it('opens broad elective choices with the appropriate prefix filter', async () => {
+  vi.mocked(window.matchMedia).mockImplementation((media) => ({
+    matches: media.includes('min-width'),
+    media,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+  mocks.guideOverride = {
+    mode: 'PROGRAM',
+    customCurriculumId: null,
+    program: {
+      catalogProgramId: 4,
+      catalogProgramVariantId: 5,
+      languageId: null,
+      suggestionId: null,
+    },
+    manualCourseIds: [],
+  }
+  mocks.catalogData = {
+    courses: [
+      { id: '1', code: 'MC101', name: 'Computação', credits: 4 },
+      { id: '2', code: 'F128', name: 'Física', credits: 4 },
+    ],
+    catalogPrograms: [
+      {
+        id: '4',
+        catalog: { id: '1', year: 2026 },
+        program: { id: '1', code: '1', name: 'Curso' },
+        baseBlocks: {
+          mandatory: [],
+          electives: [
+            {
+              requiredCredits: 4,
+              eligibleCourses: [
+                { type: 'prefix', prefix: 'MC' },
+                { type: 'anyCourse' },
+              ],
+            },
+          ],
+        },
+        variants: [
+          {
+            id: '5',
+            name: 'Curso',
+            specializationId: null,
+            blocks: { mandatory: [], electives: [] },
+          },
+        ],
+        languages: [],
+      },
+    ],
+  }
+  renderSavedPlanner()
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Adicionar disciplina MC---/ }),
+  )
+  let dialog = await screen.findByRole('dialog', {
+    name: 'Adicionar disciplina ao guia',
+  })
+  expect(within(dialog).getByText('MC---')).toBeTruthy()
+  expect(within(dialog).getByText('MC101')).toBeTruthy()
+  expect(within(dialog).queryByText('F128')).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: /Adicionar disciplina Qualquer disciplina/,
+    }),
+  )
+  dialog = await screen.findByRole('dialog', {
+    name: 'Adicionar disciplina ao guia',
+  })
+  expect(within(dialog).getByText('F128')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Visualizar resultados em lista' }),
+  )
+  const rowButton = screen.getByRole('button', {
+    name: /Adicionar disciplina · MC---/,
+  })
+  expect(rowButton.closest('tr')).toBeTruthy()
+  fireEvent.click(rowButton)
+  dialog = await screen.findByRole('dialog', {
+    name: 'Adicionar disciplina ao guia',
+  })
+  expect(within(dialog).getByText('MC---')).toBeTruthy()
+  expect(within(dialog).queryByText('F128')).toBeNull()
+})
+
+it('fills the saved course when its catalog data arrives as the guide opens', async () => {
+  mocks.catalogs = [{ id: 1, year: 2026 }]
+  mocks.guideOverride = {
+    mode: 'PROGRAM',
+    customCurriculumId: null,
+    program: {
+      catalogProgramId: 4,
+      catalogProgramVariantId: 5,
+      languageId: null,
+      suggestionId: null,
+    },
+    manualCourseIds: [],
+  }
+  renderSavedPlanner()
+  await screen.findByRole('heading', { name: 'Meu semestre' })
+  fireEvent.keyDown(screen.getByRole('button', { name: /Opções/ }), {
+    key: 'ArrowDown',
+  })
+  const configure = await screen.findByRole('menuitem', {
+    name: 'Configurar guia',
+  })
+  mocks.catalogData = {
+    courses: [],
+    catalogPrograms: [
+      {
+        id: '4',
+        catalog: { id: '1', year: 2026 },
+        program: { id: '1', code: '1', name: 'Curso' },
+        baseBlocks: { mandatory: [], electives: [] },
+        variants: [
+          {
+            id: '5',
+            code: '1',
+            name: 'Curso',
+            specializationId: null,
+            blocks: { mandatory: [], electives: [] },
+          },
+        ],
+        languages: [],
+      },
+    ],
+  }
+  fireEvent.click(configure)
+  await waitFor(() => {
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', {
+        name: 'Catálogo do curso',
+      }).value,
+    ).toBe('Catálogo 2026')
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: 'Curso do guia' })
+        .value,
+    ).toBe('1 — Curso')
+  })
 })
 
 it('keeps catalog changes staged and restores the saved configuration on cancel', async () => {

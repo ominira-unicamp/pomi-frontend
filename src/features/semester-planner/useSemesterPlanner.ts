@@ -362,14 +362,13 @@ export function useSemesterPlanner({
       Number(suggestion.id) === document.guide.program.suggestionId,
   )
   useEffect(() => {
-    if (guideConfigurationOpen) return
-    if (document.guide.program.catalogProgramId) {
+    if (!programCatalogTouched && document.guide.program.catalogProgramId) {
       const program = anonymousCatalogPrograms.find(
         (item) => Number(item.id) === document.guide.program.catalogProgramId,
       )
       if (program) setProgramCatalogId(String(program.catalog.id))
     }
-  }, [anonymousCatalogPrograms, document.guide, guideConfigurationOpen])
+  }, [anonymousCatalogPrograms, document.guide, programCatalogTouched])
   useEffect(() => {
     setAnonymousSuggestionCourseIds(
       selectedAnonymousSuggestion?.semesters.map((semester) => ({

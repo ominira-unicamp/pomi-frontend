@@ -23,12 +23,7 @@ import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { loadProgramOptions } from '@/catalog/data/curriculumCatalogApi'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
-import {
-  ErrorState,
-  LoadingState,
-  PageContainer,
-  PageHeader,
-} from '@/components/PageLayout'
+import { ErrorState, LoadingState, PageContainer } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InitialAcademicSelectionFields } from '@/planning-drafts/components/InitialAcademicSelectionFields'
@@ -282,210 +277,234 @@ export function SemesterPlanCreationPage() {
       </PageContainer>
     )
   return (
-    <PageContainer>
-      <PageHeader
-        eyebrow="Planejamento acadêmico"
-        title="Novo planejamento de semestre"
-        description="Escolha o período e a referência para o guia de disciplinas."
-      />
+    <PageContainer className="py-6 sm:py-8">
       <form
-        className="space-y-6 rounded-lg border-2 border-strong-border bg-card p-4 sm:p-6"
+        className="mx-auto max-w-3xl space-y-6"
         onSubmit={(event) => {
           event.preventDefault()
           void submit()
         }}
       >
-        {error && (
-          <p role="alert" className="text-sm font-semibold text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="grid gap-5 sm:grid-cols-2">
-          <label className="space-y-2 text-sm font-bold">
-            <span>Nome</span>
-            <Input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="space-y-2 text-sm font-bold">
-            <span>Período letivo</span>
-            <AutocompleteSelect
-              ariaLabel="Período letivo do planejamento"
-              value={studyPeriodId}
-              options={mostRecentStudyPeriodsFirst(
-                staticQuery.data.studyPeriods,
-              ).map((item) => ({
-                value: String(item.id),
-                label: studyPeriodLabel(item),
-              }))}
-              placeholder="Escolha o período"
-              onValueChange={setStudyPeriodId}
-            />
-            <span className="block text-xs font-normal text-muted-foreground">
-              O período ficará fixo após a criação.
-            </span>
-          </label>
-        </div>
-        <fieldset className="space-y-4 border-t border-border pt-5">
-          <legend className="text-sm font-bold">Guia de disciplinas</legend>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant={guideMode === 'program' ? 'default' : 'outline'}
-              aria-pressed={guideMode === 'program'}
-              onClick={() => setGuideMode('program')}
-            >
-              Curso
-            </Button>
-            <Button
-              type="button"
-              variant={
-                guideMode === 'custom_curriculum' ? 'default' : 'outline'
-              }
-              aria-pressed={guideMode === 'custom_curriculum'}
-              disabled={!auth.isAuthenticated}
-              onClick={() => setGuideMode('custom_curriculum')}
-            >
-              Currículo customizado
-            </Button>
-          </div>
-          {!auth.isAuthenticated && (
-            <p className="text-xs text-muted-foreground">
-              Entre na sua conta para usar um currículo salvo.
+        <section className="space-y-6 rounded-md border-2 border-strong-border bg-card p-5 shadow-[4px_4px_0_var(--strong-border)] sm:p-7">
+          <header>
+            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+              Novo planejamento de semestre
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Defina os dados iniciais do planejamento.
+            </p>
+          </header>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              {error}
             </p>
           )}
-          {guideMode === 'program' ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                As disciplinas da sugestão aparecem por semestre. Os blocos do
-                curso complementam o guia com as demais disciplinas.
-              </p>
-              <InitialAcademicSelectionFields
-                programLabel="Curso"
-                staticData={
-                  catalogQuery.data ?? { catalogPrograms: [], courses: [] }
-                }
-                catalogOptions={(catalogListQuery.data ?? [])
-                  .map((item) => ({
+          <div className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="space-y-2 text-sm font-bold">
+                <span>Nome</span>
+                <Input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+              <label className="space-y-2 text-sm font-bold">
+                <span>Período letivo</span>
+                <AutocompleteSelect
+                  ariaLabel="Período letivo do planejamento"
+                  value={studyPeriodId}
+                  options={mostRecentStudyPeriodsFirst(
+                    staticQuery.data.studyPeriods,
+                  ).map((item) => ({
                     value: String(item.id),
-                    label: `Catálogo ${item.year}`,
-                  }))
-                  .sort((a, b) => b.label.localeCompare(a.label))}
-                value={selection}
-                onChange={(next) => {
-                  selectionTouched.current = true
-                  setSelection(next)
-                  setSuggestionId('')
-                }}
-              />
-              {(catalogQuery.isFetching || catalogListQuery.isFetching) && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Carregando cursos…
-                </p>
-              )}
-              {catalogListQuery.isError && (
-                <ErrorState
-                  title="Não foi possível carregar os catálogos"
-                  description="Suas escolhas foram mantidas."
-                  action={{
-                    label: 'Tentar novamente',
-                    onClick: () => void catalogListQuery.refetch(),
+                    label: studyPeriodLabel(item),
+                  }))}
+                  placeholder="Escolha o período"
+                  onValueChange={setStudyPeriodId}
+                />
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              O período letivo ficará fixo após a criação.
+            </p>
+          </div>
+          <fieldset
+            aria-label="Guia de disciplinas"
+            className="space-y-5 border-t border-strong-border/30 pt-5"
+          >
+            <div>
+              <h2 className="text-xl font-extrabold">Guia de disciplinas</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Escolha a referência para organizar suas disciplinas.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Button
+                type="button"
+                aria-label="Curso"
+                aria-pressed={guideMode === 'program'}
+                variant={guideMode === 'program' ? 'default' : 'outline'}
+                className="h-auto items-start justify-start whitespace-normal p-4 text-left"
+                onClick={() => setGuideMode('program')}
+              >
+                <span>
+                  <strong className="block">Curso</strong>
+                  <span className="mt-1 block text-xs font-normal">
+                    Sugestão por semestre e blocos do curso
+                  </span>
+                </span>
+              </Button>
+              <Button
+                type="button"
+                aria-label="Currículo customizado"
+                aria-pressed={guideMode === 'custom_curriculum'}
+                variant={
+                  guideMode === 'custom_curriculum' ? 'default' : 'outline'
+                }
+                className="h-auto items-start justify-start whitespace-normal p-4 text-left"
+                disabled={!auth.isAuthenticated}
+                onClick={() => setGuideMode('custom_curriculum')}
+              >
+                <span>
+                  <strong className="block">Currículo customizado</strong>
+                  <span className="mt-1 block text-xs font-normal">
+                    Disciplinas de um currículo salvo
+                  </span>
+                </span>
+              </Button>
+            </div>
+            {!auth.isAuthenticated && (
+              <p className="text-xs text-muted-foreground">
+                Entre na sua conta para usar um currículo salvo.
+              </p>
+            )}
+            {guideMode === 'program' ? (
+              <div className="space-y-4">
+                <InitialAcademicSelectionFields
+                  programLabel="Curso"
+                  staticData={
+                    catalogQuery.data ?? { catalogPrograms: [], courses: [] }
+                  }
+                  catalogOptions={(catalogListQuery.data ?? [])
+                    .map((item) => ({
+                      value: String(item.id),
+                      label: `Catálogo ${item.year}`,
+                    }))
+                    .sort((a, b) => b.label.localeCompare(a.label))}
+                  value={selection}
+                  onChange={(next) => {
+                    selectionTouched.current = true
+                    setSelection(next)
+                    setSuggestionId('')
                   }}
                 />
-              )}
-              {catalogQuery.isError && (
-                <ErrorState
-                  title="Não foi possível carregar os cursos"
-                  description="Suas escolhas foram mantidas."
-                  action={{
-                    label: 'Tentar novamente',
-                    onClick: () => void catalogQuery.refetch(),
-                  }}
-                />
-              )}
-              {programSelected &&
-                (suggestionsQuery.isError ? (
+                {(catalogQuery.isFetching || catalogListQuery.isFetching) && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Carregando cursos…
+                  </p>
+                )}
+                {catalogListQuery.isError && (
                   <ErrorState
-                    title="Não foi possível carregar as sugestões"
-                    description="Tente novamente antes de criar o planejamento."
+                    title="Não foi possível carregar os catálogos"
+                    description="Suas escolhas foram mantidas."
                     action={{
                       label: 'Tentar novamente',
-                      onClick: () => void suggestionsQuery.refetch(),
+                      onClick: () => void catalogListQuery.refetch(),
                     }}
                   />
-                ) : suggestionsQuery.isFetching ? (
-                  <p role="status">Carregando sugestões…</p>
-                ) : suggestions.length > 0 ? (
+                )}
+                {catalogQuery.isError && (
+                  <ErrorState
+                    title="Não foi possível carregar os cursos"
+                    description="Suas escolhas foram mantidas."
+                    action={{
+                      label: 'Tentar novamente',
+                      onClick: () => void catalogQuery.refetch(),
+                    }}
+                  />
+                )}
+                {programSelected &&
+                  (suggestionsQuery.isError ? (
+                    <ErrorState
+                      title="Não foi possível carregar as sugestões"
+                      description="Tente novamente antes de criar o planejamento."
+                      action={{
+                        label: 'Tentar novamente',
+                        onClick: () => void suggestionsQuery.refetch(),
+                      }}
+                    />
+                  ) : suggestionsQuery.isFetching ? (
+                    <p role="status">Carregando sugestões…</p>
+                  ) : suggestions.length > 0 ? (
+                    <label className="block space-y-2 text-sm font-bold">
+                      <span>Sugestão curricular</span>
+                      <AutocompleteSelect
+                        ariaLabel="Sugestão inicial do guia"
+                        value={suggestionId}
+                        disabled={suggestions.length === 1}
+                        options={suggestions.map((item) => ({
+                          value: item.id,
+                          label: suggestionLabel(item),
+                        }))}
+                        placeholder="Escolha a sugestão"
+                        onValueChange={setSuggestionId}
+                      />
+                    </label>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Esta modalidade não possui sugestão curricular. O guia
+                      mostrará os blocos do curso.
+                    </p>
+                  ))}
+                {!selection.catalogId && (
+                  <p className="text-sm text-muted-foreground">
+                    Você pode começar sem curso e preencher essa configuração no
+                    guia depois.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Você também pode escolher o currículo depois, no guia.
+                </p>
+                {curriculaQuery.isLoading ? (
+                  <LoadingState label="Carregando currículos salvos" />
+                ) : curriculaQuery.isError ? (
+                  <ErrorState
+                    title="Não foi possível carregar seus currículos"
+                    description="Suas escolhas foram mantidas."
+                    action={{
+                      label: 'Tentar novamente',
+                      onClick: () => void curriculaQuery.refetch(),
+                    }}
+                  />
+                ) : (
                   <label className="block space-y-2 text-sm font-bold">
-                    <span>Sugestão curricular</span>
+                    <span>Currículo salvo</span>
                     <AutocompleteSelect
-                      ariaLabel="Sugestão inicial do guia"
-                      value={suggestionId}
-                      disabled={suggestions.length === 1}
-                      options={suggestions.map((item) => ({
-                        value: item.id,
-                        label: suggestionLabel(item),
+                      ariaLabel="Currículo inicial do guia"
+                      value={curriculumId}
+                      options={(curriculaQuery.data ?? []).map((item) => ({
+                        value: String(item.id),
+                        label: item.name,
                       }))}
-                      placeholder="Escolha a sugestão"
-                      onValueChange={setSuggestionId}
+                      placeholder="Escolha o currículo"
+                      onValueChange={setCurriculumId}
                     />
                   </label>
-                ) : (
+                )}
+                {curriculaQuery.isSuccess && !curriculaQuery.data.length && (
                   <p className="text-sm text-muted-foreground">
-                    Esta modalidade não possui sugestão curricular. O guia
-                    mostrará os blocos do curso.
+                    Você ainda não possui currículos salvos. Use o guia por
+                    curso ou crie um planejamento de currículo primeiro.
                   </p>
-                ))}
-              {!selection.catalogId && (
-                <p className="text-sm text-muted-foreground">
-                  Você pode começar sem curso e preencher essa configuração no
-                  guia depois.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Use as disciplinas e os períodos de um currículo que você já
-                salvou. Você também pode escolher o currículo depois, no guia.
-              </p>
-              {curriculaQuery.isLoading ? (
-                <LoadingState label="Carregando currículos salvos" />
-              ) : curriculaQuery.isError ? (
-                <ErrorState
-                  title="Não foi possível carregar seus currículos"
-                  description="Suas escolhas foram mantidas."
-                  action={{
-                    label: 'Tentar novamente',
-                    onClick: () => void curriculaQuery.refetch(),
-                  }}
-                />
-              ) : (
-                <label className="block space-y-2 text-sm font-bold">
-                  <span>Currículo salvo</span>
-                  <AutocompleteSelect
-                    ariaLabel="Currículo inicial do guia"
-                    value={curriculumId}
-                    options={(curriculaQuery.data ?? []).map((item) => ({
-                      value: String(item.id),
-                      label: item.name,
-                    }))}
-                    placeholder="Escolha o currículo"
-                    onValueChange={setCurriculumId}
-                  />
-                </label>
-              )}
-              {curriculaQuery.isSuccess && !curriculaQuery.data.length && (
-                <p className="text-sm text-muted-foreground">
-                  Você ainda não possui currículos salvos. Use o guia por curso
-                  ou crie um planejamento de currículo primeiro.
-                </p>
-              )}
-            </div>
-          )}
-        </fieldset>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+                )}
+              </div>
+            )}
+          </fieldset>
+        </section>
+        <div className="flex flex-wrap justify-between gap-3">
           <Button
             type="button"
             variant="outline"
