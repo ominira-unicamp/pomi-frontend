@@ -22,7 +22,6 @@ vi.mock('@/api/client', () => ({
 const revisions = new Map<string, string>()
 beforeEach(() => {
   vi.resetModules()
-  vi.stubEnv('VITE_DATA_REVISIONS_ENABLED', 'true')
   vi.stubGlobal('indexedDB', undefined)
   revisions.clear()
   sdk.courses

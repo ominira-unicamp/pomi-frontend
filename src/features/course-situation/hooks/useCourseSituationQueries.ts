@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { createCurriculumCatalogDataSource } from '@/catalog/data/curriculumCatalogApi'
 import {
@@ -67,7 +66,7 @@ export function useCourseSituationQueries({
         Number(studyPeriodId),
       ),
     enabled: attemptDialogOpen && Boolean(courseId && studyPeriodId),
-    staleTime: dataRevisionsEnabled ? 0 : 5 * 60_000,
+    staleTime: 0,
   })
   const selectedAttemptPeriod = periodsQuery.data?.find(
     (period) => String(period.id) === studyPeriodId,

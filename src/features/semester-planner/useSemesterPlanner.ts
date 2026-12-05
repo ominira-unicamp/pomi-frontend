@@ -22,10 +22,7 @@ import type {
 import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
 import type { SemesterPlanningVisibility } from '@/features/semester-planner/data/semesterPlanningApi'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
-import {
-  dataRevisionsEnabled,
-  isPublicOffersSessionValidated,
-} from '@/lib/publicDataRevisions'
+import { isPublicOffersSessionValidated } from '@/lib/publicDataRevisions'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -90,14 +87,10 @@ export function useSemesterPlanner({
   const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
   const [guideMode, setGuideMode] = useState<GuideMode>('none')
   const [guideCurriculumId, setGuideCurriculumId] = useState<number | null>()
-  const [guideCurriculumTouched, setGuideCurriculumTouched] = useState(false)
-  const [guideSource, setGuideSource] = useState<'saved' | 'suggestion'>(
-    'suggestion',
-  )
   const [guideConfigurationOpen, setGuideConfigurationOpen] = useState(false)
   const [configurationMode, setConfigurationMode] = useState<
-    'curriculum' | 'program'
-  >('curriculum')
+    'custom_curriculum' | 'program'
+  >('custom_curriculum')
   const [guideTab, setGuideTab] = useState<GuideTab>('disciplines')
   const [disciplineView, setDisciplineView] = useState<DisciplineView>('cards')
   const [manualCourseIds, setManualCourseIds] = useState<ReadonlyArray<number>>(
@@ -126,8 +119,6 @@ export function useSemesterPlanner({
       updateFilters({ days: nextDays, start, end, timePeriods: [] })
     },
   })
-  const [anonymousCatalogId, setAnonymousCatalogId] = useState('')
-  const [anonymousCatalogProgramId, setAnonymousCatalogProgramId] = useState('')
   const [anonymousSuggestionId, setAnonymousSuggestionId] = useState('')
   const [programCatalogId, setProgramCatalogId] = useState('')
   const [programCatalogTouched, setProgramCatalogTouched] = useState(false)
@@ -171,28 +162,14 @@ export function useSemesterPlanner({
     authInitialized: auth.initialized,
     studyPeriodId,
     guideCurriculumId,
-    anonymousCatalogProgramId,
+    anonymousCatalogProgramId: programCatalogProgramId,
     planningId,
     needsCurricula:
-      guideConfigurationOpen && configurationMode === 'curriculum',
-    needsSavedCurriculum: guideMode === 'curriculum' && guideSource === 'saved',
-    needsPrograms:
-      guideConfigurationOpen ||
-      guideMode === 'program' ||
-      (guideMode === 'curriculum' && guideSource === 'suggestion'),
-    programsCatalogId:
-      numericId(
-        (
-          guideConfigurationOpen
-            ? configurationMode === 'program'
-            : guideMode === 'program'
-        )
-          ? programCatalogId
-          : anonymousCatalogId,
-      ) ?? undefined,
-    savedProgramId:
-      numericId(programCatalogProgramId || anonymousCatalogProgramId) ??
-      undefined,
+      guideConfigurationOpen && configurationMode === 'custom_curriculum',
+    needsSavedCurriculum: guideMode === 'custom_curriculum',
+    needsPrograms: guideConfigurationOpen || guideMode === 'program',
+    programsCatalogId: numericId(programCatalogId) ?? undefined,
+    savedProgramId: documentProgramId(initialDocument.guide),
     beforeRefresh: async () => {
       if (flushPending.current && !(await flushPending.current()))
         throw new Error(
@@ -213,26 +190,13 @@ export function useSemesterPlanner({
   flushPending.current = session
     ? () => (session.hasPending() ? session.flush() : Promise.resolve(true))
     : undefined
-  const offersUpdatedAt = query.data?.offersUpdatedAt ?? query.dataUpdatedAt
-  const [freshnessTime, setFreshnessTime] = useState(Date.now())
-  useEffect(() => {
-    if (dataRevisionsEnabled) return
-    const delay = Math.max(0, offersUpdatedAt + 5 * 60_000 - Date.now())
-    const timer = window.setTimeout(
-      () => setFreshnessTime(Date.now()),
-      delay + 10,
-    )
-    return () => window.clearTimeout(timer)
-  }, [offersUpdatedAt])
   const offersEditable =
     !studyPeriodId ||
     Boolean(
       query.data &&
       !query.isFetching &&
       !query.isError &&
-      (dataRevisionsEnabled
-        ? isPublicOffersSessionValidated(studyPeriodId)
-        : offersUpdatedAt + 5 * 60_000 > Math.max(freshnessTime, Date.now())),
+      isPublicOffersSessionValidated(studyPeriodId),
     )
   const document = sessionState?.snapshot?.document ?? initialDocument
   const snapshot = sessionState?.snapshot
@@ -283,25 +247,11 @@ export function useSemesterPlanner({
     if (!studyPeriodId && first) setStudyPeriodId(first.id)
   }, [query.data?.studyPeriods, studyPeriodId])
   useEffect(() => {
-    if (!guideCurriculumTouched) {
-      setGuideCurriculumId(document.curriculumId)
-      if (document.curriculumId) setGuideSource('saved')
-    }
-  }, [document.curriculumId, guideCurriculumTouched])
-  useEffect(() => {
     const guide = document.guide
     setGuideMode(guide.mode)
-    setGuideCurriculumId(guide.curriculum.curriculumId)
-    setGuideSource(guide.curriculum.source ?? 'suggestion')
+    setGuideCurriculumId(guide.customCurriculumId)
     setAnonymousSuggestionId(
-      guide.curriculum.suggestionId
-        ? String(guide.curriculum.suggestionId)
-        : '',
-    )
-    setAnonymousCatalogProgramId(
-      guide.curriculum.suggestionCatalogProgramId
-        ? String(guide.curriculum.suggestionCatalogProgramId)
-        : '',
+      guide.program.suggestionId ? String(guide.program.suggestionId) : '',
     )
     setProgramCatalogProgramId(
       guide.program.catalogProgramId
@@ -320,13 +270,18 @@ export function useSemesterPlanner({
   }, [document.guide])
   useEffect(() => {
     const profile = studentProfileQuery.data
-    if (!profile) return
-    if (!anonymousCatalogId) setAnonymousCatalogId(String(profile.catalogId))
+    if (
+      !profile ||
+      !guideConfigurationOpen ||
+      document.guide.program.catalogProgramId
+    )
+      return
     if (!programCatalogId && !programCatalogTouched)
       setProgramCatalogId(String(profile.catalogId))
   }, [
     studentProfileQuery.data,
-    anonymousCatalogId,
+    guideConfigurationOpen,
+    document.guide.program.catalogProgramId,
     programCatalogId,
     programCatalogTouched,
   ])
@@ -343,17 +298,6 @@ export function useSemesterPlanner({
         }))
         .sort((a, b) => b.label.localeCompare(a.label)),
     [catalogListQuery.data],
-  )
-  const anonymousPrograms = useMemo(
-    () =>
-      anonymousCatalogPrograms
-        .filter(
-          (catalogProgram) => catalogProgram.catalog.id === anonymousCatalogId,
-        )
-        .sort((left, right) =>
-          compareProgramCodes(left.program, right.program),
-        ),
-    [anonymousCatalogId, anonymousCatalogPrograms],
   )
   const programCatalogPrograms = useMemo(
     () =>
@@ -375,17 +319,18 @@ export function useSemesterPlanner({
   )
   useEffect(() => {
     const profile = studentProfileQuery.data
-    if (!profile) return
+    if (
+      !profile ||
+      !guideConfigurationOpen ||
+      document.guide.program.catalogProgramId
+    )
+      return
     const catalogProgram = anonymousCatalogPrograms.find(
       (item) =>
         Number(item.catalog.id) === profile.catalogId &&
         Number(item.program.id) === profile.programId,
     )
     if (!catalogProgram) return
-    if (!anonymousCatalogProgramId) {
-      setAnonymousCatalogId(String(catalogProgram.catalog.id))
-      setAnonymousCatalogProgramId(String(catalogProgram.id))
-    }
     if (!programCatalogTouched && !programCatalogProgramId) {
       setProgramCatalogId(String(catalogProgram.catalog.id))
       setProgramCatalogProgramId(String(catalogProgram.id))
@@ -395,43 +340,42 @@ export function useSemesterPlanner({
           profile.specializationId,
         )?.id ?? '',
       )
-      setProgramLanguageId(profile.languageId ? String(profile.languageId) : '')
+      setProgramLanguageId(
+        catalogProgram.languages.some(
+          (item) => Number(item.id) === profile.languageId,
+        )
+          ? String(profile.languageId)
+          : '',
+      )
     }
   }, [
     anonymousCatalogPrograms,
-    anonymousCatalogProgramId,
+    guideConfigurationOpen,
+    document.guide.program.catalogProgramId,
     programCatalogTouched,
     programCatalogProgramId,
     studentProfileQuery.data,
   ])
   const anonymousSuggestions = anonymousSuggestionsQuery.data ?? []
   const selectedAnonymousSuggestion = anonymousSuggestions.find(
-    (suggestion) => suggestion.id === anonymousSuggestionId,
+    (suggestion) =>
+      Number(suggestion.id) === document.guide.program.suggestionId,
   )
   useEffect(() => {
-    const suggestionProgramId =
-      document.guide.curriculum.suggestionCatalogProgramId
-    if (suggestionProgramId) {
-      const program = anonymousCatalogPrograms.find(
-        (item) => Number(item.id) === suggestionProgramId,
-      )
-      setAnonymousCatalogProgramId(String(suggestionProgramId))
-      if (program) setAnonymousCatalogId(String(program.catalog.id))
-    }
+    if (guideConfigurationOpen) return
     if (document.guide.program.catalogProgramId) {
       const program = anonymousCatalogPrograms.find(
         (item) => Number(item.id) === document.guide.program.catalogProgramId,
       )
       if (program) setProgramCatalogId(String(program.catalog.id))
     }
-  }, [anonymousCatalogPrograms, document.guide])
+  }, [anonymousCatalogPrograms, document.guide, guideConfigurationOpen])
   useEffect(() => {
-    if (!selectedAnonymousSuggestion) return
     setAnonymousSuggestionCourseIds(
-      selectedAnonymousSuggestion.semesters.map((semester) => ({
+      selectedAnonymousSuggestion?.semesters.map((semester) => ({
         semester: semester.semester,
         courseIds: semester.courses.map((course) => Number(course.id)),
-      })),
+      })) ?? [],
     )
   }, [selectedAnonymousSuggestion])
   function updateGuide(next: SemesterPlanningGuide) {
@@ -440,10 +384,9 @@ export function useSemesterPlanner({
       return
     }
     setGuideMode(next.mode)
-    setGuideCurriculumId(next.curriculum.curriculumId)
-    setGuideSource(next.curriculum.source ?? 'suggestion')
+    setGuideCurriculumId(next.customCurriculumId)
     setAnonymousSuggestionId(
-      next.curriculum.suggestionId ? String(next.curriculum.suggestionId) : '',
+      next.program.suggestionId ? String(next.program.suggestionId) : '',
     )
     setProgramCatalogProgramId(
       next.program.catalogProgramId
@@ -462,38 +405,54 @@ export function useSemesterPlanner({
     const programPartial =
       next.program.catalogProgramId !== null &&
       next.program.catalogProgramVariantId === null
-    const curriculumPartial =
-      next.curriculum.source === 'saved'
-        ? next.curriculum.curriculumId === null
-        : next.curriculum.source === 'suggestion' &&
-          next.curriculum.suggestionId === null
-    if (programPartial || curriculumPartial) return
+    if (programPartial) return
     void dispatch({ type: 'setGuide', guide: next })
   }
   function guideWith(changes: GuideChanges): SemesterPlanningGuide {
     return {
       ...document.guide,
       ...changes,
-      curriculum: { ...document.guide.curriculum, ...changes.curriculum },
-      program: {
-        catalogProgramId: numericId(programCatalogProgramId),
-        catalogProgramVariantId: numericId(programCatalogProgramVariantId),
-        languageId: numericId(programLanguageId),
-        ...changes.program,
-      },
+      program: { ...document.guide.program, ...changes.program },
     }
   }
+  const matchingSuggestions = anonymousSuggestions.filter(
+    (suggestion) =>
+      suggestion.catalogProgramVariantId === programCatalogProgramVariantId,
+  )
   useEffect(() => {
-    if (anonymousSuggestions.length === 1) {
-      setAnonymousSuggestionId(anonymousSuggestions[0].id)
-    } else if (
-      !anonymousSuggestions.some(
-        (suggestion) => suggestion.id === anonymousSuggestionId,
-      )
-    ) {
+    if (!guideConfigurationOpen) return
+    const matching = anonymousSuggestions.filter(
+      (suggestion) =>
+        suggestion.catalogProgramVariantId === programCatalogProgramVariantId,
+    )
+    if (matching.length === 1) setAnonymousSuggestionId(matching[0].id)
+    else if (!matching.some((item) => item.id === anonymousSuggestionId))
       setAnonymousSuggestionId('')
-    }
-  }, [anonymousSuggestionId, anonymousSuggestions])
+  }, [
+    anonymousSuggestionsQuery.data,
+    programCatalogProgramVariantId,
+    guideConfigurationOpen,
+    anonymousSuggestionId,
+  ])
+  useEffect(() => {
+    if (guideConfigurationOpen) return
+    const program = document.guide.program
+    setProgramCatalogProgramId(String(program.catalogProgramId ?? ''))
+    setProgramCatalogProgramVariantId(
+      String(program.catalogProgramVariantId ?? ''),
+    )
+    setProgramLanguageId(String(program.languageId ?? ''))
+    setAnonymousSuggestionId(String(program.suggestionId ?? ''))
+    const catalog = anonymousCatalogPrograms.find(
+      (item) => Number(item.id) === program.catalogProgramId,
+    )
+    setProgramCatalogId(catalog?.catalog.id ?? '')
+    setProgramCatalogTouched(false)
+  }, [
+    guideConfigurationOpen,
+    document.guide,
+    anonymousCurriculumDataQuery.data,
+  ])
   const loadedView = useMemo(
     () =>
       buildSemesterGuideView({
@@ -503,16 +462,26 @@ export function useSemesterPlanner({
         anonymousData: anonymousCurriculumDataQuery.data,
         curriculum: curriculumQuery.data,
         anonymousSuggestionCourseIds,
+        suggestionCourses: selectedAnonymousSuggestion?.semesters.flatMap(
+          (semester) =>
+            semester.courses.map((course) => ({
+              ...course,
+              id: Number(course.id),
+            })),
+        ),
         completedCourseIds,
         eligibility,
         filters,
         guideCurriculumId,
         guideMode,
-        guideSource,
         manualCourseIds,
-        programLanguageId,
-        programCatalogProgramVariantId,
-        selectedProgramCatalog,
+        programLanguageId: String(document.guide.program.languageId ?? ''),
+        programCatalogProgramVariantId: String(
+          document.guide.program.catalogProgramVariantId ?? '',
+        ),
+        selectedProgramCatalog: anonymousCatalogPrograms.find(
+          (item) => Number(item.id) === document.guide.program.catalogProgramId,
+        ),
       }),
     [
       anonymousCurriculumDataQuery.data,
@@ -520,11 +489,12 @@ export function useSemesterPlanner({
       completedCourseIds,
       eligibility,
       curriculumQuery.data,
-      document.classIds,
+      document,
+      selectedAnonymousSuggestion,
+      anonymousCatalogPrograms,
       filters,
       guideCurriculumId,
       guideMode,
-      guideSource,
       manualCourseIds,
       programLanguageId,
       programCatalogProgramVariantId,
@@ -556,27 +526,27 @@ export function useSemesterPlanner({
     }
     setError(undefined)
   }
-  function applyAnonymousSuggestion() {
-    if (!selectedAnonymousSuggestion) {
-      setError('Escolha uma sugestão curricular antes de aplicá-la.')
+  function applyProgramConfiguration() {
+    const catalogProgramId = numericId(programCatalogProgramId)
+    const catalogProgramVariantId = numericId(programCatalogProgramVariantId)
+    if (catalogProgramId && !catalogProgramVariantId) {
+      setError('Escolha a modalidade do curso antes de aplicar.')
       return
     }
-    const nextGuide = selectedAnonymousSuggestion.semesters.map((semester) => ({
-      semester: semester.semester,
-      courseIds: semester.courses.map((course) => Number(course.id)),
-    }))
-    setAnonymousSuggestionCourseIds(nextGuide)
-    setOpenedCourseId(undefined)
-    setError(undefined)
+    const suggestion = matchingSuggestions.find(
+      (item) => item.id === anonymousSuggestionId,
+    )
     updateGuide(
       guideWith({
-        mode: 'curriculum',
-        curriculum: {
-          source: 'suggestion',
-          suggestionId: numericId(selectedAnonymousSuggestion.id),
-          suggestionCatalogProgramId: numericId(
-            selectedAnonymousSuggestion.catalogProgramId,
-          ),
+        mode: 'program',
+        program: {
+          catalogProgramId,
+          catalogProgramVariantId: catalogProgramId
+            ? catalogProgramVariantId
+            : null,
+          languageId: catalogProgramId ? numericId(programLanguageId) : null,
+          suggestionId:
+            catalogProgramId && suggestion ? numericId(suggestion.id) : null,
         },
       }),
     )
@@ -636,11 +606,10 @@ export function useSemesterPlanner({
     setStudyPeriodId(plan.studyPeriodId)
     const nextGuide = guideFromApi(plan.guide)
     setGuideMode(nextGuide.mode)
-    setGuideCurriculumId(nextGuide.curriculum.curriculumId)
-    setGuideSource(nextGuide.curriculum.source ?? 'suggestion')
+    setGuideCurriculumId(nextGuide.customCurriculumId)
     setAnonymousSuggestionId(
-      nextGuide.curriculum.suggestionId
-        ? String(nextGuide.curriculum.suggestionId)
+      nextGuide.program.suggestionId
+        ? String(nextGuide.program.suggestionId)
         : '',
     )
     setProgramCatalogTouched(false)
@@ -661,7 +630,7 @@ export function useSemesterPlanner({
     setDocument({
       name: plan.name,
       studyPeriodId: plan.studyPeriodId,
-      curriculumId: plan.curriculumId,
+      curriculumId: nextGuide.customCurriculumId,
       classIds: plan.classes.map((item) => item.id),
       guide: nextGuide,
     })
@@ -755,17 +724,11 @@ export function useSemesterPlanner({
       guideMode,
       setGuideMode,
       guideCurriculumId,
-      setGuideCurriculumTouched,
-      guideSource,
       guideConfigurationOpen,
       setGuideConfigurationOpen,
       guideTab,
       setGuideTab,
       manualCourseIds,
-      anonymousCatalogId,
-      setAnonymousCatalogId,
-      anonymousCatalogProgramId,
-      setAnonymousCatalogProgramId,
       anonymousSuggestionId,
       setAnonymousSuggestionId,
       programCatalogId,
@@ -780,10 +743,9 @@ export function useSemesterPlanner({
       anonymousSuggestionCourseIds,
       anonymousCatalogPrograms,
       anonymousCatalogs,
-      anonymousPrograms,
       programCatalogPrograms,
       selectedProgramCatalog,
-      anonymousSuggestions,
+      anonymousSuggestions: matchingSuggestions,
       selectedAnonymousSuggestion,
     },
     selection: {
@@ -829,7 +791,7 @@ export function useSemesterPlanner({
       updateGuide,
       guideWith,
       dispatch,
-      applyAnonymousSuggestion,
+      applyProgramConfiguration,
       changePeriod,
       saveDraft,
       renamePlan,
@@ -848,4 +810,8 @@ export function useSemesterPlanner({
       loadedView,
     },
   }
+}
+
+function documentProgramId(guide: SemesterPlanningGuide) {
+  return guide.program.catalogProgramId ?? undefined
 }

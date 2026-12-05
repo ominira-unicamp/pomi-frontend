@@ -8,10 +8,7 @@ import * as TanStackQueryProvider from './integrations/tanstack-query/root-provi
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
 import { publicResourceClient } from '@/lib/publicResourceCache'
-import {
-  beginPublicDataSession,
-  dataRevisionsEnabled,
-} from '@/lib/publicDataRevisions'
+import { beginPublicDataSession } from '@/lib/publicDataRevisions'
 
 import './styles.css'
 
@@ -29,7 +26,7 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
 })
 
-if (dataRevisionsEnabled) {
+{
   const revalidate = (refetchType: 'active' | 'none' = 'active') => {
     beginPublicDataSession()
     void publicResourceClient.invalidateQueries({

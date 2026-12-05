@@ -58,17 +58,13 @@ export type SemesterPlannerStaticData = Readonly<{
 }>
 
 export type SemesterPlanningGuide = Readonly<{
-  mode: 'curriculum' | 'program' | 'none'
-  curriculum: Readonly<{
-    source: 'saved' | 'suggestion' | null
-    curriculumId: number | null
-    suggestionId: number | null
-    suggestionCatalogProgramId: number | null
-  }>
+  mode: 'custom_curriculum' | 'program' | 'none'
+  customCurriculumId: number | null
   program: Readonly<{
     catalogProgramId: number | null
     catalogProgramVariantId: number | null
     languageId: number | null
+    suggestionId: number | null
   }>
   manualCourseIds: ReadonlyArray<number>
 }>

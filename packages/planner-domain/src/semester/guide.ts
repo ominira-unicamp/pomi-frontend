@@ -9,11 +9,11 @@ import type {
   SemesterPlanningGuide,
 } from './semesterPlanner'
 
-export type GuideMode = 'curriculum' | 'program' | 'none'
+export type GuideMode = 'custom_curriculum' | 'program' | 'none'
 
 export type GuideChanges = Readonly<{
   mode?: GuideMode
-  curriculum?: Partial<SemesterPlanningGuide['curriculum']>
+  customCurriculumId?: number | null
   program?: Partial<SemesterPlanningGuide['program']>
   manualCourseIds?: ReadonlyArray<number>
 }>
@@ -27,57 +27,36 @@ export type GuideClassContext = Readonly<{
 export function emptyGuide(): SemesterPlanningGuide {
   return {
     mode: 'none',
-    curriculum: {
-      source: null,
-      curriculumId: null,
-      suggestionId: null,
-      suggestionCatalogProgramId: null,
-    },
+    customCurriculumId: null,
     program: {
       catalogProgramId: null,
       catalogProgramVariantId: null,
       languageId: null,
+      suggestionId: null,
     },
     manualCourseIds: [],
   }
 }
 
 export function guideFromApi(value: {
-  mode: 'NONE' | 'PROGRAM' | 'CURRICULUM'
+  mode: 'NONE' | 'PROGRAM' | 'CUSTOM_CURRICULUM'
+  customCurriculumId: number | null
   manualCourseIds: ReadonlyArray<number>
-  program?: {
+  program: {
     catalogProgramId: number
     catalogProgramVariantId: number
     languageId: number | null
+    suggestionId: number | null
   } | null
-  curriculum?:
-    | null
-    | { source: 'SAVED'; saved: { curriculumId: number } }
-    | {
-        source: 'SUGGESTION'
-        suggestion: { suggestionId: number; catalogProgramId: number }
-      }
 }): SemesterPlanningGuide {
-  const saved =
-    value.curriculum?.source === 'SAVED' ? value.curriculum.saved : undefined
-  const suggestion =
-    value.curriculum?.source === 'SUGGESTION'
-      ? value.curriculum.suggestion
-      : undefined
   return {
     mode: value.mode.toLowerCase() as GuideMode,
-    curriculum: {
-      source: value.curriculum
-        ? (value.curriculum.source.toLowerCase() as 'saved' | 'suggestion')
-        : null,
-      curriculumId: saved?.curriculumId ?? null,
-      suggestionId: suggestion?.suggestionId ?? null,
-      suggestionCatalogProgramId: suggestion?.catalogProgramId ?? null,
-    },
+    customCurriculumId: value.customCurriculumId,
     program: {
       catalogProgramId: value.program?.catalogProgramId ?? null,
       catalogProgramVariantId: value.program?.catalogProgramVariantId ?? null,
       languageId: value.program?.languageId ?? null,
+      suggestionId: value.program?.suggestionId ?? null,
     },
     manualCourseIds: value.manualCourseIds,
   }
@@ -102,7 +81,7 @@ export function buildGuideClassContext(
   const courseIds = new Set<number>(manualCourseIds)
   const prefixes = new Set<string>()
   const courseCodes = new Set<string>()
-  if (mode === 'curriculum') {
+  if (mode !== 'none') {
     for (const item of guideCourses) {
       courseIds.add(item.course.id)
       courseCodes.add(normalizeCourseCode(item.course.code))

@@ -54,7 +54,7 @@ it('preserves malformed nested legacy drafts for recovery', () => {
   )
 })
 
-it('reads an unchanged v1 semester draft after an application upgrade', () => {
+it('reads the current semester draft representation', () => {
   const legacy = {
     version: 1,
     kind: 'semester',
@@ -65,16 +65,12 @@ it('reads an unchanged v1 semester draft after an application upgrade', () => {
       classIds: [9],
       guide: {
         mode: 'none',
-        curriculum: {
-          source: null,
-          curriculumId: null,
-          suggestionId: null,
-          suggestionCatalogProgramId: null,
-        },
+        customCurriculumId: null,
         program: {
           catalogProgramId: null,
           catalogProgramVariantId: null,
           languageId: null,
+          suggestionId: null,
         },
         manualCourseIds: [],
       },

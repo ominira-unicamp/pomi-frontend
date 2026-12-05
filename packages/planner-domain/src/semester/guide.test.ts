@@ -115,20 +115,21 @@ describe('semester planning guide', () => {
   })
 })
 
-for (const mode of ['NONE', 'PROGRAM', 'CURRICULUM'] as const) {
+for (const mode of ['NONE', 'PROGRAM', 'CUSTOM_CURRICULUM'] as const) {
   it(`loads both configurations with preference ${mode}`, () => {
     const guide = guideFromApi({
       mode,
       manualCourseIds: [9],
-      curriculum: { source: 'SAVED', saved: { curriculumId: 3 } },
+      customCurriculumId: 3,
       program: {
         catalogProgramId: 4,
         catalogProgramVariantId: 5,
         languageId: null,
+        suggestionId: 6,
       },
     })
     expect(guide.mode).toBe(mode.toLowerCase())
-    expect(guide.curriculum.curriculumId).toBe(3)
+    expect(guide.customCurriculumId).toBe(3)
     expect(guide.program.catalogProgramVariantId).toBe(5)
     expect(guide.manualCourseIds).toEqual([9])
   })
@@ -136,4 +137,27 @@ for (const mode of ['NONE', 'PROGRAM', 'CURRICULUM'] as const) {
 it('does not turn an empty selection into an academic reference', () => {
   expect(numericId('')).toBeNull()
   expect(numericId('5')).toBe(5)
+})
+
+it('includes suggested courses together with program courses in the class guide', () => {
+  const context = buildGuideClassContext(
+    'program',
+    [{ course: { id: 8, code: 'MC999', name: 'Especial', credits: 2 } }],
+    [],
+    [],
+  )
+  expect(context.courseIds.has(8)).toBe(true)
+})
+it('loads an empty configuration without changing the chosen mode', () => {
+  for (const mode of ['PROGRAM', 'CUSTOM_CURRICULUM'] as const) {
+    const guide = guideFromApi({
+      mode,
+      customCurriculumId: null,
+      program: null,
+      manualCourseIds: [],
+    })
+    expect(guide.mode).toBe(mode.toLowerCase())
+    expect(guide.customCurriculumId).toBeNull()
+    expect(guide.program.suggestionId).toBeNull()
+  }
 })

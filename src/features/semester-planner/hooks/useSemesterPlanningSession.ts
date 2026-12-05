@@ -71,7 +71,7 @@ export function useSemesterPlanningSession({
                     return {
                       name: saved.name,
                       studyPeriodId: saved.studyPeriodId,
-                      curriculumId: saved.curriculumId,
+                      curriculumId: saved.guide.customCurriculumId,
                       classIds: saved.classes.map((item) => item.id),
                       guide: guideFromApi(saved.guide),
                     }

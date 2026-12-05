@@ -14,7 +14,6 @@ import { invalidateTagConsumers } from '@/features/tag-taxonomy/data/tagTaxonomy
 import { ContextBackLink } from '@/components/ContextBackLink'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 import { loadPublicCourses } from '@/catalog/data/publicCatalogResources'
-import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
   ErrorState,
@@ -72,7 +71,7 @@ export function CourseDetailsPage({
     queryKey: ['public', 'course-catalog', 'catalogs', courseId],
     queryFn: () => listCatalogCourses(courseId),
     meta: { publicResources: ['catalog-courses'] },
-    ...(dataRevisionsEnabled ? { staleTime: 0 } : {}),
+    ...{ staleTime: 0 },
     enabled: courseQuery.isSuccess,
   })
   const tagsQuery = useQuery({

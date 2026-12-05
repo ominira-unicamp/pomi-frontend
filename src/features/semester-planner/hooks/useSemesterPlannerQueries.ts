@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CatalogProgramId } from '@pomi/planner-domain/curriculum'
-import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { loadPublicCatalogs } from '@/catalog/data/publicCatalogResources'
 import { loadProgramOptions } from '@/catalog/data/curriculumCatalogApi'
 import {
@@ -115,17 +114,7 @@ export function useSemesterPlannerQueries({
       planningId === 'rascunho' ||
       effectiveStudyPeriodId != null,
     staleTime: 0,
-    refetchInterval: (current) =>
-      !dataRevisionsEnabled &&
-      effectiveStudyPeriodId &&
-      current.state.status !== 'error'
-        ? Math.max(
-            1000,
-            (current.state.data?.offersUpdatedAt ?? 0) +
-              5 * 60_000 -
-              Date.now(),
-          )
-        : false,
+    refetchInterval: false,
   })
   async function refreshOffers() {
     forceRefresh.current = true

@@ -3,10 +3,7 @@ import type {
   listCatalogProgramsInput,
 } from '@ominira/pomi-sdk/generated/data'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
-import {
-  dataRevisionsEnabled,
-  readPublicDataRevision,
-} from '@/lib/publicDataRevisions'
+import { readPublicDataRevision } from '@/lib/publicDataRevisions'
 import { appApiUrl, dataApiUrl, pomiSdk } from '@/api/client'
 import {
   publicDataLifetime,
@@ -23,12 +20,10 @@ export const loadPublicCourses = (options?: PublicLoadOptions) =>
     {
       origin: dataApiUrl,
       name: 'courses',
-      ...(dataRevisionsEnabled
-        ? {
-            revision: (force: boolean) =>
-              readPublicDataRevision('courses', undefined, force),
-          }
-        : { lifetime: stable }),
+      ...{
+        revision: (force: boolean) =>
+          readPublicDataRevision('courses', undefined, force),
+      },
       load: (signal) =>
         pomiSdk.data.courses.listAll({ page: 1, pageSize: 1000 }, { signal }),
     },
@@ -76,18 +71,14 @@ export const loadPublicPrograms = (
     {
       origin: dataApiUrl,
       name: 'catalog-programs',
-      ...(dataRevisionsEnabled
-        ? {
-            revision: () =>
-              readPublicDataRevision(
-                'catalog-programs',
-                typeof filter.catalogId === 'number'
-                  ? filter.catalogId
-                  : undefined,
-                true,
-              ),
-          }
-        : { lifetime: stable }),
+      ...{
+        revision: () =>
+          readPublicDataRevision(
+            'catalog-programs',
+            typeof filter.catalogId === 'number' ? filter.catalogId : undefined,
+            true,
+          ),
+      },
       parameters: filter,
       load: (signal) =>
         pomiSdk.data.catalogPrograms.listAll(
@@ -111,12 +102,10 @@ export const loadPublicClasses = (
         studyPeriodId,
         ...(courseId === undefined ? {} : { courseId }),
       },
-      ...(dataRevisionsEnabled
-        ? {
-            revision: (force: boolean) =>
-              readPublicDataRevision('classes', studyPeriodId, force),
-          }
-        : { lifetime: offers }),
+      ...{
+        revision: (force: boolean) =>
+          readPublicDataRevision('classes', studyPeriodId, force),
+      },
       load: (signal) =>
         pomiSdk.data.classes.listAll(
           {
@@ -141,12 +130,10 @@ export const loadPublicMeetings = (
     {
       origin: dataApiUrl,
       name: 'class-schedules',
-      ...(dataRevisionsEnabled
-        ? {
-            revision: (force: boolean) =>
-              readPublicDataRevision('class-schedules', studyPeriodId, force),
-          }
-        : { lifetime: offers }),
+      ...{
+        revision: (force: boolean) =>
+          readPublicDataRevision('class-schedules', studyPeriodId, force),
+      },
       parameters: { studyPeriodId },
       load: (signal) =>
         pomiSdk.data.classSchedules.listAll(
@@ -212,14 +199,8 @@ export async function loadPublicCatalogCourses(
       const included = new Set(ids)
       return all.filter((course) => included.has(course.courseId))
     }
-    if (
-      complete?.data &&
-      !complete.isInvalidated &&
-      (dataRevisionsEnabled || complete.dataUpdatedAt + stable > Date.now())
-    ) {
-      const all = dataRevisionsEnabled
-        ? await loadPublicCatalogCourses(catalogId, undefined, options)
-        : complete.data
+    if (complete?.data && !complete.isInvalidated && true) {
+      const all = await loadPublicCatalogCourses(catalogId, undefined, options)
       const included = new Set(ids)
       return all.filter((course) => included.has(course.courseId))
     }
@@ -228,12 +209,10 @@ export async function loadPublicCatalogCourses(
     {
       origin: dataApiUrl,
       name: 'catalog-courses',
-      ...(dataRevisionsEnabled
-        ? {
-            revision: () =>
-              readPublicDataRevision('catalog-courses', catalogId, true),
-          }
-        : { lifetime: stable }),
+      ...{
+        revision: () =>
+          readPublicDataRevision('catalog-courses', catalogId, true),
+      },
       parameters: { catalogId, ...(ids ? { courseIds: ids } : {}) },
       load: (signal) =>
         pomiSdk.data.catalogCourses.listAll(
@@ -296,36 +275,14 @@ export const loadPublicProgram = async (
 ) => {
   if (options?.signal?.aborted)
     return Promise.reject(new DOMException('Aborted', 'AbortError'))
-  if (!options?.force && !dataRevisionsEnabled) {
-    const collections = publicResourceClient.getQueryCache().findAll({
-      predicate: (query) =>
-        query.queryKey[1] === 'resource-v2' &&
-        query.queryKey[2] === dataApiUrl &&
-        query.queryKey[3] === 'catalog-programs',
-    })
-    for (const collection of collections) {
-      if (
-        collection.state.isInvalidated ||
-        collection.state.dataUpdatedAt + stable <= Date.now()
-      )
-        continue
-      const programs = collection.state.data as
-        | Awaited<ReturnType<typeof pomiSdk.data.catalogPrograms.listAll>>
-        | undefined
-      const program = programs?.find((item) => item.id === id)
-      if (program) return Promise.resolve(program)
-    }
-  }
   return publicResources.load(
     {
       origin: dataApiUrl,
       name: 'catalog-program',
-      ...(dataRevisionsEnabled
-        ? {
-            revision: () =>
-              readPublicDataRevision('catalog-programs', undefined, true),
-          }
-        : { lifetime: stable }),
+      ...{
+        revision: () =>
+          readPublicDataRevision('catalog-programs', undefined, true),
+      },
       parameters: { id },
       load: (signal) => pomiSdk.data.catalogPrograms.get(id, { signal }),
     },

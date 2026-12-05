@@ -91,8 +91,8 @@ export function isSemesterDraft(
     return false
   const guide = value.guide
   if (
-    !['curriculum', 'program', 'none'].includes(String(guide.mode)) ||
-    !isRecord(guide.curriculum) ||
+    !['custom_curriculum', 'program', 'none'].includes(String(guide.mode)) ||
+    !isId(guide.customCurriculumId) ||
     !isRecord(guide.program) ||
     !Array.isArray(guide.manualCourseIds) ||
     !guide.manualCourseIds.every(
@@ -100,15 +100,10 @@ export function isSemesterDraft(
     )
   )
     return false
-  return (
-    [null, 'saved', 'suggestion'].includes(
-      guide.curriculum.source as null | string,
-    ) &&
-    ['curriculumId', 'suggestionId', 'suggestionCatalogProgramId'].every(
-      (key) => isId((guide.curriculum as Record<string, unknown>)[key]),
-    ) &&
-    ['catalogProgramId', 'catalogProgramVariantId', 'languageId'].every((key) =>
-      isId((guide.program as Record<string, unknown>)[key]),
-    )
-  )
+  return [
+    'catalogProgramId',
+    'catalogProgramVariantId',
+    'languageId',
+    'suggestionId',
+  ].every((key) => isId((guide.program as Record<string, unknown>)[key]))
 }

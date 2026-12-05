@@ -32,12 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { LoadingState, PageContainer } from '@/components/PageLayout'
 
 import { CourseSearchDialog } from '@/components/planning/CourseSearchDialog'
@@ -57,6 +51,7 @@ import { SaveDraftDialog } from '@/planning-drafts/components/SaveDraftDialog'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
+import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { useDesktopLayout } from '@/hooks/useDesktopLayout'
 import { aggregateCourseMeetings } from '@/features/semester-planner/model/courseSchedulePreview'
 
@@ -259,17 +254,11 @@ export function SemesterPlannerWorkspace({
     guideMode,
     setGuideMode,
     guideCurriculumId,
-    setGuideCurriculumTouched,
-    guideSource,
     guideConfigurationOpen,
     setGuideConfigurationOpen,
     guideTab,
     setGuideTab,
     manualCourseIds,
-    anonymousCatalogId,
-    setAnonymousCatalogId,
-    anonymousCatalogProgramId,
-    setAnonymousCatalogProgramId,
     anonymousSuggestionId,
     setAnonymousSuggestionId,
     programCatalogId,
@@ -281,14 +270,11 @@ export function SemesterPlannerWorkspace({
     setProgramCatalogProgramVariantId,
     programLanguageId,
     setProgramLanguageId,
-    anonymousSuggestionCourseIds,
     anonymousCatalogPrograms,
     anonymousCatalogs,
-    anonymousPrograms,
     programCatalogPrograms,
     selectedProgramCatalog,
     anonymousSuggestions,
-    selectedAnonymousSuggestion,
   } = controller.guide
   const {
     previewClassId,
@@ -333,7 +319,7 @@ export function SemesterPlannerWorkspace({
     updateGuide,
     guideWith,
     dispatch,
-    applyAnonymousSuggestion,
+    applyProgramConfiguration,
     changePeriod,
     saveDraft,
     renamePlan,
@@ -425,6 +411,7 @@ export function SemesterPlannerWorkspace({
     selectedClassIdsWithConflict,
     selectedIds,
     selectedProgramBlocks,
+    suggestionCourseIds,
     visibleDisciplineGroups,
     visibleManualCourses,
   } = loadedView!
@@ -439,149 +426,50 @@ export function SemesterPlannerWorkspace({
       ?.year ??
     mostRecentStudyPeriodsFirst(query.data.studyPeriods).at(0)?.year ??
     new Date().getFullYear()
-  const suggestionSelector = (
-    <div className="space-y-3">
-      <label className="block text-xs font-extrabold">
-        Catálogo
-        <AutocompleteSelect
-          ariaLabel="Catálogo do guia curricular"
-          value={anonymousCatalogId}
-          options={anonymousCatalogs}
-          placeholder="Escolha o catálogo"
-          onValueChange={(value) => {
-            setAnonymousCatalogId(value)
-            setAnonymousCatalogProgramId('')
-            setAnonymousSuggestionId('')
-          }}
-        />
-      </label>
-      <label className="block text-xs font-extrabold">
-        Programa
-        <AutocompleteSelect
-          ariaLabel="Programa do guia curricular"
-          value={anonymousCatalogProgramId}
-          disabled={!anonymousCatalogId}
-          options={anonymousPrograms.map((catalogProgram) => ({
-            value: catalogProgram.id,
-            label: `${catalogProgram.program.code} — ${catalogProgram.program.name}`,
-          }))}
-          placeholder={
-            anonymousCatalogId
-              ? 'Escolha o programa'
-              : 'Escolha um catálogo primeiro'
-          }
-          onValueChange={(value) => {
-            setAnonymousCatalogProgramId(value)
-            setAnonymousSuggestionId('')
-          }}
-        />
-      </label>
-      <label className="block text-xs font-extrabold">
-        Sugestão
-        <AutocompleteSelect
-          ariaLabel="Sugestão do guia curricular"
-          value={anonymousSuggestionId}
-          disabled={
-            !anonymousCatalogProgramId ||
-            anonymousSuggestionsQuery.isLoading ||
-            anonymousSuggestions.length === 1
-          }
-          options={anonymousSuggestions.map((suggestion) => ({
-            value: suggestion.id,
-            label: suggestionLabel(suggestion),
-          }))}
-          placeholder={
-            anonymousSuggestionsQuery.isLoading
-              ? 'Carregando sugestões'
-              : anonymousCatalogProgramId
-                ? 'Escolha a sugestão'
-                : 'Escolha um programa primeiro'
-          }
-          onValueChange={setAnonymousSuggestionId}
-        />
-      </label>
-      <Button
-        className="w-full"
-        size="sm"
-        disabled={!offersEditable || !selectedAnonymousSuggestion}
-        onClick={applyAnonymousSuggestion}
-      >
-        Usar sugestão
-      </Button>
-      {(anonymousCurriculumDataQuery.isError ||
-        anonymousSuggestionsQuery.isError) && (
-        <p className="text-xs font-semibold text-destructive">
-          Não foi possível carregar os dados do currículo.
-        </p>
-      )}
-    </div>
-  )
   const curriculumGuideConfiguration = (
-    <div className="space-y-4">
-      {auth.isAuthenticated && (
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            size="sm"
-            variant={guideSource === 'saved' ? 'default' : 'outline'}
-            onClick={() =>
-              updateGuide(
-                guideWith({
-                  curriculum: {
-                    source: 'saved',
-                    suggestionId: null,
-                    suggestionCatalogProgramId: null,
-                  },
-                }),
-              )
-            }
-          >
-            Currículo planejado
+    <div className="space-y-3">
+      {!auth.isAuthenticated ? (
+        <p className="text-sm text-muted-foreground">
+          Entre na sua conta para usar um currículo salvo.
+        </p>
+      ) : curriculaQuery.isLoading ? (
+        <LoadingState label="Carregando currículos salvos" />
+      ) : curriculaQuery.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível carregar seus currículos.{' '}
+          <Button variant="ghost" onClick={() => void curriculaQuery.refetch()}>
+            Tentar novamente
           </Button>
-          <Button
-            size="sm"
-            variant={guideSource === 'suggestion' ? 'default' : 'outline'}
-            onClick={() =>
-              updateGuide(
-                guideWith({
-                  curriculum: { source: 'suggestion', curriculumId: null },
-                }),
-              )
-            }
-          >
-            Currículo sugerido
-          </Button>
-        </div>
-      )}
-      {guideSource === 'saved' && auth.isAuthenticated ? (
+        </p>
+      ) : (
         <label className="block text-xs font-extrabold">
-          Currículo planejado
+          Currículo customizado
           <AutocompleteSelect
-            ariaLabel="Currículo planejado do guia"
+            ariaLabel="Currículo customizado do guia"
             value={guideCurriculumId ? String(guideCurriculumId) : ''}
-            emptyLabel="Sem currículo"
+            emptyLabel="Definir depois"
             options={(curriculaQuery.data ?? []).map((curriculum) => ({
               value: String(curriculum.id),
               label: curriculum.name,
             }))}
-            placeholder="Escolha um currículo"
+            placeholder="Escolha um currículo salvo"
             onValueChange={(value) => {
-              setGuideCurriculumTouched(true)
               updateGuide(
                 guideWith({
-                  mode: 'curriculum',
-                  curriculum: {
-                    source: 'saved',
-                    curriculumId: value ? Number(value) : null,
-                    suggestionId: null,
-                  },
+                  mode: 'custom_curriculum',
+                  customCurriculumId: numericId(value),
                 }),
               )
               setGuideConfigurationOpen(false)
             }}
           />
+          {!curriculaQuery.data?.length && (
+            <span className="mt-2 block font-normal text-muted-foreground">
+              Você ainda não possui currículos salvos. Crie um planejamento de
+              currículo para usá-lo aqui.
+            </span>
+          )}
         </label>
-      ) : (
-        suggestionSelector
       )}
     </div>
   )
@@ -590,7 +478,7 @@ export function SemesterPlannerWorkspace({
       <label className="block text-xs font-extrabold">
         Catálogo
         <AutocompleteSelect
-          ariaLabel="Catálogo do programa"
+          ariaLabel="Catálogo do curso"
           value={programCatalogId}
           options={anonymousCatalogs}
           placeholder="Escolha o catálogo"
@@ -612,24 +500,14 @@ export function SemesterPlannerWorkspace({
             setProgramCatalogProgramId(nextCatalogProgram?.id ?? '')
             setProgramCatalogProgramVariantId(nextVariant?.id ?? '')
             setProgramLanguageId('')
-            if (!nextCatalogProgram) return
-            updateGuide(
-              guideWith({
-                mode: 'program',
-                program: {
-                  catalogProgramId: numericId(nextCatalogProgram.id),
-                  catalogProgramVariantId: numericId(nextVariant?.id ?? ''),
-                  languageId: null,
-                },
-              }),
-            )
+            setAnonymousSuggestionId('')
           }}
         />
       </label>
       <label className="block text-xs font-extrabold">
-        Programa
+        Curso
         <AutocompleteSelect
-          ariaLabel="Programa do guia"
+          ariaLabel="Curso do guia"
           value={programCatalogProgramId}
           disabled={!programCatalogId}
           options={programCatalogPrograms.map((catalogProgram) => ({
@@ -638,7 +516,7 @@ export function SemesterPlannerWorkspace({
           }))}
           placeholder={
             programCatalogId
-              ? 'Escolha o programa'
+              ? 'Escolha o curso'
               : 'Escolha um catálogo primeiro'
           }
           onValueChange={(value) => {
@@ -652,16 +530,7 @@ export function SemesterPlannerWorkspace({
             setProgramCatalogProgramId(value)
             setProgramCatalogProgramVariantId(variant?.id ?? '')
             setProgramLanguageId('')
-            updateGuide(
-              guideWith({
-                mode: 'program',
-                program: {
-                  catalogProgramId: numericId(value),
-                  catalogProgramVariantId: numericId(variant?.id ?? ''),
-                  languageId: null,
-                },
-              }),
-            )
+            setAnonymousSuggestionId('')
           }}
         />
       </label>
@@ -669,7 +538,7 @@ export function SemesterPlannerWorkspace({
         <label className="block text-xs font-extrabold">
           Modalidade
           <AutocompleteSelect
-            ariaLabel="Modalidade do programa"
+            ariaLabel="Modalidade do curso"
             value={programCatalogProgramVariantId}
             emptyLabel="Definir depois"
             options={selectedProgramCatalog.variants.map((variant) => ({
@@ -682,12 +551,7 @@ export function SemesterPlannerWorkspace({
             placeholder="Escolha a modalidade"
             onValueChange={(value) => {
               setProgramCatalogProgramVariantId(value)
-              updateGuide(
-                guideWith({
-                  mode: 'program',
-                  program: { catalogProgramVariantId: numericId(value) },
-                }),
-              )
+              setAnonymousSuggestionId('')
             }}
           />
         </label>
@@ -696,7 +560,7 @@ export function SemesterPlannerWorkspace({
         <label className="block text-xs font-extrabold">
           Língua
           <AutocompleteSelect
-            ariaLabel="Língua do programa"
+            ariaLabel="Língua do curso"
             value={programLanguageId}
             disabled={!selectedProgramCatalog}
             emptyLabel="Sem língua"
@@ -706,37 +570,98 @@ export function SemesterPlannerWorkspace({
             placeholder={
               selectedProgramCatalog
                 ? 'Escolha a língua'
-                : 'Escolha um programa primeiro'
+                : 'Escolha um curso primeiro'
             }
             onValueChange={(value) => {
               setProgramLanguageId(value)
-              updateGuide(
-                guideWith({
-                  mode: 'program',
-                  program: { languageId: numericId(value) },
-                }),
-              )
             }}
           />
         </label>
       )}
+      <label className="block text-xs font-extrabold">
+        Sugestão curricular
+        <AutocompleteSelect
+          ariaLabel="Sugestão do curso"
+          value={anonymousSuggestionId}
+          disabled={
+            !programCatalogProgramVariantId ||
+            anonymousSuggestionsQuery.isLoading ||
+            anonymousSuggestions.length === 1
+          }
+          emptyLabel="Sem sugestão"
+          options={anonymousSuggestions.map((item) => ({
+            value: item.id,
+            label: suggestionLabel(item),
+          }))}
+          placeholder={
+            anonymousSuggestionsQuery.isLoading
+              ? 'Carregando sugestões'
+              : anonymousSuggestions.length
+                ? 'Escolha a sugestão'
+                : 'Sem sugestão para esta modalidade'
+          }
+          onValueChange={setAnonymousSuggestionId}
+        />
+      </label>
+      {anonymousSuggestionsQuery.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Não foi possível carregar as sugestões.{' '}
+          <Button
+            variant="ghost"
+            onClick={() => void anonymousSuggestionsQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </p>
+      )}
+      {anonymousCurriculumDataQuery.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Não foi possível carregar os cursos.{' '}
+          <Button
+            variant="ghost"
+            onClick={() => void anonymousCurriculumDataQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </p>
+      )}
+      <Button
+        className="w-full"
+        disabled={
+          !offersEditable ||
+          !programCatalogProgramId ||
+          !programCatalogProgramVariantId ||
+          anonymousSuggestionsQuery.isFetching ||
+          anonymousSuggestionsQuery.isError
+        }
+        onClick={applyProgramConfiguration}
+      >
+        Aplicar curso
+      </Button>
     </div>
   )
-  const curriculumGuideConfigured =
-    guideSource === 'saved'
-      ? Boolean(guideCurriculumId && curriculumQuery.data)
-      : Boolean(anonymousSuggestionCourseIds)
-  const programGuideConfigured = Boolean(programCatalogProgramId)
+  const curriculumGuideConfigured = Boolean(guideCurriculumId)
+  const programGuideConfigured = Boolean(
+    document.guide.program.catalogProgramId,
+  )
   const guideSetup = (
     <section className="space-y-3 rounded-md border-2 border-dashed border-strong-border p-3">
       <p className="text-sm font-semibold">
-        {guideMode === 'curriculum'
-          ? 'Escolha um currículo para preencher este guia.'
-          : 'Escolha um programa para preencher este guia.'}
+        {guideMode === 'custom_curriculum'
+          ? 'Escolha um currículo salvo para preencher este guia.'
+          : 'Preencha o curso para mostrar os semestres sugeridos e os blocos de disciplinas.'}
       </p>
-      {guideMode === 'curriculum'
-        ? curriculumGuideConfiguration
-        : programGuideConfiguration}
+      <Button
+        variant="outline"
+        onClick={() => {
+          setConfigurationMode(
+            guideMode === 'custom_curriculum' ? 'custom_curriculum' : 'program',
+          )
+          setGuideConfigurationOpen(true)
+        }}
+      >
+        Configurar guia
+      </Button>
     </section>
   )
   const classAvailabilityStatus = (courseId: number) => {
@@ -1139,7 +1064,7 @@ export function SemesterPlannerWorkspace({
         }}
         onConfigureGuide={() => {
           setConfigurationMode(
-            guideMode === 'program' ? 'program' : 'curriculum',
+            guideMode === 'program' ? 'program' : 'custom_curriculum',
           )
           setGuideConfigurationOpen(true)
         }}
@@ -1354,57 +1279,59 @@ export function SemesterPlannerWorkspace({
                   </Button>
                 </div>
               )}
-              <Dialog
+              <ResponsiveDialog
                 open={guideConfigurationOpen}
                 onOpenChange={setGuideConfigurationOpen}
+                title="Configurar guia"
+                dialogContentClassName="sm:max-w-md"
+                bodyClassName="space-y-4"
               >
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Configurar guia</DialogTitle>
-                  </DialogHeader>
-                  <div className="mb-4 grid grid-cols-2 rounded-md border-2 border-strong-border p-0.5">
-                    <Button
-                      size="sm"
-                      variant={
-                        configurationMode === 'curriculum' ? 'default' : 'ghost'
-                      }
-                      onClick={() => setConfigurationMode('curriculum')}
-                    >
-                      Currículo
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={
-                        configurationMode === 'program' ? 'default' : 'ghost'
-                      }
-                      onClick={() => setConfigurationMode('program')}
-                    >
-                      Programa
-                    </Button>
-                  </div>
-                  {configurationMode === 'curriculum'
-                    ? curriculumGuideConfiguration
-                    : programGuideConfiguration}
-                  {configurationMode === 'program' && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        updateGuide(
-                          guideWith({
-                            program: {
-                              catalogProgramId: null,
-                              catalogProgramVariantId: null,
-                              languageId: null,
-                            },
-                          }),
-                        )
-                      }
-                    >
-                      Remover configuração de programa
-                    </Button>
-                  )}
-                </DialogContent>
-              </Dialog>
+                <div className="mb-4 flex flex-wrap gap-1 rounded-md border-2 border-strong-border p-0.5">
+                  <Button
+                    size="sm"
+                    variant={
+                      configurationMode === 'custom_curriculum'
+                        ? 'default'
+                        : 'ghost'
+                    }
+                    onClick={() => setConfigurationMode('custom_curriculum')}
+                  >
+                    Currículo customizado
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={
+                      configurationMode === 'program' ? 'default' : 'ghost'
+                    }
+                    onClick={() => setConfigurationMode('program')}
+                  >
+                    Curso
+                  </Button>
+                </div>
+                {configurationMode === 'custom_curriculum'
+                  ? curriculumGuideConfiguration
+                  : programGuideConfiguration}
+                {configurationMode === 'program' && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      updateGuide(
+                        guideWith({
+                          program: {
+                            suggestionId: null,
+                            catalogProgramId: null,
+                            catalogProgramVariantId: null,
+                            languageId: null,
+                          },
+                        }),
+                      )
+                      setGuideConfigurationOpen(false)
+                    }}
+                  >
+                    Remover configuração de curso
+                  </Button>
+                )}
+              </ResponsiveDialog>
               <CourseSearchDialog
                 open={manualCourseDialogOpen}
                 onOpenChange={setManualCourseDialogOpen}
@@ -1452,6 +1379,10 @@ export function SemesterPlannerWorkspace({
                     </div>
                   </div>
                 )}
+                {((guideMode === 'program' && !programGuideConfigured) ||
+                  (guideMode === 'custom_curriculum' &&
+                    !curriculumGuideConfigured)) &&
+                  guideSetup}
                 {guideTab === 'classes' ? (
                   <ClassesGuidePanel
                     canEdit={offersEditable}
@@ -1624,7 +1555,7 @@ export function SemesterPlannerWorkspace({
                       </section>
                     )
                   })()
-                ) : guideMode === 'curriculum' ? (
+                ) : guideMode === 'custom_curriculum' ? (
                   <>
                     <Button
                       className="w-full border-border"
@@ -1648,7 +1579,7 @@ export function SemesterPlannerWorkspace({
                         <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
                           {group.semester > 0
                             ? `${group.semester}º semestre`
-                            : 'Adicionadas manualmente'}
+                            : 'Não alocadas'}
                         </h3>
                         {renderDisciplineCollection(
                           group.courses.map(({ course }) => course),
@@ -1658,14 +1589,26 @@ export function SemesterPlannerWorkspace({
                     {!visibleDisciplineGroups.length &&
                       !visibleManualCourses.length &&
                       (curriculumGuideConfigured ? (
-                        <p className="p-3 text-sm text-muted-foreground">
-                          {hasRestrictiveGuideFilters
-                            ? 'Nenhuma disciplina atende aos filtros aplicados.'
-                            : 'Todas as disciplinas do currículo já estão planejadas.'}
-                        </p>
-                      ) : (
-                        guideSetup
-                      ))}
+                        curriculumQuery.isLoading ? (
+                          <LoadingState label="Carregando currículo salvo" />
+                        ) : curriculumQuery.isError ? (
+                          <p role="alert" className="text-sm text-destructive">
+                            Não foi possível carregar o currículo salvo.{' '}
+                            <Button
+                              variant="ghost"
+                              onClick={() => void curriculumQuery.refetch()}
+                            >
+                              Tentar novamente
+                            </Button>
+                          </p>
+                        ) : (
+                          <p className="p-3 text-sm text-muted-foreground">
+                            {curriculumQuery.data?.courses.length
+                              ? 'Nenhuma disciplina do currículo atende às ofertas e aos filtros atuais.'
+                              : 'Este currículo ainda não possui disciplinas.'}
+                          </p>
+                        )
+                      ) : null)}
                   </>
                 ) : guideMode === 'program' ? (
                   <>
@@ -1686,6 +1629,60 @@ export function SemesterPlannerWorkspace({
                         )}
                       </section>
                     )}
+                    {programGuideConfigured &&
+                      anonymousCurriculumDataQuery.isLoading && (
+                        <LoadingState label="Carregando dados do curso" />
+                      )}
+                    {programGuideConfigured &&
+                      anonymousCurriculumDataQuery.isError && (
+                        <p role="alert" className="text-sm text-destructive">
+                          Não foi possível carregar o curso.{' '}
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              void anonymousCurriculumDataQuery.refetch()
+                            }
+                          >
+                            Tentar novamente
+                          </Button>
+                        </p>
+                      )}
+                    {document.guide.program.suggestionId &&
+                      anonymousSuggestionsQuery.isLoading && (
+                        <LoadingState label="Carregando sugestão curricular" />
+                      )}
+                    {document.guide.program.suggestionId &&
+                      anonymousSuggestionsQuery.isError && (
+                        <p role="alert" className="text-sm text-destructive">
+                          Não foi possível carregar os semestres sugeridos.{' '}
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              void anonymousSuggestionsQuery.refetch()
+                            }
+                          >
+                            Tentar novamente
+                          </Button>
+                        </p>
+                      )}
+                    {!document.guide.program.suggestionId &&
+                      programGuideConfigured && (
+                        <p className="text-sm text-muted-foreground">
+                          Este curso está sem sugestão curricular. As
+                          disciplinas estão organizadas pelos blocos do
+                          programa.
+                        </p>
+                      )}
+                    {visibleDisciplineGroups.map((group) => (
+                      <section key={group.semester}>
+                        <h3 className="mb-2 text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
+                          {group.semester}º semestre
+                        </h3>
+                        {renderDisciplineCollection(
+                          group.courses.map(({ course }) => course),
+                        )}
+                      </section>
+                    ))}
                     {selectedProgramBlocks.map((group) => (
                       <section key={group.title} className="space-y-2">
                         <h3 className="text-xs font-black tracking-[0.12em] text-muted-foreground uppercase">
@@ -1699,7 +1696,11 @@ export function SemesterPlannerWorkspace({
                                     Number(requirement.selector.courseId),
                                   )
                                 : undefined
-                            if (course && manualCourseIdSet.has(course.id))
+                            if (
+                              course &&
+                              (manualCourseIdSet.has(course.id) ||
+                                suggestionCourseIds.has(course.id))
+                            )
                               return []
                             if (course) {
                               if (
@@ -1752,13 +1753,14 @@ export function SemesterPlannerWorkspace({
                     ))}
                     {!selectedProgramBlocks.length &&
                       !visibleManualCourses.length &&
-                      (programGuideConfigured ? (
+                      !document.guide.program.suggestionId &&
+                      (programGuideConfigured &&
+                      !anonymousCurriculumDataQuery.isLoading &&
+                      !anonymousCurriculumDataQuery.isError ? (
                         <p className="p-3 text-sm text-muted-foreground">
-                          Nenhum bloco disponível para este programa.
+                          Nenhum bloco disponível para este curso.
                         </p>
-                      ) : (
-                        guideSetup
-                      ))}
+                      ) : null)}
                     {selectedProgramBlocks.length > 0 &&
                       disciplineResultCount === 0 &&
                       filters.withoutUnavailable &&

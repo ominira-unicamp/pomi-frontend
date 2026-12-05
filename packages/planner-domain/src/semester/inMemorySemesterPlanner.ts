@@ -23,16 +23,12 @@ export function createInMemorySemesterPlanner({
     classIds: [],
     guide: {
       mode: 'none',
-      curriculum: {
-        source: null,
-        curriculumId: null,
-        suggestionId: null,
-        suggestionCatalogProgramId: null,
-      },
+      customCurriculumId: null,
       program: {
         catalogProgramId: null,
         catalogProgramVariantId: null,
         languageId: null,
+        suggestionId: null,
       },
       manualCourseIds: [],
     },
@@ -123,14 +119,8 @@ export function createInMemorySemesterPlanner({
           curriculumId: command.curriculumId,
           guide: {
             ...document.guide,
-            mode: command.curriculumId === null ? 'none' : 'curriculum',
-            curriculum: {
-              ...document.guide.curriculum,
-              source: command.curriculumId === null ? null : 'saved',
-              curriculumId: command.curriculumId,
-              suggestionId: null,
-              suggestionCatalogProgramId: null,
-            },
+            mode: 'custom_curriculum',
+            customCurriculumId: command.curriculumId,
           },
         }
         return ok(undefined)
@@ -138,7 +128,7 @@ export function createInMemorySemesterPlanner({
         document = {
           ...document,
           guide: structuredClone(command.guide),
-          curriculumId: command.guide.curriculum.curriculumId,
+          curriculumId: command.guide.customCurriculumId,
         }
         return ok(undefined)
       case 'clearPlanning':

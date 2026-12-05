@@ -9,21 +9,17 @@ const sdk = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }))
 vi.mock('@/api/client', () => ({ pomiSdk: { app: { periodPlans: sdk } } }))
 beforeEach(() => vi.clearAllMocks())
 
-for (const mode of ['curriculum', 'program', 'none'] as const) {
+for (const mode of ['custom_curriculum', 'program', 'none'] as const) {
   it(`sends both configurations when saving ${mode}`, () => {
     const guide = {
       ...emptyGuide(),
       mode,
-      curriculum: {
-        source: 'saved' as const,
-        curriculumId: 3,
-        suggestionId: null,
-        suggestionCatalogProgramId: null,
-      },
+      customCurriculumId: 3,
       program: {
         catalogProgramId: 4,
         catalogProgramVariantId: 5,
         languageId: null,
+        suggestionId: 6,
       },
       manualCourseIds: [9, 9],
     }
@@ -39,7 +35,7 @@ for (const mode of ['curriculum', 'program', 'none'] as const) {
     patchSemesterPlanning(7, 1, document, token)
     const expected = {
       mode: mode.toUpperCase(),
-      curriculum: { source: 'SAVED', saved: { curriculumId: 3 } },
+      customCurriculumId: 3,
       program: guide.program,
       manualCourseIds: [9],
     }

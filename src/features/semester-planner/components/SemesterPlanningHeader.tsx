@@ -129,8 +129,8 @@ export function SemesterPlanningHeader({
               onGuideModeChange(event.target.value as GuideMode)
             }
           >
-            <option value="curriculum">Currículo</option>
-            <option value="program">Programa</option>
+            <option value="custom_curriculum">Currículo customizado</option>
+            <option value="program">Curso</option>
             <option value="none">Nenhum</option>
           </select>
           <DropdownMenu>

@@ -30,12 +30,12 @@ export function buildSemesterGuideView({
   anonymousData,
   curriculum,
   anonymousSuggestionCourseIds,
+  suggestionCourses,
   completedCourseIds,
   eligibility,
   filters,
   guideCurriculumId,
   guideMode,
-  guideSource,
   manualCourseIds,
   programLanguageId,
   programCatalogProgramVariantId,
@@ -49,12 +49,12 @@ export function buildSemesterGuideView({
   anonymousSuggestionCourseIds?: ReadonlyArray<
     Readonly<{ semester: number; courseIds: ReadonlyArray<number> }>
   >
+  suggestionCourses?: ReadonlyArray<SemesterCourse>
   completedCourseIds: ReadonlySet<number>
   eligibility: ReturnType<typeof useSemesterEligibility>
   filters: ReturnType<typeof useClassesGuideFilters>['filters']
   guideCurriculumId?: number | null
   guideMode: GuideMode
-  guideSource: 'saved' | 'suggestion'
   manualCourseIds: ReadonlyArray<number>
   programLanguageId: string
   programCatalogProgramVariantId: string
@@ -83,6 +83,9 @@ export function buildSemesterGuideView({
       })
     }
   }
+  for (const course of suggestionCourses ?? []) {
+    if (!courseById.has(course.id)) courseById.set(course.id, course)
+  }
   const classById = new Map(data.classes.map((item) => [item.id, item]))
   const plannerSummary = buildSemesterPlannerSummary({
     selectedClasses: snapshot.selectedClasses,
@@ -100,7 +103,7 @@ export function buildSemesterGuideView({
       [],
   )
   const curriculumGuideCourses =
-    guideSource === 'saved' && guideCurriculumId
+    guideMode === 'custom_curriculum' && guideCurriculumId
       ? (curriculum?.courses ?? []).flatMap((item) => {
           const course = courseById.get(Number(item.courseId))
           if (!course) return []
@@ -113,7 +116,7 @@ export function buildSemesterGuideView({
             },
           ]
         })
-      : guideSource === 'suggestion' && anonymousSuggestionCourseIds
+      : guideMode === 'program' && anonymousSuggestionCourseIds
         ? anonymousSuggestionCourseIds.flatMap((semester) =>
             semester.courseIds.flatMap((courseId) => {
               const course = courseById.get(courseId)
@@ -121,9 +124,15 @@ export function buildSemesterGuideView({
             }),
           )
         : []
-  const guideCourses = curriculumGuideCourses.filter(
-    (item, index, items) =>
-      items.findIndex((other) => other.course.id === item.course.id) === index,
+  const guideCourses = [...curriculumGuideCourses]
+    .sort((a, b) => a.semester - b.semester)
+    .filter(
+      (item, index, items) =>
+        items.findIndex((other) => other.course.id === item.course.id) ===
+        index,
+    )
+  const suggestionCourseIds = new Set(
+    guideMode === 'program' ? guideCourses.map(({ course }) => course.id) : [],
   )
   const scheduledCourseIds = new Set(
     document.classIds.flatMap((classId) => {
@@ -246,6 +255,7 @@ export function buildSemesterGuideView({
         const course = courseById.get(courseId)
         return course &&
           !manualCourseIdSet.has(course.id) &&
+          !suggestionCourseIds.has(course.id) &&
           disciplineMatchesFilters(course)
           ? [course]
           : []
@@ -303,7 +313,24 @@ export function buildSemesterGuideView({
     scheduledCourseIds,
     selectedClassIdsWithConflict,
     selectedIds,
-    selectedProgramBlocks,
+    selectedProgramBlocks: selectedProgramBlocks
+      .map((group) => ({
+        ...group,
+        blocks: {
+          ...group.blocks,
+          mandatory: group.blocks.mandatory.filter(
+            (requirement) =>
+              requirement.selector.type !== 'specificCourse' ||
+              !suggestionCourseIds.has(Number(requirement.selector.courseId)),
+          ),
+        },
+      }))
+      .filter(
+        (group) =>
+          group.blocks.mandatory.length > 0 ||
+          group.blocks.electives.length > 0,
+      ),
+    suggestionCourseIds,
     visibleDisciplineGroups,
     visibleManualCourses,
   }

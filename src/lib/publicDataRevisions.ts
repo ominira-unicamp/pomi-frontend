@@ -12,8 +12,6 @@ const requests = new Map<
   string,
   { identity: symbol; promise: Promise<string> }
 >()
-export const dataRevisionsEnabled =
-  import.meta.env.VITE_DATA_REVISIONS_ENABLED === 'true'
 
 export function beginPublicDataSession() {
   session += 1

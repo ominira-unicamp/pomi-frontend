@@ -1,22 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-
 import {
   catalogProgramVariantForSelection,
   suggestionLabel,
 } from '@pomi/planner-domain/curriculum'
+import { emptyGuide, numericId } from '@pomi/planner-domain/semester'
+import {
+  createSemesterPlanning,
+  loadSemesterPlannerStaticData,
+} from './data/semesterPlanningApi'
 import type { CatalogProgramId } from '@pomi/planner-domain/curriculum'
+import type {
+  GuideMode,
+  SemesterPlanningDocument,
+} from '@pomi/planner-domain/semester'
 import type { InitialAcademicSelection } from '@/planning-drafts/components/InitialAcademicSelectionFields'
 import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraftBootstrap'
-import type { SemesterPlanningDocument } from '@pomi/planner-domain/semester'
 import { loadPublicCatalogs } from '@/catalog/data/publicCatalogResources'
 import { isApiError } from '@/api/errors'
 import { requireCurrentUserId } from '@/features/identity/identityApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { loadProgramOptions } from '@/catalog/data/curriculumCatalogApi'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
-import { CreationWizard } from '@/components/CreationWizard'
 import {
   ErrorState,
   LoadingState,
@@ -29,11 +35,6 @@ import { InitialAcademicSelectionFields } from '@/planning-drafts/components/Ini
 import { listCurricula } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
 import { semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { loadCurriculumSuggestions } from '@/catalog/data/curriculumSuggestionApi'
-import {
-  createSemesterPlanning,
-  loadSemesterPlannerStaticData,
-} from '@/features/semester-planner/data/semesterPlanningApi'
-
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
 import { useStudentAcademicProfile } from '@/features/student/hooks/useStudentAcademicProfile'
@@ -41,8 +42,6 @@ import {
   privateQueryKeys,
   publicQueryKeys,
 } from '@/integrations/tanstack-query/queryKeys'
-
-const steps = ['Identificação', 'Guia de disciplinas', 'Revisão']
 
 export function SemesterPlanCreationPage() {
   const auth = useOptionalAuth()
@@ -58,15 +57,9 @@ export function SemesterPlanCreationPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { userId, profileQuery } = useStudentAcademicProfile()
-  const [step, setStep] = useState(0)
   const [name, setName] = useState('Novo planejamento de semestre')
   const [studyPeriodId, setStudyPeriodId] = useState('')
-  const [guideMode, setGuideMode] = useState<'none' | 'curriculum' | 'program'>(
-    'none',
-  )
-  const [curriculumSource, setCurriculumSource] = useState<
-    'saved' | 'suggestion'
-  >('suggestion')
+  const [guideMode, setGuideMode] = useState<GuideMode>('program')
   const [curriculumId, setCurriculumId] = useState('')
   const [selection, setSelection] = useState<InitialAcademicSelection>({
     catalogId: '',
@@ -75,9 +68,7 @@ export function SemesterPlanCreationPage() {
     catalogProgramVariantId: '',
     languageId: '',
   })
-  const [programSelection, setProgramSelection] =
-    useState<InitialAcademicSelection | null>(null)
-  const programValues = programSelection ?? selection
+  const selectionTouched = useRef(false)
   const [suggestionId, setSuggestionId] = useState('')
   const [error, setError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
@@ -90,35 +81,29 @@ export function SemesterPlanCreationPage() {
       loadSemesterPlannerStaticData(undefined, { signal }),
     staleTime: 60 * 60_000,
   })
-  const needsPrograms =
-    step >= 1 &&
-    guideMode !== 'none' &&
-    (guideMode === 'program' || curriculumSource === 'suggestion')
-  const selectedCatalogId =
-    guideMode === 'program' ? programValues.catalogId : selection.catalogId
   const catalogListQuery = useQuery({
     queryKey: ['public', 'catalogs'],
     queryFn: () => loadPublicCatalogs(),
-    enabled: needsPrograms,
+    enabled: guideMode === 'program',
     staleTime: 0,
     meta: { publicResources: ['catalogs'] },
   })
   const catalogQuery = useQuery({
-    queryKey: ['public', 'program-options', selectedCatalogId],
+    queryKey: ['public', 'program-options', selection.catalogId],
     queryFn: async () => {
       const result = await loadProgramOptions({
-        catalogId: Number(selectedCatalogId),
+        catalogId: Number(selection.catalogId),
       })
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
+    enabled: guideMode === 'program' && Boolean(selection.catalogId),
     staleTime: 0,
-    enabled: needsPrograms && Boolean(selectedCatalogId),
   })
   const curriculaQuery = useQuery({
     queryKey: privateQueryKeys.curricula(sessionSubject, userId),
     queryFn: () => listCurricula(userId!, auth.getAccessToken),
-    enabled: step >= 1 && guideMode === 'curriculum' && Boolean(userId),
+    enabled: guideMode === 'custom_curriculum' && Boolean(userId),
     retry: false,
   })
   const suggestionsQuery = useQuery({
@@ -127,165 +112,98 @@ export function SemesterPlanCreationPage() {
     ),
     queryFn: () =>
       loadCurriculumSuggestions(selection.catalogProgramId as CatalogProgramId),
-    enabled:
-      step >= 1 &&
-      guideMode === 'curriculum' &&
-      curriculumSource === 'suggestion' &&
-      Boolean(selection.catalogProgramId),
+    enabled: guideMode === 'program' && Boolean(selection.catalogProgramId),
     retry: false,
   })
-  const programsData = catalogQuery.data ?? { catalogPrograms: [], courses: [] }
-  const catalogOptions = (catalogListQuery.data ?? [])
-    .map((item) => ({ value: String(item.id), label: `Catálogo ${item.year}` }))
-    .sort((a, b) => b.label.localeCompare(a.label))
-  const suggestions = suggestionsQuery.data ?? []
+  const suggestions = (suggestionsQuery.data ?? []).filter(
+    (item) =>
+      item.catalogProgramVariantId === selection.catalogProgramVariantId,
+  )
   const suggestion = suggestions.find((item) => item.id === suggestionId)
-
   useEffect(() => {
-    const latestPeriod = mostRecentStudyPeriodsFirst(
+    const latest = mostRecentStudyPeriodsFirst(
       staticQuery.data?.studyPeriods ?? [],
     ).find(
-      (period) =>
-        period.yearPeriod === 'FIRST_SEMESTER' ||
-        period.yearPeriod === 'SECOND_SEMESTER',
+      (item) =>
+        item.yearPeriod === 'FIRST_SEMESTER' ||
+        item.yearPeriod === 'SECOND_SEMESTER',
     )
-    if (latestPeriod)
-      setStudyPeriodId((selected) => selected || String(latestPeriod.id))
+    if (latest) setStudyPeriodId((current) => current || String(latest.id))
   }, [staticQuery.data])
-
-  useEffect(() => {
-    if (suggestions.length === 1) setSuggestionId(suggestions[0].id)
-    else if (!suggestions.some((item) => item.id === suggestionId))
-      setSuggestionId('')
-  }, [suggestionId, suggestions])
-
   useEffect(() => {
     const profile = profileQuery.data
-    if (!profile || selection.catalogId) return
-    setSelection((current) => ({
-      ...current,
-      catalogId: String(profile.catalogId),
-      programId: String(profile.programId),
-    }))
-  }, [profileQuery.data, selection.catalogId])
-  useEffect(() => {
-    const profile = profileQuery.data
-    if (!profile || selection.catalogProgramId || !catalogQuery.data) return
-    const catalogProgram = catalogQuery.data.catalogPrograms.find(
+    if (!profile || selectionTouched.current || selection.catalogProgramId)
+      return
+    const program = catalogQuery.data?.catalogPrograms.find(
       (item) =>
         Number(item.catalog.id) === profile.catalogId &&
         Number(item.program.id) === profile.programId,
     )
-    if (!catalogProgram) return
     setSelection({
-      catalogId: catalogProgram.catalog.id,
-      programId: catalogProgram.program.id,
-      catalogProgramId: catalogProgram.id,
-      catalogProgramVariantId:
-        catalogProgramVariantForSelection(
-          catalogProgram,
-          profile.specializationId,
-        )?.id ?? '',
-      languageId: catalogProgram.languages.some(
+      catalogId: String(profile.catalogId),
+      programId: String(profile.programId),
+      catalogProgramId: program?.id ?? '',
+      catalogProgramVariantId: program
+        ? (catalogProgramVariantForSelection(program, profile.specializationId)
+            ?.id ?? '')
+        : '',
+      languageId: program?.languages.some(
         (item) => Number(item.id) === profile.languageId,
       )
         ? String(profile.languageId)
         : '',
     })
-  }, [catalogQuery.data, profileQuery.data, selection.catalogProgramId])
-
+  }, [profileQuery.data, catalogQuery.data, selection.catalogProgramId])
   useEffect(() => {
-    if (!catalogQuery.data) return
-    const reconcile = (
-      current: InitialAcademicSelection,
-    ): InitialAcademicSelection => {
-      if (!current.catalogId || !current.programId || current.catalogProgramId)
-        return current
-      const program = catalogQuery.data.catalogPrograms.find(
-        (item) =>
-          item.catalog.id === current.catalogId &&
-          item.program.id === current.programId,
-      )
-      return program
-        ? {
-            ...current,
-            catalogProgramId: program.id,
-            catalogProgramVariantId:
-              catalogProgramVariantForSelection(program)?.id ?? '',
-          }
-        : current
-    }
-    setSelection(reconcile)
-    setProgramSelection((current) => (current ? reconcile(current) : current))
-  }, [catalogQuery.data])
-  const validFirstStep = Boolean(name.trim() && studyPeriodId)
-  const programSelectionComplete =
-    !programSelection?.catalogProgramId ||
-    Boolean(programSelection.catalogProgramVariantId)
-  const validGuideStep =
-    programSelectionComplete &&
-    (guideMode === 'none' ||
-      (guideMode === 'program' &&
-        Boolean(
-          programValues.catalogProgramId &&
-          programValues.catalogProgramVariantId,
-        )) ||
-      (guideMode === 'curriculum' &&
-        (curriculumSource === 'saved'
-          ? Boolean(curriculumId)
-          : Boolean(suggestion))))
-  const generatedDocument: SemesterPlanningDocument = {
+    const matching = (suggestionsQuery.data ?? []).filter(
+      (item) =>
+        item.catalogProgramVariantId === selection.catalogProgramVariantId,
+    )
+    if (matching.length === 1) setSuggestionId(matching[0].id)
+    else if (!matching.some((item) => item.id === suggestionId))
+      setSuggestionId('')
+  }, [suggestionsQuery.data, selection.catalogProgramVariantId, suggestionId])
+  const programSelected = Boolean(
+    selection.catalogProgramId && selection.catalogProgramVariantId,
+  )
+  const partialSelection =
+    Boolean(
+      selection.catalogId || selection.programId || selection.catalogProgramId,
+    ) && !programSelected
+  const canSubmit =
+    Boolean(name.trim() && studyPeriodId) &&
+    !submitting &&
+    (guideMode === 'custom_curriculum'
+      ? Boolean(auth.isAuthenticated)
+      : !partialSelection &&
+        (!programSelected ||
+          (!suggestionsQuery.isPending &&
+            !suggestionsQuery.isError &&
+            (suggestions.length <= 1 || Boolean(suggestion)))))
+  const document: SemesterPlanningDocument = {
     name: name.trim(),
-    studyPeriodId: studyPeriodId ? Number(studyPeriodId) : null,
-    curriculumId:
-      curriculumSource === 'saved' && curriculumId
-        ? Number(curriculumId)
-        : null,
+    studyPeriodId: numericId(studyPeriodId),
+    curriculumId: numericId(curriculumId),
     classIds: [],
     guide: {
+      ...emptyGuide(),
       mode: guideMode,
-      curriculum: {
-        source:
-          curriculumSource === 'saved'
-            ? curriculumId
-              ? 'saved'
-              : null
-            : suggestion
-              ? 'suggestion'
-              : null,
-        curriculumId:
-          curriculumSource === 'saved' && curriculumId
-            ? Number(curriculumId)
-            : null,
-        suggestionId:
-          curriculumSource === 'suggestion' && suggestion
-            ? Number(suggestion.id)
-            : null,
-        suggestionCatalogProgramId:
-          curriculumSource === 'suggestion' && selection.catalogProgramId
-            ? Number(selection.catalogProgramId)
-            : null,
-      },
+      customCurriculumId: numericId(curriculumId),
       program: {
-        catalogProgramId:
-          programSelection && programValues.catalogProgramId
-            ? Number(programValues.catalogProgramId)
-            : null,
-        catalogProgramVariantId:
-          programSelection && programValues.catalogProgramVariantId
-            ? Number(programValues.catalogProgramVariantId)
-            : null,
-        languageId: programValues.languageId
-          ? Number(programValues.languageId)
+        catalogProgramId: programSelected
+          ? numericId(selection.catalogProgramId)
           : null,
+        catalogProgramVariantId: programSelected
+          ? numericId(selection.catalogProgramVariantId)
+          : null,
+        languageId: programSelected ? numericId(selection.languageId) : null,
+        suggestionId:
+          programSelected && suggestion ? numericId(suggestion.id) : null,
       },
-      manualCourseIds: [],
     },
   }
-  const document = generatedDocument
-
   async function submit() {
-    if (!validFirstStep || !validGuideStep || !document.studyPeriodId) return
+    if (!canSubmit || !document.studyPeriodId) return
     setSubmitting(true)
     setError(undefined)
     try {
@@ -356,338 +274,235 @@ export function SemesterPlanCreationPage() {
         <ErrorState
           title="Não foi possível iniciar o planejamento"
           description="Períodos e dados acadêmicos não estão disponíveis."
+          action={{
+            label: 'Tentar novamente',
+            onClick: () => void staticQuery.refetch(),
+          }}
         />
       </PageContainer>
     )
-
-  const selectedPeriod = staticQuery.data.studyPeriods.find(
-    (item) => String(item.id) === studyPeriodId,
-  )
-  const selectedCatalogProgram = catalogQuery.data?.catalogPrograms.find(
-    (item) => item.id === selection.catalogProgramId,
-  )
   return (
     <PageContainer>
       <PageHeader
         eyebrow="Planejamento acadêmico"
         title="Novo planejamento de semestre"
-        description="Escolha o período e como o guia deve apresentar as disciplinas disponíveis."
+        description="Escolha o período e a referência para o guia de disciplinas."
       />
-      {error && (
-        <p
-          role="alert"
-          className="mb-5 rounded-md border-2 border-destructive p-3 text-sm font-semibold text-destructive"
-        >
-          {error}
-        </p>
-      )}
-      <CreationWizard
-        step={step}
-        steps={steps}
-        canContinue={
-          step === 0 ? validFirstStep : step === 1 ? validGuideStep : true
-        }
-        isSubmitting={submitting}
-        submitLabel={
-          auth.isAuthenticated ? 'Criar planejamento' : 'Criar rascunho'
-        }
-        onBack={() => setStep((current) => current - 1)}
-        onCancel={() => void navigate({ to: '/planejamentos-de-semestre' })}
-        onContinue={() =>
-          step < 2 ? setStep((current) => current + 1) : void submit()
-        }
+      <form
+        className="space-y-6 rounded-lg border-2 border-strong-border bg-card p-4 sm:p-6"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void submit()
+        }}
       >
-        {step === 0 && (
-          <div className="space-y-5">
-            <StepTitle
-              title="Identificação e período"
-              description="O período determina quais turmas e horários estarão disponíveis e ficará fixo depois da criação."
-            />
-            <label className="block space-y-2 text-sm font-bold">
-              <span>Nome</span>
-              <Input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <span className="block text-xs font-normal text-muted-foreground">
-                Use um nome que ajude a comparar esta alternativa com outros
-                horários.
-              </span>
-            </label>
-            <label className="block space-y-2 text-sm font-bold">
-              <span>Período letivo</span>
-              <AutocompleteSelect
-                ariaLabel="Período letivo do planejamento"
-                value={studyPeriodId}
-                options={mostRecentStudyPeriodsFirst(
-                  staticQuery.data.studyPeriods,
-                ).map((item) => ({
-                  value: String(item.id),
-                  label: studyPeriodLabel(item),
-                }))}
-                placeholder="Escolha o período"
-                onValueChange={setStudyPeriodId}
-              />
-              <span className="block text-xs font-normal text-muted-foreground">
-                Somente turmas oferecidas neste período poderão ser adicionadas.
-              </span>
-            </label>
-          </div>
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-destructive">
+            {error}
+          </p>
         )}
-        {step === 1 && (
-          <div className="space-y-6">
-            <StepTitle
-              title="Guia de disciplinas"
-              description="O guia filtra o que aparece como opção; ele não adiciona nenhuma turma automaticamente."
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="space-y-2 text-sm font-bold">
+            <span>Nome</span>
+            <Input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
             />
-            <div className="grid gap-3 sm:grid-cols-3">
-              <GuideChoice
-                active={guideMode === 'curriculum'}
-                title="Currículo"
-                description="Mostra disciplinas de um currículo salvo ou de uma sugestão oficial."
-                onClick={() => setGuideMode('curriculum')}
-              />
-              <GuideChoice
-                active={guideMode === 'program'}
-                title="Programa"
-                description="Mostra disciplinas que atendem aos blocos do programa escolhido."
-                onClick={() => {
-                  setProgramSelection(programValues)
-                  setGuideMode('program')
+          </label>
+          <label className="space-y-2 text-sm font-bold">
+            <span>Período letivo</span>
+            <AutocompleteSelect
+              ariaLabel="Período letivo do planejamento"
+              value={studyPeriodId}
+              options={mostRecentStudyPeriodsFirst(
+                staticQuery.data.studyPeriods,
+              ).map((item) => ({
+                value: String(item.id),
+                label: studyPeriodLabel(item),
+              }))}
+              placeholder="Escolha o período"
+              onValueChange={setStudyPeriodId}
+            />
+            <span className="block text-xs font-normal text-muted-foreground">
+              O período ficará fixo após a criação.
+            </span>
+          </label>
+        </div>
+        <fieldset className="space-y-4 border-t border-border pt-5">
+          <legend className="text-sm font-bold">Guia de disciplinas</legend>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant={guideMode === 'program' ? 'default' : 'outline'}
+              aria-pressed={guideMode === 'program'}
+              onClick={() => setGuideMode('program')}
+            >
+              Curso
+            </Button>
+            <Button
+              type="button"
+              variant={
+                guideMode === 'custom_curriculum' ? 'default' : 'outline'
+              }
+              aria-pressed={guideMode === 'custom_curriculum'}
+              disabled={!auth.isAuthenticated}
+              onClick={() => setGuideMode('custom_curriculum')}
+            >
+              Currículo customizado
+            </Button>
+          </div>
+          {!auth.isAuthenticated && (
+            <p className="text-xs text-muted-foreground">
+              Entre na sua conta para usar um currículo salvo.
+            </p>
+          )}
+          {guideMode === 'program' ? (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                As disciplinas da sugestão aparecem por semestre. Os blocos do
+                curso complementam o guia com as demais disciplinas.
+              </p>
+              <InitialAcademicSelectionFields
+                programLabel="Curso"
+                staticData={
+                  catalogQuery.data ?? { catalogPrograms: [], courses: [] }
+                }
+                catalogOptions={(catalogListQuery.data ?? [])
+                  .map((item) => ({
+                    value: String(item.id),
+                    label: `Catálogo ${item.year}`,
+                  }))
+                  .sort((a, b) => b.label.localeCompare(a.label))}
+                value={selection}
+                onChange={(next) => {
+                  selectionTouched.current = true
+                  setSelection(next)
+                  setSuggestionId('')
                 }}
               />
-              <GuideChoice
-                active={guideMode === 'none'}
-                title="Nenhum"
-                description="Começa com seleção livre para adicionar disciplinas manualmente."
-                onClick={() => setGuideMode('none')}
-              />
-            </div>
-            {guideMode !== 'none' &&
-              (catalogQuery.isLoading || catalogListQuery.isLoading) && (
-                <LoadingState label="Carregando programas" />
+              {(catalogQuery.isFetching || catalogListQuery.isFetching) && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Carregando cursos…
+                </p>
               )}
-            {guideMode !== 'none' && catalogListQuery.isError && (
-              <ErrorState
-                title="Não foi possível carregar os catálogos"
-                description="Suas escolhas foram preservadas."
-                action={{
-                  label: 'Tentar novamente',
-                  onClick: () => void catalogListQuery.refetch(),
-                }}
-              />
-            )}
-            {guideMode !== 'none' && catalogQuery.isError && (
-              <ErrorState
-                title="Não foi possível carregar os programas"
-                description="Suas escolhas foram preservadas."
-                action={{
-                  label: 'Tentar novamente',
-                  onClick: () => void catalogQuery.refetch(),
-                }}
-              />
-            )}
-            {guideMode === 'curriculum' && (
-              <div className="space-y-5 border-t border-strong-border/30 pt-5">
-                {auth.isAuthenticated &&
-                  (curriculaQuery.data?.length ?? 0) > 0 && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant={
-                          curriculumSource === 'saved' ? 'default' : 'outline'
-                        }
-                        onClick={() => setCurriculumSource('saved')}
-                      >
-                        Currículo salvo
-                      </Button>
-                      <Button
-                        variant={
-                          curriculumSource === 'suggestion'
-                            ? 'default'
-                            : 'outline'
-                        }
-                        onClick={() => setCurriculumSource('suggestion')}
-                      >
-                        Sugestão curricular
-                      </Button>
-                    </div>
-                  )}
-                {curriculumSource === 'saved' && auth.isAuthenticated ? (
+              {catalogListQuery.isError && (
+                <ErrorState
+                  title="Não foi possível carregar os catálogos"
+                  description="Suas escolhas foram mantidas."
+                  action={{
+                    label: 'Tentar novamente',
+                    onClick: () => void catalogListQuery.refetch(),
+                  }}
+                />
+              )}
+              {catalogQuery.isError && (
+                <ErrorState
+                  title="Não foi possível carregar os cursos"
+                  description="Suas escolhas foram mantidas."
+                  action={{
+                    label: 'Tentar novamente',
+                    onClick: () => void catalogQuery.refetch(),
+                  }}
+                />
+              )}
+              {programSelected &&
+                (suggestionsQuery.isError ? (
+                  <ErrorState
+                    title="Não foi possível carregar as sugestões"
+                    description="Tente novamente antes de criar o planejamento."
+                    action={{
+                      label: 'Tentar novamente',
+                      onClick: () => void suggestionsQuery.refetch(),
+                    }}
+                  />
+                ) : suggestionsQuery.isFetching ? (
+                  <p role="status">Carregando sugestões…</p>
+                ) : suggestions.length > 0 ? (
                   <label className="block space-y-2 text-sm font-bold">
-                    <span>Currículo salvo</span>
+                    <span>Sugestão curricular</span>
                     <AutocompleteSelect
-                      ariaLabel="Currículo inicial do guia"
-                      value={curriculumId}
-                      options={(curriculaQuery.data ?? []).map((item) => ({
-                        value: String(item.id),
-                        label: item.name,
+                      ariaLabel="Sugestão inicial do guia"
+                      value={suggestionId}
+                      disabled={suggestions.length === 1}
+                      options={suggestions.map((item) => ({
+                        value: item.id,
+                        label: suggestionLabel(item),
                       }))}
-                      placeholder="Escolha o currículo"
-                      onValueChange={setCurriculumId}
+                      placeholder="Escolha a sugestão"
+                      onValueChange={setSuggestionId}
                     />
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      O guia usa as disciplinas já organizadas nesse
-                      planejamento curricular.
-                    </span>
                   </label>
                 ) : (
-                  <>
-                    <InitialAcademicSelectionFields
-                      staticData={programsData}
-                      catalogOptions={catalogOptions}
-                      value={selection}
-                      showSpecialization={false}
-                      showLanguage={false}
-                      onChange={(next) => {
-                        setSelection(next)
-                        setSuggestionId('')
-                      }}
-                    />
-                    <label className="block space-y-2 text-sm font-bold">
-                      <span>Sugestão</span>
-                      <AutocompleteSelect
-                        ariaLabel="Sugestão inicial do guia"
-                        value={suggestionId}
-                        disabled={
-                          !selection.catalogProgramId ||
-                          suggestions.length === 1
-                        }
-                        options={suggestions.map((item) => ({
-                          value: item.id,
-                          label: suggestionLabel(item),
-                        }))}
-                        placeholder={
-                          selection.catalogProgramId
-                            ? 'Escolha a sugestão'
-                            : 'Escolha catálogo e programa primeiro'
-                        }
-                        onValueChange={setSuggestionId}
-                      />
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        A sugestão define quais disciplinas aparecem organizadas
-                        por semestre.
-                      </span>
-                    </label>
-                  </>
-                )}
-              </div>
-            )}
-            {guideMode === 'program' && (
-              <div className="border-t border-strong-border/30 pt-5">
-                <InitialAcademicSelectionFields
-                  staticData={programsData}
-                  catalogOptions={catalogOptions}
-                  value={programValues}
-                  onChange={setProgramSelection}
-                />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setProgramSelection({
-                      catalogId: '',
-                      programId: '',
-                      catalogProgramId: '',
-                      catalogProgramVariantId: '',
-                      languageId: '',
-                    })
-                    setGuideMode('none')
-                  }}
-                >
-                  Remover configuração de programa
-                </Button>
-                {!validGuideStep && (
-                  <p
-                    role="status"
-                    className="mt-4 text-sm text-muted-foreground"
-                  >
-                    Para usar o guia por programa, selecione catálogo, programa,
-                    modalidade, quando disponível. A língua é opcional. Se essas
-                    opções não estiverem disponíveis, escolha outro programa ou
-                    use o guia Nenhum.
+                  <p className="text-sm text-muted-foreground">
+                    Esta modalidade não possui sugestão curricular. O guia
+                    mostrará os blocos do curso.
                   </p>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        {step === 2 && (
-          <div className="space-y-5">
-            <StepTitle
-              title="Revise o planejamento"
-              description="O planejamento será criado somente ao confirmar esta etapa."
-            />
-            <dl className="divide-y divide-strong-border/20">
-              <ReviewRow label="Nome" value={name} />
-              <ReviewRow
-                label="Período"
-                value={selectedPeriod ? studyPeriodLabel(selectedPeriod) : ''}
-              />
-              <ReviewRow
-                label="Guia"
-                value={
-                  guideMode === 'none'
-                    ? 'Nenhum — seleção livre'
-                    : guideMode === 'program'
-                      ? `Programa${selectedCatalogProgram ? ` — ${selectedCatalogProgram.program.code} ${selectedCatalogProgram.program.name}` : ''}`
-                      : curriculumSource === 'saved'
-                        ? `Currículo salvo — ${curriculaQuery.data?.find((item) => String(item.id) === curriculumId)?.name ?? ''}`
-                        : `Sugestão curricular — ${suggestion ? suggestionLabel(suggestion) : ''}`
-                }
-              />
-            </dl>
-          </div>
-        )}
-      </CreationWizard>
+                ))}
+              {!selection.catalogId && (
+                <p className="text-sm text-muted-foreground">
+                  Você pode começar sem curso e preencher essa configuração no
+                  guia depois.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Use as disciplinas e os períodos de um currículo que você já
+                salvou. Você também pode escolher o currículo depois, no guia.
+              </p>
+              {curriculaQuery.isLoading ? (
+                <LoadingState label="Carregando currículos salvos" />
+              ) : curriculaQuery.isError ? (
+                <ErrorState
+                  title="Não foi possível carregar seus currículos"
+                  description="Suas escolhas foram mantidas."
+                  action={{
+                    label: 'Tentar novamente',
+                    onClick: () => void curriculaQuery.refetch(),
+                  }}
+                />
+              ) : (
+                <label className="block space-y-2 text-sm font-bold">
+                  <span>Currículo salvo</span>
+                  <AutocompleteSelect
+                    ariaLabel="Currículo inicial do guia"
+                    value={curriculumId}
+                    options={(curriculaQuery.data ?? []).map((item) => ({
+                      value: String(item.id),
+                      label: item.name,
+                    }))}
+                    placeholder="Escolha o currículo"
+                    onValueChange={setCurriculumId}
+                  />
+                </label>
+              )}
+              {curriculaQuery.isSuccess && !curriculaQuery.data.length && (
+                <p className="text-sm text-muted-foreground">
+                  Você ainda não possui currículos salvos. Use o guia por curso
+                  ou crie um planejamento de currículo primeiro.
+                </p>
+              )}
+            </div>
+          )}
+        </fieldset>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={() => void navigate({ to: '/planejamentos-de-semestre' })}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!canSubmit}>
+            {submitting
+              ? 'Criando…'
+              : auth.isAuthenticated
+                ? 'Criar planejamento'
+                : 'Começar rascunho'}
+          </Button>
+        </div>
+      </form>
     </PageContainer>
-  )
-}
-
-function StepTitle({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
-  return (
-    <div>
-      <h2 className="text-xl font-extrabold">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-    </div>
-  )
-}
-
-function GuideChoice({
-  active,
-  title,
-  description,
-  onClick,
-}: {
-  active: boolean
-  title: string
-  description: string
-  onClick: () => void
-}) {
-  return (
-    <Button
-      type="button"
-      variant={active ? 'default' : 'outline'}
-      className="h-auto items-start justify-start whitespace-normal p-4 text-left"
-      onClick={onClick}
-    >
-      <span>
-        <strong className="block">{title}</strong>
-        <span className="mt-1 block text-xs font-normal">{description}</span>
-      </span>
-    </Button>
-  )
-}
-
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
-      <dt className="text-sm font-bold">{label}</dt>
-      <dd className="text-sm text-muted-foreground">{value}</dd>
-    </div>
   )
 }

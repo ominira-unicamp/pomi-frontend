@@ -35,7 +35,6 @@ import type {
 } from '@pomi/planner-domain/curriculum'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { scrollElementIntoView } from '@/lib/dom'
-import { dataRevisionsEnabled } from '@/lib/publicDataRevisions'
 import { CatalogProgramAbout } from '@/features/catalog-program/CatalogProgramAbout'
 import {
   CatalogProgramDependencyTree,
@@ -117,7 +116,7 @@ export function CatalogProgramDetails({
     ),
     queryFn: () => loadCatalogPrerequisites(selectedProgram.catalog.year),
     meta: { publicResources: ['catalog-courses'] },
-    staleTime: dataRevisionsEnabled ? 0 : Infinity,
+    staleTime: 0,
   })
   const connectedCourseIds = useMemo(() => {
     const courseIds = new Set<string>()

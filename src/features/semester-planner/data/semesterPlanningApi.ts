@@ -70,33 +70,24 @@ type ApiPlanningGuideInput = AppComponents['schemas']['PlanningGuideInput']
 
 function planningGuideInput(guide: PlanningGuideInput): ApiPlanningGuideInput {
   const manualCourseIds = [...new Set(guide.manualCourseIds)]
-  const { catalogProgramId, catalogProgramVariantId, languageId } =
-    guide.program
-  const curriculum =
-    guide.curriculum.source === 'saved' &&
-    guide.curriculum.curriculumId !== null
-      ? {
-          source: 'SAVED' as const,
-          saved: { curriculumId: guide.curriculum.curriculumId },
-        }
-      : guide.curriculum.source === 'suggestion' &&
-          guide.curriculum.suggestionId !== null &&
-          guide.curriculum.suggestionCatalogProgramId !== null
-        ? {
-            source: 'SUGGESTION' as const,
-            suggestion: {
-              suggestionId: guide.curriculum.suggestionId,
-              catalogProgramId: guide.curriculum.suggestionCatalogProgramId,
-            },
-          }
-        : null
+  const {
+    catalogProgramId,
+    catalogProgramVariantId,
+    languageId,
+    suggestionId,
+  } = guide.program
   return {
     mode: guide.mode.toUpperCase() as ApiPlanningGuideInput['mode'],
     manualCourseIds,
-    curriculum,
+    customCurriculumId: guide.customCurriculumId,
     program:
       catalogProgramId !== null && catalogProgramVariantId !== null
-        ? { catalogProgramId, catalogProgramVariantId, languageId }
+        ? {
+            catalogProgramId,
+            catalogProgramVariantId,
+            languageId,
+            suggestionId,
+          }
         : null,
   }
 }

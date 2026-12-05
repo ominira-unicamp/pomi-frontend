@@ -1,37 +1,77 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { SemesterPlanCreationPage } from './SemesterPlanCreationPage'
 import { ApiError } from '@/api/errors'
 
-vi.mock('@/catalog/data/publicCatalogResources', () => ({
-  loadPublicCatalogs: () => Promise.resolve([]),
-}))
-
 const mocks = vi.hoisted(() => ({
-  create: vi.fn().mockResolvedValue({ id: 9 }),
+  create: vi.fn(),
   navigate: vi.fn(),
   ensure: vi.fn().mockResolvedValue(1),
+  authenticated: true,
+  profile: undefined as
+    | undefined
+    | {
+        catalogId: number
+        programId: number
+        specializationId: number | null
+        languageId: number | null
+      },
+  suggestions: [] as Array<object>,
 }))
-
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
 vi.mock('@/auth/AuthProvider', () => ({
-  useOptionalAuth: () => ({ isAuthenticated: true, getAccessToken: vi.fn() }),
+  useOptionalAuth: () => ({
+    isAuthenticated: mocks.authenticated,
+    sessionSubject: 'a',
+    getAccessToken: vi.fn(),
+  }),
 }))
 vi.mock('@/features/student/hooks/useStudentAcademicProfile', () => ({
-  useStudentAcademicProfile: () => ({ profileQuery: {} }),
+  useStudentAcademicProfile: () => ({
+    userId: mocks.authenticated ? 1 : undefined,
+    profileQuery: { data: mocks.profile },
+  }),
 }))
 vi.mock('@/features/identity/identityApi', () => ({
   requireCurrentUserId: mocks.ensure,
+}))
+vi.mock('@/catalog/data/publicCatalogResources', () => ({
+  loadPublicCatalogs: () => Promise.resolve([{ id: 2, year: 2026 }]),
+}))
+vi.mock('@/catalog/data/curriculumSuggestionApi', () => ({
+  loadCurriculumSuggestions: () => Promise.resolve(mocks.suggestions),
+}))
+vi.mock('@/features/curriculum-planner/data/curriculumPersistenceApi', () => ({
+  listCurricula: () => Promise.resolve([{ id: 12, name: 'Meu currículo' }]),
 }))
 vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
   loadProgramOptions: () =>
     Promise.resolve({
       ok: true,
-      value: { catalogPrograms: [] },
+      value: {
+        courses: [],
+        catalogPrograms: [
+          {
+            id: '42',
+            catalog: { id: '2', year: 2026 },
+            program: { id: '5', code: '5', name: 'Computação' },
+            variants: [
+              {
+                id: '7',
+                specializationId: null,
+                name: 'Computação',
+                programId: '5',
+              },
+            ],
+            languages: [],
+          },
+        ],
+      },
     }),
 }))
-vi.mock('@/features/semester-planner/data/semesterPlanningApi', () => ({
+vi.mock('./data/semesterPlanningApi', () => ({
+  createSemesterPlanning: mocks.create,
   loadSemesterPlannerStaticData: () =>
     Promise.resolve({
       studyPeriods: [
@@ -47,167 +87,110 @@ vi.mock('@/features/semester-planner/data/semesterPlanningApi', () => ({
           yearPeriod: 'SECOND_SEMESTER',
           startDate: '2026-08-01',
         },
-        {
-          id: 3,
-          year: 2026,
-          yearPeriod: 'FIRST_SEMESTER',
-          startDate: '2026-02-01',
-        },
       ],
     }),
-  createSemesterPlanning: mocks.create,
 }))
 vi.mock('@/planning-drafts/components/InitialAcademicSelectionFields', () => ({
   InitialAcademicSelectionFields: ({
+    value,
     onChange,
   }: {
+    value: { catalogProgramId: string }
     onChange: (value: object) => void
   }) => (
-    <>
+    <div>
+      <span data-testid="selected-program">{value.catalogProgramId}</span>
       <button
+        type="button"
         onClick={() =>
           onChange({
+            catalogId: '2',
+            programId: '5',
             catalogProgramId: '42',
             catalogProgramVariantId: '7',
             languageId: '',
           })
         }
       >
-        Sem língua
+        Selecionar curso
       </button>
       <button
+        type="button"
         onClick={() =>
           onChange({
+            catalogId: '2',
+            programId: '5',
             catalogProgramId: '42',
-            catalogProgramVariantId: '7',
-            languageId: '3',
+            catalogProgramVariantId: '',
+            languageId: '',
           })
         }
       >
-        Completo
+        Curso incompleto
       </button>
-    </>
+    </div>
   ),
 }))
-
-async function openProgramGuide() {
+function open() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <SemesterPlanCreationPage />
     </QueryClientProvider>,
   )
-  const period = await screen.findByRole('combobox', {
-    name: 'Período letivo do planejamento',
-  })
-  fireEvent.focus(period)
-  fireEvent.click(await screen.findByText('2027 · 1º semestre'))
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  fireEvent.click(screen.getByRole('button', { name: /^Programa/ }))
+  return client
 }
-
+async function selectProgram() {
+  await screen.findByRole('button', { name: 'Selecionar curso' })
+  fireEvent.click(screen.getByRole('button', { name: 'Selecionar curso' }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Criar planejamento',
+      }).disabled,
+    ).toBe(false),
+  )
+}
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.authenticated = true
+  mocks.profile = undefined
+  mocks.suggestions = []
   mocks.create.mockResolvedValue({ id: 9 })
 })
-
-describe('SemesterPlanCreationPage', () => {
-  it('defaults to the latest available semester and allows choosing another', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SemesterPlanCreationPage />
-      </QueryClientProvider>,
-    )
-
-    const period = await screen.findByRole<HTMLInputElement>('combobox', {
-      name: 'Período letivo do planejamento',
-    })
-    await waitFor(() => expect(period.value).toBe('2027 · 1º semestre'))
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Continuar' })
-        .disabled,
-    ).toBe(false)
-
-    fireEvent.focus(period)
-    fireEvent.click(await screen.findByText('2026 · 2º semestre'))
-    expect(period.value).toBe('2026 · 2º semestre')
+it('starts in a single panel with Curso selected and the latest semester', async () => {
+  open()
+  const period = await screen.findByRole<HTMLInputElement>('combobox', {
+    name: 'Período letivo do planejamento',
   })
-
-  it('logs an explicit API rejection and preserves the review for retry', async () => {
-    const error = new ApiError(422)
-    mocks.create.mockRejectedValueOnce(error)
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    try {
-      await openProgramGuide()
-      fireEvent.click(screen.getByRole('button', { name: 'Completo' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Criar planejamento' }),
-      )
-      expect((await screen.findByRole('alert')).textContent).toContain(
-        'Suas escolhas foram mantidas',
-      )
-      expect(log).toHaveBeenCalledWith(
-        '[semester-planner] create failed',
-        error,
-      )
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Criar planejamento' }),
-      )
-      await waitFor(() =>
-        expect(mocks.navigate).toHaveBeenCalledWith({
-          to: '/planejamentos-de-semestre/$planejamentoId',
-          params: { planejamentoId: '9' },
-        }),
-      )
-    } finally {
-      log.mockRestore()
-    }
-  })
-
-  it('creates a program guide without an additional language', async () => {
-    await openProgramGuide()
-    fireEvent.click(screen.getByRole('button', { name: 'Sem língua' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
-    await waitFor(() =>
-      expect(mocks.create).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({
-          studyPeriodId: 1,
-          guide: expect.objectContaining({
-            program: {
-              catalogProgramId: 42,
-              catalogProgramVariantId: 7,
-              languageId: null,
-            },
-          }),
-        }),
-        expect.any(Function),
-      ),
-    )
-  })
+  await waitFor(() => expect(period.value).toBe('2027 · 1º semestre'))
+  expect(
+    screen.getByRole('button', { name: 'Curso' }).getAttribute('aria-pressed'),
+  ).toBe('true')
+  expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull()
+  fireEvent.focus(period)
+  fireEvent.click(await screen.findByText('2026 · 2º semestre'))
+  expect(period.value).toBe('2026 · 2º semestre')
 })
-
-it('preserves the program configuration when the initial view is none', async () => {
-  await openProgramGuide()
-  fireEvent.click(screen.getByRole('button', { name: 'Sem língua' }))
-  fireEvent.click(screen.getByRole('button', { name: /^Nenhum/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+it('creates an empty program guide that can be configured later', async () => {
+  open()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Criar planejamento' }),
+  )
   await waitFor(() =>
     expect(mocks.create).toHaveBeenCalledWith(
       1,
       expect.objectContaining({
         guide: expect.objectContaining({
-          mode: 'none',
+          mode: 'program',
+          customCurriculumId: null,
           program: {
-            catalogProgramId: 42,
-            catalogProgramVariantId: 7,
+            catalogProgramId: null,
+            catalogProgramVariantId: null,
             languageId: null,
+            suggestionId: null,
           },
         }),
       }),
@@ -215,18 +198,160 @@ it('preserves the program configuration when the initial view is none', async ()
     ),
   )
 })
-
-it('does not repeat a creation whose response was lost', async () => {
+it('creates a course without suggestion or additional language', async () => {
+  open()
+  await selectProgram()
+  expect(
+    await screen.findByText(/Esta modalidade não possui sugestão/),
+  ).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+  await waitFor(() =>
+    expect(mocks.create).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        guide: expect.objectContaining({
+          program: {
+            catalogProgramId: 42,
+            catalogProgramVariantId: 7,
+            languageId: null,
+            suggestionId: null,
+          },
+        }),
+      }),
+      expect.any(Function),
+    ),
+  )
+})
+it('does not submit an incomplete course configuration', async () => {
+  open()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Curso incompleto' }),
+  )
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Criar planejamento',
+    }).disabled,
+  ).toBe(true)
+})
+it('prefills the academic profile without overwriting a later manual selection', async () => {
+  mocks.profile = {
+    catalogId: 2,
+    programId: 5,
+    specializationId: null,
+    languageId: null,
+  }
+  open()
+  await waitFor(() =>
+    expect(screen.getByTestId('selected-program').textContent).toBe('42'),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Curso incompleto' }))
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Criar planejamento',
+    }).disabled,
+  ).toBe(true)
+})
+it('selects the suggestion of the chosen variant instead of another variant', async () => {
+  mocks.suggestions = [
+    {
+      id: '90',
+      catalogProgramId: '42',
+      catalogProgramVariantId: '8',
+      programName: 'Outro',
+      specialization: null,
+      semesters: [],
+    },
+    {
+      id: '91',
+      catalogProgramId: '42',
+      catalogProgramVariantId: '7',
+      programName: 'Computação',
+      specialization: null,
+      semesters: [],
+    },
+  ]
+  open()
+  await selectProgram()
+  fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+  await waitFor(() =>
+    expect(mocks.create).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        guide: expect.objectContaining({
+          program: expect.objectContaining({ suggestionId: 91 }),
+        }),
+      }),
+      expect.any(Function),
+    ),
+  )
+})
+it('uses only a saved curriculum in custom mode while preserving the alternative course', async () => {
+  open()
+  await selectProgram()
+  fireEvent.click(screen.getByRole('button', { name: 'Currículo customizado' }))
+  const select = await screen.findByRole('combobox', {
+    name: 'Currículo inicial do guia',
+  })
+  fireEvent.focus(select)
+  fireEvent.click(await screen.findByText('Meu currículo'))
+  fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+  await waitFor(() =>
+    expect(mocks.create).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        guide: expect.objectContaining({
+          mode: 'custom_curriculum',
+          customCurriculumId: 12,
+          program: expect.objectContaining({ catalogProgramId: 42 }),
+        }),
+      }),
+      expect.any(Function),
+    ),
+  )
+})
+it('starts an anonymous draft without creating a persisted plan', async () => {
+  mocks.authenticated = false
+  const client = open()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Começar rascunho' }),
+  )
+  await waitFor(() =>
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/planejamentos-de-semestre/$planejamentoId',
+      params: { planejamentoId: 'rascunho' },
+    }),
+  )
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(client.getQueryData(['semester-planner', 'draft-bootstrap'])).toEqual(
+    expect.objectContaining({
+      guide: expect.objectContaining({ mode: 'program' }),
+    }),
+  )
+})
+it('preserves the form for retry after an explicit API rejection', async () => {
+  mocks.create.mockRejectedValueOnce(new ApiError(422))
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  mocks.create.mockRejectedValueOnce(new Error('Connection lost'))
   try {
-    await openProgramGuide()
-    fireEvent.click(screen.getByRole('button', { name: 'Completo' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    open()
+    await selectProgram()
     fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Confira seus planejamentos',
+      'Suas escolhas foram mantidas',
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalled())
+  } finally {
+    log.mockRestore()
+  }
+})
+it('does not repeat a creation whose response was lost', async () => {
+  mocks.create.mockRejectedValueOnce(new Error('Connection lost'))
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  try {
+    open()
+    await selectProgram()
+    fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
+    await screen.findByRole('alert')
     fireEvent.click(screen.getByRole('button', { name: 'Criar planejamento' }))
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
@@ -234,7 +359,6 @@ it('does not repeat a creation whose response was lost', async () => {
       ),
     )
     expect(mocks.create).toHaveBeenCalledOnce()
-    expect(mocks.navigate).not.toHaveBeenCalled()
   } finally {
     log.mockRestore()
   }

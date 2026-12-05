@@ -18,12 +18,14 @@ export function InitialAcademicSelectionFields({
   catalogOptions,
   showSpecialization = true,
   showLanguage = true,
+  programLabel = 'Programa',
 }: {
   staticData: CurriculumPlannerStaticData
   value: InitialAcademicSelection
   onChange: (value: InitialAcademicSelection) => void
   catalogOptions?: ReadonlyArray<{ value: string; label: string }>
   showSpecialization?: boolean
+  programLabel?: string
   showLanguage?: boolean
 }) {
   const catalogs =
@@ -53,12 +55,12 @@ export function InitialAcademicSelectionFields({
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <CreationSelect
-        label="Programa"
+        label={programLabel}
         description="Define as disciplinas obrigatórias e os blocos de eletivas do curso."
-        ariaLabel="Programa inicial"
+        ariaLabel={`${programLabel} inicial`}
         value={selectedProgramId}
         emptyLabel="Definir depois"
-        placeholder="Escolha o programa"
+        placeholder={`Escolha o ${programLabel.toLowerCase()}`}
         options={programs.map((item) => ({
           value: item.id,
           label: `${item.code} — ${item.name}`,
