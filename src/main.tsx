@@ -1,14 +1,16 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
+import { AppProviders } from './app/AppProviders'
 
 import * as TanStackQueryProvider from './integrations/tanstack-query/root-provider.tsx'
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen'
+import { publicResourceClient } from '@/lib/publicResourceCache'
+import { beginPublicDataSession } from '@/lib/publicDataRevisions'
 
 import './styles.css'
-import reportWebVitals from './reportWebVitals.ts'
 
 // Create a new router instance
 
@@ -24,6 +26,33 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
 })
 
+{
+  const revalidate = (refetchType: 'active' | 'none' = 'active') => {
+    beginPublicDataSession()
+    void publicResourceClient.invalidateQueries({
+      predicate: (query) =>
+        Array.isArray(query.meta?.publicResources) &&
+        query.meta.publicResources.some((name: unknown) =>
+          [
+            'courses',
+            'classes',
+            'catalog-courses',
+            'catalog-programs',
+            'catalog-program',
+            'class-schedules',
+          ].includes(String(name)),
+        ),
+      refetchType,
+    })
+  }
+  router.subscribe('onBeforeNavigate', () => revalidate('none'))
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') revalidate()
+    else beginPublicDataSession()
+  })
+  window.addEventListener('online', () => revalidate())
+}
+
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
   interface Register {
@@ -37,14 +66,9 @@ if (rootElement && !rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)
   root.render(
     <StrictMode>
-      <TanStackQueryProvider.Provider {...TanStackQueryProviderContext}>
+      <AppProviders queryClient={TanStackQueryProviderContext.queryClient}>
         <RouterProvider router={router} />
-      </TanStackQueryProvider.Provider>
+      </AppProviders>
     </StrictMode>,
   )
 }
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals(console.log)

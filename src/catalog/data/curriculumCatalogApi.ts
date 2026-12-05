@@ -1,0 +1,25 @@
+import type { listCatalogProgramsInput } from '@ominira/pomi-sdk/generated/data'
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import type { CurriculumPlannerStaticDataSource } from '@pomi/planner-domain/curriculum'
+import {
+  createApiCurriculumPlannerStaticDataSource as createSource,
+  loadStaticData,
+} from '@/catalog/data/curriculumPlannerApi'
+
+const source: CurriculumPlannerStaticDataSource = createSource()
+
+export function createCurriculumCatalogDataSource(): CurriculumPlannerStaticDataSource {
+  return source
+}
+
+export function loadCurriculumCatalog(options?: PublicLoadOptions) {
+  return loadStaticData(options)
+}
+
+export function loadProgramOptions(
+  filter?: listCatalogProgramsInput['filter'],
+  options?: PublicLoadOptions,
+  programId?: number,
+) {
+  return loadStaticData(options, filter, false, programId)
+}
