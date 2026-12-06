@@ -24,6 +24,7 @@ import { Route as EventosRouteImport } from './routes/eventos'
 import { Route as EditaisDeIntercambioRouteImport } from './routes/editais-de-intercambio'
 import { Route as DisciplinasRouteImport } from './routes/disciplinas'
 import { Route as CursosRouteImport } from './routes/cursos'
+import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DesignSystemRouteImport } from './routes/[_]design-system'
@@ -148,6 +149,11 @@ const DisciplinasRoute = DisciplinasRouteImport.update({
 const CursosRoute = CursosRouteImport.update({
   id: '/cursos',
   path: '/cursos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuscaRoute = BuscaRouteImport.update({
+  id: '/busca',
+  path: '/busca',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoasVindasRoute = BoasVindasRouteImport.update({
@@ -424,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/_design-system': typeof DesignSystemRoute
   '/admin': typeof AdminRouteWithChildren
   '/boas-vindas': typeof BoasVindasRoute
+  '/busca': typeof BuscaRoute
   '/cursos': typeof CursosRouteWithChildren
   '/disciplinas': typeof DisciplinasRouteWithChildren
   '/editais-de-intercambio': typeof EditaisDeIntercambioRoute
@@ -490,6 +497,7 @@ export interface FileRoutesByTo {
   '/_design-system': typeof DesignSystemRoute
   '/admin': typeof AdminRouteWithChildren
   '/boas-vindas': typeof BoasVindasRoute
+  '/busca': typeof BuscaRoute
   '/editais-de-intercambio': typeof EditaisDeIntercambioRoute
   '/minhas-solicitacoes': typeof MinhasSolicitacoesRoute
   '/pessoas': typeof PessoasRoute
@@ -546,6 +554,7 @@ export interface FileRoutesById {
   '/_design-system': typeof DesignSystemRoute
   '/admin': typeof AdminRouteWithChildren
   '/boas-vindas': typeof BoasVindasRoute
+  '/busca': typeof BuscaRoute
   '/cursos': typeof CursosRouteWithChildren
   '/disciplinas': typeof DisciplinasRouteWithChildren
   '/editais-de-intercambio': typeof EditaisDeIntercambioRoute
@@ -614,6 +623,7 @@ export interface FileRouteTypes {
     | '/_design-system'
     | '/admin'
     | '/boas-vindas'
+    | '/busca'
     | '/cursos'
     | '/disciplinas'
     | '/editais-de-intercambio'
@@ -680,6 +690,7 @@ export interface FileRouteTypes {
     | '/_design-system'
     | '/admin'
     | '/boas-vindas'
+    | '/busca'
     | '/editais-de-intercambio'
     | '/minhas-solicitacoes'
     | '/pessoas'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/_design-system'
     | '/admin'
     | '/boas-vindas'
+    | '/busca'
     | '/cursos'
     | '/disciplinas'
     | '/editais-de-intercambio'
@@ -802,6 +814,7 @@ export interface RootRouteChildren {
   DesignSystemRoute: typeof DesignSystemRoute
   AdminRoute: typeof AdminRouteWithChildren
   BoasVindasRoute: typeof BoasVindasRoute
+  BuscaRoute: typeof BuscaRoute
   CursosRoute: typeof CursosRouteWithChildren
   DisciplinasRoute: typeof DisciplinasRouteWithChildren
   EditaisDeIntercambioRoute: typeof EditaisDeIntercambioRoute
@@ -930,6 +943,13 @@ declare module '@tanstack/react-router' {
       path: '/cursos'
       fullPath: '/cursos'
       preLoaderRoute: typeof CursosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/busca': {
+      id: '/busca'
+      path: '/busca'
+      fullPath: '/busca'
+      preLoaderRoute: typeof BuscaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/boas-vindas': {
@@ -1490,6 +1510,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesignSystemRoute: DesignSystemRoute,
   AdminRoute: AdminRouteWithChildren,
   BoasVindasRoute: BoasVindasRoute,
+  BuscaRoute: BuscaRoute,
   CursosRoute: CursosRouteWithChildren,
   DisciplinasRoute: DisciplinasRouteWithChildren,
   EditaisDeIntercambioRoute: EditaisDeIntercambioRoute,

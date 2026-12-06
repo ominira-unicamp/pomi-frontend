@@ -59,6 +59,18 @@ describe('history consultation', () => {
     })
     expect(screen.queryByText('Cálculo I')).toBeNull()
   })
+  it('opens and focuses the selected attempt from universal search', () => {
+    const scroll = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scroll,
+    })
+    render(<CourseHistorySection {...props} selectedAttemptId={2} />)
+    expect(screen.getByText('Cálculo I')).toBeTruthy()
+    expect(document.activeElement?.id).toBe('history-attempt-2')
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' })
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  })
   it('expands and collapses all periods with semantic controls', () => {
     render(<CourseHistorySection {...props} />)
     fireEvent.click(screen.getByRole('button', { name: 'Expandir todos' }))

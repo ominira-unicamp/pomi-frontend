@@ -593,6 +593,7 @@ export function CourseSituationPage({
           ) : (
             <CourseHistorySection
               groups={historyGroups}
+              selectedAttemptId={search?.attemptId}
               fileInputRef={historyFileInput}
               importing={historyImporting}
               importError={historyImportError}

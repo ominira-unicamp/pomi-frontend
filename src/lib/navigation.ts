@@ -21,6 +21,7 @@ function choice<T extends string>(value: unknown, options: ReadonlyArray<T>) {
 export type SituationSearch = {
   action?: 'profile' | 'import'
   tab?: 'history' | 'curriculum'
+  attemptId?: number
   studyPeriodId?: number
   curriculumTab?: 'proposal' | 'dependencies' | 'about'
   dependencyCourseId?: number
@@ -31,6 +32,7 @@ export function readSituationSearch(search: NavigationSearch): SituationSearch {
   return {
     action: choice(search.action, ['profile', 'import']),
     tab: choice(search.tab, ['history', 'curriculum']),
+    attemptId: readPositiveInteger(search.attemptId),
     studyPeriodId: readPositiveInteger(search.studyPeriodId),
     curriculumTab: choice(search.curriculumTab, [
       'proposal',
@@ -153,6 +155,12 @@ function originSearch(
   pathname: string,
   search: NavigationSearch,
 ): NavigationSearch | undefined {
+  if (pathname === '/busca')
+    return {
+      q: readText(search.q),
+      category: readText(search.category),
+      page: readPositiveInteger(search.page),
+    }
   if (pathname === '/disciplinas')
     return {
       q: readText(search.q),

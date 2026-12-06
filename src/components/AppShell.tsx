@@ -16,9 +16,11 @@ import {
   MoreHorizontal,
   Sun,
   UserRound,
+  UserRoundPlus,
 } from 'lucide-react'
 import type { NavigationItem } from '@/app/navigation/navigationItems'
 import type { ReactNode } from 'react'
+import { UniversalSearchTrigger } from '@/features/universal-search'
 import { useAdminAccess } from '@/features/administration'
 import { useAuth } from '@/auth/AuthProvider'
 import { Brand } from '@/components/Brand'
@@ -260,9 +262,11 @@ function AccountMenu() {
       <div className="flex items-center gap-2">
         <Button
           variant="outline"
+          className="size-10 px-2 min-[400px]:w-auto min-[400px]:px-4"
           onClick={() => void register(window.location.href)}
         >
-          Criar conta
+          <UserRoundPlus className="min-[400px]:hidden" />
+          <span className="sr-only min-[400px]:not-sr-only">Criar conta</span>
         </Button>
         <Button
           variant="ghost"
@@ -365,6 +369,7 @@ function AppHeader() {
         </TooltipContent>
       </Tooltip>
       <div className="ml-auto flex items-center gap-1">
+        <UniversalSearchTrigger />
         <Button
           variant="ghost"
           className="hidden text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:inline-flex"

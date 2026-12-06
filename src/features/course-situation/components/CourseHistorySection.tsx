@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, Globe, Upload } from 'lucide-react'
 import { labelForStatus } from '../model/model'
 import { CourseAttemptRow } from './CourseAttemptRow'
@@ -33,6 +33,7 @@ import { EmptyState } from '@/components/PageLayout'
 
 export function CourseHistorySection({
   groups,
+  selectedAttemptId,
   fileInputRef,
   importing,
   importError,
@@ -46,6 +47,7 @@ export function CourseHistorySection({
   onRemove,
   onLambdaImport,
 }: {
+  selectedAttemptId?: number
   groups: ReadonlyArray<CourseHistoryGroup>
   fileInputRef: RefObject<HTMLInputElement | null>
   importing: boolean
@@ -63,6 +65,20 @@ export function CourseHistorySection({
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>()
+  useEffect(() => {
+    if (selectedAttemptId) {
+      setSearch('')
+      setStatus('all')
+    }
+  }, [selectedAttemptId])
+  useEffect(() => {
+    if (!selectedAttemptId) return
+    const target = document.getElementById(
+      `history-attempt-${selectedAttemptId}`,
+    )
+    target?.scrollIntoView({ block: 'center' })
+    target?.focus({ preventScroll: true })
+  }, [selectedAttemptId, groups, search, status])
   const normalize = (value: string) =>
     value
       .normalize('NFD')
@@ -196,6 +212,9 @@ export function CourseHistorySection({
       {filteredGroups.length ? (
         filteredGroups.map((group) => {
           const open =
+            group.attempts.some(
+              (attempt) => attempt.id === selectedAttemptId,
+            ) ||
             filtering ||
             (expanded ?? new Set(groups[0] ? [groups[0].key] : [])).has(
               group.key,
@@ -236,15 +255,25 @@ export function CourseHistorySection({
                 >
                   <DataList>
                     {group.attempts.map((attempt) => (
-                      <CourseAttemptRow
+                      <div
                         key={attempt.id}
-                        attempt={attempt}
-                        absenceCount={absenceCount(attempt.id)}
-                        onOpenAbsences={onOpenAbsences}
-                        onEvaluate={onEvaluate}
-                        onEdit={onEdit}
-                        onRemove={onRemove}
-                      />
+                        id={`history-attempt-${attempt.id}`}
+                        tabIndex={-1}
+                        className={
+                          attempt.id === selectedAttemptId
+                            ? 'rounded-md bg-accent px-3 outline-2 outline-primary'
+                            : undefined
+                        }
+                      >
+                        <CourseAttemptRow
+                          attempt={attempt}
+                          absenceCount={absenceCount(attempt.id)}
+                          onOpenAbsences={onOpenAbsences}
+                          onEvaluate={onEvaluate}
+                          onEdit={onEdit}
+                          onRemove={onRemove}
+                        />
+                      </div>
                     ))}
                   </DataList>
                 </SectionContent>
