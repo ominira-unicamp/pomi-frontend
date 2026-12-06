@@ -36,7 +36,6 @@ function SemesterPlannerNavigation({ planningId }: { planningId: string }) {
     <>
       <SemesterSessionsGuard registry={registry} planningId={planningId} />
       <SemesterPlannerEditor
-        key={planningId}
         planningId={planningId}
         preferences={preferences}
         registry={registry}

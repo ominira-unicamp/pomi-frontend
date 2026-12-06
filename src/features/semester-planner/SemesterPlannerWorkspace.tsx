@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { LayoutGrid, Table2, Trash2 } from 'lucide-react'
 import {
   scheduleDays as days,
@@ -252,6 +252,11 @@ export function SemesterPlannerWorkspace({
     anonymousSuggestionsQuery,
     planQuery,
   } = controller.resources
+  useEffect(() => {
+    setManualCoursePrefix(undefined)
+    setDuplicateOpen(false)
+    previewStore.clear()
+  }, [planningId, previewStore])
   const {
     guideMode,
     setGuideMode,

@@ -84,6 +84,7 @@ export function useSemesterPlannerQueries({
       planningId !== 'rascunho' &&
       Number.isInteger(numericPlanningId),
     retry: false,
+    staleTime: 30_000,
     initialData: () =>
       plansQuery.data?.find((plan) => plan.id === numericPlanningId),
     initialDataUpdatedAt: () => plansQuery.dataUpdatedAt,
