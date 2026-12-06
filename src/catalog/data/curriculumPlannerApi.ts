@@ -338,7 +338,9 @@ function blocksFromApi(
 }
 
 export function createApiCurriculumPlannerStaticDataSource(): CurriculumPlannerStaticDataSource {
-  return { load: () => loadStaticData() }
+  return {
+    load: () => loadStaticData({ staleWhileRevalidate: true }),
+  }
 }
 
 const projectedData = new WeakMap<

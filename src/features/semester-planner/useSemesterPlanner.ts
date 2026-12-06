@@ -25,7 +25,6 @@ import type { SemesterDraftBootstrap } from '@/planning-drafts/data/planningDraf
 import type { SemesterPlanningVisibility } from '@/features/semester-planner/data/semesterPlanningApi'
 import type { SemesterPlanningExportData } from '@/features/semester-planner/model/semesterPlanningExport'
 import type { useSemesterPlannerPreferences } from './hooks/useSemesterPlannerPreferences'
-import { isPublicOffersSessionValidated } from '@/lib/publicDataRevisions'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -35,6 +34,7 @@ import {
 
 import { useSemesterPlannerQueries } from '@/features/semester-planner/hooks/useSemesterPlannerQueries'
 import { isApprovedStudentCourseAttempt } from '@/academic-record/data/studentApi'
+import { isPublicOffersSessionValidated } from '@/lib/publicDataRevisions'
 
 import { semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { saveDraftHandoff } from '@/planning-drafts/data/planningDraftHandoff'
@@ -213,14 +213,9 @@ export function useSemesterPlanner({
         .map((plan) => plan.id),
     )
   }, [registry, plansQuery.data, studyPeriodId])
-  const offersEditable =
-    !studyPeriodId ||
-    Boolean(
-      query.data &&
-      !query.isFetching &&
-      !query.isError &&
-      isPublicOffersSessionValidated(studyPeriodId),
-    )
+  const offersEditable = Boolean(query.data)
+  const offersValidated =
+    !studyPeriodId || isPublicOffersSessionValidated(studyPeriodId)
   const document = sessionState?.snapshot?.document ?? initialDocument
   const snapshot = sessionState?.snapshot
   useEffect(() => {
@@ -242,6 +237,7 @@ export function useSemesterPlanner({
       void session?.dispatch({ type: 'selectStudyPeriod', studyPeriodId })
   }, [session, studyPeriodId, snapshot?.document.studyPeriodId])
   const eligibility = useSemesterEligibility({
+    userId,
     data: query.data,
     catalogId: studentProfileQuery.isError
       ? undefined
@@ -415,10 +411,6 @@ export function useSemesterPlanner({
     )
   }, [selectedAnonymousSuggestion])
   function updateGuide(next: SemesterPlanningGuide) {
-    if (!offersEditable) {
-      setError('Atualize as ofertas antes de alterar o guia.')
-      return
-    }
     setGuideMode(next.mode)
     setGuideCurriculumId(next.customCurriculumId)
     setAnonymousSuggestionId(
@@ -541,16 +533,6 @@ export function useSemesterPlanner({
   )
   async function dispatch(command: SemesterPlannerCommand) {
     if (!session) return
-    if (
-      !offersEditable &&
-      command.type !== 'rename' &&
-      command.type !== 'selectStudyPeriod'
-    ) {
-      setError(
-        'Aguarde a atualização das turmas e horários antes de editar o planejamento.',
-      )
-      return
-    }
     const result = await session.dispatch(command)
     if (!result.ok) {
       setError(
@@ -764,6 +746,7 @@ export function useSemesterPlanner({
       query,
       refreshOffers,
       offersEditable,
+      offersValidated,
       plansQuery,
       curriculaQuery,
       curriculumQuery,

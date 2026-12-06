@@ -35,6 +35,7 @@ type Resource<T> = Readonly<{
 
 export type PublicLoadOptions = Readonly<{
   force?: boolean
+  staleWhileRevalidate?: boolean
   signal?: AbortSignal
 }>
 
@@ -123,6 +124,11 @@ export function createPublicResourceCache(
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     const queryKey = key(resource)
     const id = hashKey(queryKey)
+    const cached = client.getQueryData<T>(queryKey)
+    if (options.staleWhileRevalidate && cached !== undefined) {
+      void load(resource, { signal: options.signal }).catch(() => undefined)
+      return cached
+    }
     if (options.force && !resource.revision)
       await client.invalidateQueries({
         queryKey,

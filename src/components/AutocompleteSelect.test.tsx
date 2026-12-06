@@ -1,10 +1,30 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { AutocompleteSelect } from './AutocompleteSelect'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 
 describe('AutocompleteSelect', () => {
+  const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    'scrollIntoView',
+  )
+  beforeAll(() => {
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+  })
+  afterAll(() => {
+    if (originalScrollIntoView)
+      Object.defineProperty(
+        Element.prototype,
+        'scrollIntoView',
+        originalScrollIntoView,
+      )
+    else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
   it('matches options without requiring accents', () => {
     render(
       <AutocompleteSelect

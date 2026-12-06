@@ -80,24 +80,17 @@ export function SelectedClassesPanel({
                     )
                     .join(' · ')}
                 </p>
-                {(prerequisite?.status === 'pending' ||
-                  reservation?.status === 'mismatch') && (
-                  <div className="mt-1">
-                    <SemesterEligibilityDetails
-                      prerequisite={
-                        prerequisite?.status === 'pending'
-                          ? prerequisite
-                          : undefined
-                      }
-                      reservation={
-                        reservation?.status === 'mismatch'
-                          ? reservation
-                          : undefined
-                      }
-                      programs={classItem.reservationPrograms}
-                    />
-                  </div>
-                )}
+                <div className="mt-1">
+                  <SemesterEligibilityDetails
+                    prerequisite={prerequisite}
+                    reservation={
+                      reservation?.status === 'mismatch'
+                        ? reservation
+                        : undefined
+                    }
+                    programs={classItem.reservationPrograms}
+                  />
+                </div>
               </div>
               <div className="flex gap-2 sm:hidden">
                 <DropdownMenu>

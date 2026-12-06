@@ -5,6 +5,9 @@ import type {
   ReservationResult,
 } from '../model/semesterEligibility'
 
+import { CourseCoverageExplanation } from '@/academic-record'
+import { Button } from '@/components/ui/button'
+
 const resultLabels = {
   satisfied: 'Atendido',
   pending: 'Pendente no histórico',
@@ -17,37 +20,73 @@ export function SemesterPrerequisiteDetails({
 }: {
   result?: PrerequisiteResult
 }) {
-  if (!result || result.status === 'satisfied') return null
+  if (!result) return null
+  const satisfiedAlternatives = result.alternatives.filter((items) =>
+    items.every((item) => item.status === 'satisfied'),
+  )
+  const usedAlternative =
+    satisfiedAlternatives.find((items) =>
+      items.every((item) => item.proof?.type !== 'containment'),
+    ) ?? satisfiedAlternatives[0]
+  const alternatives =
+    result.status === 'satisfied'
+      ? usedAlternative
+        ? [usedAlternative]
+        : []
+      : result.alternatives
+  const hasContainment = alternatives.some((items) =>
+    items.some((item) => item.proof?.type === 'containment'),
+  )
+  if (result.status === 'satisfied' && !hasContainment) return null
   return (
     <div className="text-xs text-muted-foreground">
-      {result.alternatives.length ? (
+      {alternatives.length ? (
         <details>
           <summary className="cursor-pointer font-semibold">
-            {result.label}
+            {result.status === 'satisfied' && hasContainment
+              ? 'Pré-requisitos atendidos · continência'
+              : result.label}
           </summary>
-          <div className="mt-2 space-y-2">
-            {result.alternatives.map((items, index) => (
+          <div className="mt-2 space-y-2 border-l border-border pl-2">
+            {alternatives.map((items, index) => (
               <div key={index}>
-                <p className="font-bold">
-                  Alternativa {index + 1}
-                  {index > 0 ? ' (OU)' : ''}
-                </p>
+                {alternatives.length > 1 && (
+                  <p className="font-bold">
+                    Alternativa {index + 1}
+                    {index > 0 ? ' (OU)' : ''}
+                  </p>
+                )}
                 <ul className="list-inside list-disc">
                   {items.map((item, itemIndex) => (
                     <li key={itemIndex}>
-                      {item.label}: {resultLabels[item.status]}
+                      {item.status === 'satisfied' &&
+                      item.proof?.type === 'containment' ? (
+                        <CourseCoverageExplanation
+                          proof={item.proof}
+                          summaryPrefix={`${item.label}: Atendido por estar contida em`}
+                        />
+                      ) : (
+                        <>
+                          {item.label}: {resultLabels[item.status]}
+                          {item.proof?.type === 'containment' && (
+                            <CourseCoverageExplanation proof={item.proof} />
+                          )}
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
-                {items.length > 1 && (
-                  <p>Todos os requisitos desta alternativa são necessários.</p>
-                )}
               </div>
             ))}
           </div>
         </details>
       ) : (
         <p>{result.label}</p>
+      )}
+      {result.retry && (
+        <Button variant="ghost" size="sm" onClick={() => void result.retry?.()}>
+          Tentar verificar continências novamente
+        </Button>
       )}
     </div>
   )

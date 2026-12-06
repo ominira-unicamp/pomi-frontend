@@ -1,5 +1,6 @@
 import {
   buildGuideClassContext,
+  matchesGuideCourse,
   programGuideBlocks,
 } from '@pomi/planner-domain/semester'
 import { filterClassesGuide } from './classGuideFilters'
@@ -152,6 +153,26 @@ export function buildSemesterGuideView({
     manualCourseIds,
     courseById,
   )
+  const coveredCourseProofs = new Map(
+    [...(eligibility.coverage?.general ?? [])].filter(
+      ([id, proof]) =>
+        proof.type === 'containment' && !completedCourseIds.has(id),
+    ),
+  )
+  const coveredCourseIds = new Set(coveredCourseProofs.keys())
+  const excludedCoverageCourses = filters.withoutCompleted
+    ? [...courseById.values()]
+        .filter(
+          (course) =>
+            coveredCourseIds.has(course.id) &&
+            matchesGuideCourse(course, guideClassContext),
+        )
+        .sort((a, b) => a.code.localeCompare(b.code, 'pt-BR'))
+        .map((course) => ({
+          course,
+          proof: coveredCourseProofs.get(course.id)!,
+        }))
+    : []
   const filteredGuideClasses = filterClassesGuide({
     filters,
     courses: data.courses,
@@ -159,6 +180,7 @@ export function buildSemesterGuideView({
     meetings: data.meetings,
     selectedClassIds: selectedIds,
     completedCourseIds,
+    coveredCourseIds,
     guideClassContext,
     eligibility,
   })
@@ -169,6 +191,7 @@ export function buildSemesterGuideView({
     meetings: data.meetings,
     selectedClassIds: selectedIds,
     completedCourseIds,
+    coveredCourseIds,
     guideClassContext,
     eligibility,
   })
@@ -211,7 +234,10 @@ export function buildSemesterGuideView({
       !matchingCourseIds.has(course.id)
     )
       return false
-    if (filters.withoutCompleted && completedCourseIds.has(course.id))
+    if (
+      filters.withoutCompleted &&
+      (completedCourseIds.has(course.id) || coveredCourseIds.has(course.id))
+    )
       return false
     if (filters.withoutIncluded && selectedCourseIds.has(course.id))
       return false
@@ -297,6 +323,8 @@ export function buildSemesterGuideView({
     }))
 
   return {
+    coveredCourseIds,
+    excludedCoverageCourses,
     classById,
     courseById,
     courseClassAvailability,

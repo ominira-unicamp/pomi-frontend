@@ -60,6 +60,7 @@ export function filterClassesGuide({
   meetings,
   selectedClassIds,
   completedCourseIds = new Set(),
+  coveredCourseIds = new Set(),
   guideClassContext,
   eligibility,
 }: {
@@ -69,6 +70,7 @@ export function filterClassesGuide({
   meetings: ReadonlyArray<ClassMeeting>
   selectedClassIds: ReadonlySet<number>
   completedCourseIds?: ReadonlySet<number>
+  coveredCourseIds?: ReadonlySet<number>
   guideClassContext: GuideClassContext
   eligibility?: {
     prerequisitesReady: boolean
@@ -120,7 +122,11 @@ export function filterClassesGuide({
       return false
     if (filters.courseId && classItem.courseId !== Number(filters.courseId))
       return false
-    if (filters.withoutCompleted && completedCourseIds.has(classItem.courseId))
+    if (
+      filters.withoutCompleted &&
+      (completedCourseIds.has(classItem.courseId) ||
+        coveredCourseIds.has(classItem.courseId))
+    )
       return false
     const classMeetings = meetingsByClass.get(classItem.id) ?? []
     if (filters.withoutIncluded && selectedCourseIds.has(classItem.courseId))

@@ -24,6 +24,7 @@ import type {
 
 import type { useSemesterPlanner } from './useSemesterPlanner'
 import type { ComponentProps, FocusEvent, ReactNode } from 'react'
+import { CourseCoverageExplanation } from '@/academic-record'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -245,6 +246,7 @@ export function SemesterPlannerWorkspace({
     query,
     refreshOffers,
     offersEditable,
+    offersValidated,
     plansQuery,
     curriculaQuery,
     curriculumQuery,
@@ -400,6 +402,8 @@ export function SemesterPlannerWorkspace({
     )
   }
   const {
+    coveredCourseIds,
+    excludedCoverageCourses,
     classById,
     courseById,
     courseClassAvailability,
@@ -957,33 +961,16 @@ export function SemesterPlannerWorkspace({
         </div>
       )}
 
-      {!offersEditable &&
-        !query.isFetching &&
-        (query.isError ? (
+      {offersValidated &&
+        document.classIds.some((id) => !classById.has(id)) && (
           <Alert>
-            <AlertTitle>Não foi possível atualizar as ofertas</AlertTitle>
+            <AlertTitle>Turmas indisponíveis nas ofertas atuais</AlertTitle>
             <AlertDescription>
-              Seu planejamento foi preservado. Tente novamente para alterar
-              turmas ou o guia.
+              As seleções foram preservadas:{' '}
+              {document.classIds.filter((id) => !classById.has(id)).join(', ')}.
             </AlertDescription>
-            <Button onClick={() => void refreshOffers()}>
-              Tentar novamente
-            </Button>
           </Alert>
-        ) : (
-          <p role="status" className="mb-3 text-sm text-muted-foreground">
-            Atualize as ofertas para alterar turmas ou o guia.
-          </p>
-        ))}
-      {offersEditable && document.classIds.some((id) => !classById.has(id)) && (
-        <Alert>
-          <AlertTitle>Turmas indisponíveis nas ofertas atuais</AlertTitle>
-          <AlertDescription>
-            As seleções foram preservadas:{' '}
-            {document.classIds.filter((id) => !classById.has(id)).join(', ')}.
-          </AlertDescription>
-        </Alert>
-      )}
+        )}
       <SemesterPlanningHeader
         alternativeSelector={
           activePlanId ? (
@@ -1322,8 +1309,11 @@ export function SemesterPlannerWorkspace({
                         ariaLabel="Escolher disciplina para filtrar turmas"
                         value={filters.courseId}
                         options={query.data.courses
-                          .filter((course) =>
-                            matchesGuideCourse(course, guideClassContext),
+                          .filter(
+                            (course) =>
+                              matchesGuideCourse(course, guideClassContext) &&
+                              (!filters.withoutCompleted ||
+                                !coveredCourseIds.has(course.id)),
                           )
                           .map((course) => ({
                             value: String(course.id),
@@ -1795,6 +1785,54 @@ export function SemesterPlannerWorkspace({
                         Adicione uma disciplina manualmente para encontrar suas
                         turmas.
                       </p>
+                    )}
+                  </>
+                )}
+                {guideTab === 'disciplines' && filters.withoutCompleted && (
+                  <>
+                    {eligibility.coverageEnabled &&
+                      !eligibility.coverageReady && (
+                        <p className="text-xs text-muted-foreground">
+                          {eligibility.coverageError
+                            ? 'Não foi possível verificar disciplinas atendidas por continência.'
+                            : 'Verificando disciplinas atendidas por continência…'}
+                          {eligibility.coverageError && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void eligibility.retryCoverage()}
+                            >
+                              Tentar novamente
+                            </Button>
+                          )}
+                        </p>
+                      )}
+                    {excludedCoverageCourses.length > 0 && (
+                      <section className="space-y-3 border-t border-border pt-4">
+                        <h3 className="text-xs font-black tracking-wide">
+                          Desconsideradas por continência/equivalência
+                        </h3>
+                        {excludedCoverageCourses.map(({ course, proof }) => (
+                          <div
+                            key={course.id}
+                            className="space-y-1 border-l-2 border-border pl-3 text-xs"
+                          >
+                            <h4 className="text-foreground">
+                              <span className="font-extrabold">
+                                {course.code}
+                              </span>
+                              {' · '}
+                              <span className="font-medium">{course.name}</span>
+                            </h4>
+                            <div className="text-muted-foreground">
+                              <CourseCoverageExplanation
+                                proof={proof}
+                                summaryPrefix="Atendido por estar contida em"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </section>
                     )}
                   </>
                 )}

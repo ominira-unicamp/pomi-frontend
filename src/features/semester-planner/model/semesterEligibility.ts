@@ -1,3 +1,8 @@
+import { coverageForCourse } from '@pomi/planner-domain/academic-coverage'
+import type {
+  CoverageProof,
+  CoverageResult,
+} from '@pomi/planner-domain/academic-coverage'
 import type {
   CoursePrerequisiteRule,
   PrerequisiteItem,
@@ -14,10 +19,12 @@ export type RequirementStatus =
 export type RequirementResult = Readonly<{
   label: string
   status: RequirementStatus
+  proof?: CoverageProof
 }>
 export type PrerequisiteResult = Readonly<{
   status: RequirementStatus
   label: string
+  retry?: () => Promise<void>
   alternatives: ReadonlyArray<ReadonlyArray<RequirementResult>>
 }>
 export type ReservationResult = Readonly<{
@@ -50,11 +57,15 @@ export function evaluateSemesterPrerequisites({
   attempts,
   period,
   courseLabels,
+  coverage,
+  coverageUnavailable = false,
 }: {
   rule?: CoursePrerequisiteRule
   found: boolean
   attempts?: ReadonlyArray<StudentCourseAttempt>
   period?: StudyPeriod
+  coverage?: CoverageResult
+  coverageUnavailable?: boolean
   courseLabels: ReadonlyMap<number, string>
 }): PrerequisiteResult {
   const unknown = (label: string): PrerequisiteResult => ({
@@ -83,7 +94,10 @@ export function evaluateSemesterPrerequisites({
     const id = Number(target.courseId)
     const label = `${courseLabels.get(id) ?? `Disciplina ${id}`}${target.fulfillment === 'PARTIAL' ? ' · requisito parcial' : ''}`
     if (!attempts || !period) return { label, status: 'unknown' }
-    let uncertain = false
+    const covered = coverage
+      ? coverageForCourse(coverage, id, 'prerequisite')
+      : undefined
+    let uncertain = coverageUnavailable || covered?.status === 'unknown'
     for (const attempt of attempts.filter((entry) => entry.courseId === id)) {
       const approved = isApprovedStudentCourseAttempt(attempt)
       const partial =
@@ -98,7 +112,13 @@ export function evaluateSemesterPrerequisites({
       else if (periodPosition(attempt.studyPeriod) < periodPosition(period))
         return { label, status: 'satisfied' }
     }
-    return { label, status: uncertain ? 'unknown' : 'pending' }
+    if (covered?.status === 'satisfied')
+      return { label, status: 'satisfied', proof: covered.proof }
+    return {
+      label,
+      status: uncertain ? 'unknown' : 'pending',
+      proof: covered?.proof,
+    }
   }
   const alternatives = rule.alternatives.map((alternative) =>
     alternative.allOf.map(evaluate),

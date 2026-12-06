@@ -4,7 +4,16 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { useSemesterEligibility } from './useSemesterEligibility'
 import type { ReactNode } from 'react'
 
-const sdk = vi.hoisted(() => ({ catalog: vi.fn(), courses: vi.fn() }))
+const sdk = vi.hoisted(() => ({
+  catalog: vi.fn(),
+  courses: vi.fn(),
+  publicCourses: vi.fn(),
+  history: vi.fn(),
+}))
+vi.mock('@/academic-record/data/studentApi', () => ({
+  listStudentCourseAttempts: sdk.history,
+  isApprovedStudentCourseAttempt: () => true,
+}))
 vi.mock('@/catalog/data/publicCatalogResources', () => ({
   loadPublicCatalogs: () =>
     sdk.catalog().then(() => [
@@ -12,9 +21,14 @@ vi.mock('@/catalog/data/publicCatalogResources', () => ({
       { id: 6, year: 2019 },
     ]),
   loadPublicCatalogCourses: sdk.courses,
+  loadPublicCourses: sdk.publicCourses,
 }))
 beforeEach(() => {
   vi.clearAllMocks()
+  sdk.history.mockResolvedValue([])
+  sdk.publicCourses.mockResolvedValue([
+    { id: 1, code: 'MC102', containedIn: [] },
+  ])
   sdk.catalog.mockImplementation(() => Promise.resolve({ id: 18, year: 2018 }))
   sdk.courses.mockResolvedValue([{ courseId: 1, prerequisites: { any: [] } }])
 })
@@ -53,6 +67,7 @@ it('loads the academic catalog ID, not the planning year, and reacts to profile 
     ({ catalogId, programId }) =>
       useSemesterEligibility({
         data,
+        userId: 7,
         catalogId,
         programId,
         attempts: [],
@@ -92,4 +107,125 @@ it('preserves catalog and history failures as unavailable context', async () => 
   )
   expect(result.current.prerequisitesReady).toBe(false)
   expect(result.current.prerequisites.get(1)?.status).toBe('unknown')
+})
+
+it('shares a transitive proof across the guide, selected classes and the prerequisite filter', async () => {
+  sdk.publicCourses.mockResolvedValue([
+    { id: 1, code: 'MC102', containedIn: [] },
+    {
+      id: 2,
+      code: 'BASE',
+      containedIn: [{ all: [{ courseId: 3, prerequisiteOnly: false }] }],
+    },
+    {
+      id: 3,
+      code: 'INTERMEDIARIA',
+      containedIn: [{ all: [{ courseId: 4, prerequisiteOnly: true }] }],
+    },
+    { id: 4, code: 'CURSADA', containedIn: [] },
+  ])
+  sdk.courses.mockResolvedValue([
+    {
+      courseId: 1,
+      prerequisites: {
+        any: [
+          {
+            all: [
+              { type: 'COURSE', course: { courseId: 2, fulfillment: 'FULL' } },
+            ],
+          },
+        ],
+      },
+    },
+  ])
+  sdk.history.mockResolvedValue([
+    {
+      id: 77,
+      courseId: 4,
+      status: 'APPROVED',
+      studyPeriod: { year: 2026, yearPeriod: 'SECOND_SEMESTER' },
+    },
+  ])
+  const { result } = renderHook(
+    () =>
+      useSemesterEligibility({
+        data,
+        userId: 7,
+        catalogId: 5,
+        studyPeriodId: 2,
+        attempts: [
+          {
+            id: 77,
+            courseId: 4,
+            status: 'APPROVED',
+            studyPeriod: { year: 2026, yearPeriod: 'SECOND_SEMESTER' },
+          },
+        ] as never,
+      }),
+    { wrapper: setup() },
+  )
+  await waitFor(() => expect(result.current.prerequisitesReady).toBe(true))
+  expect(result.current.acceptedCourseIds.has(1)).toBe(true)
+  const proof = result.current.prerequisites.get(1)?.alternatives[0][0].proof
+  expect(proof).toMatchObject({
+    courseCode: 'BASE',
+    prerequisiteOnly: true,
+    members: [
+      {
+        courseCode: 'INTERMEDIARIA',
+        members: [{ courseCode: 'CURSADA', attemptId: 77 }],
+      },
+    ],
+  })
+  const { filterClassesGuide, emptyFilters } =
+    await import('../model/classGuideFilters')
+  const filtered = filterClassesGuide({
+    filters: { ...emptyFilters, prerequisitesSatisfied: true },
+    courses: data.courses,
+    classes: data.classes,
+    meetings: [],
+    selectedClassIds: new Set(),
+    guideClassContext: { courseIds: new Set([1]), prefixes: [] },
+    eligibility: result.current,
+  })
+  expect(filtered.map((item) => item.id)).toContain(10)
+})
+
+it('calculates general coverage without a catalog using only approvals before the planned semester', async () => {
+  sdk.publicCourses.mockResolvedValue([
+    {
+      id: 1,
+      code: 'MC102',
+      containedIn: [{ all: [{ courseId: 2, prerequisiteOnly: false }] }],
+    },
+    { id: 2, code: 'CURSADA', containedIn: [] },
+    {
+      id: 3,
+      code: 'RESTRITA',
+      containedIn: [{ all: [{ courseId: 2, prerequisiteOnly: true }] }],
+    },
+  ])
+  sdk.history.mockResolvedValue([
+    {
+      id: 1,
+      courseId: 2,
+      studyPeriod: { year: 2026, yearPeriod: 'SECOND_SEMESTER' },
+    },
+  ])
+  const { result, rerender } = renderHook(
+    ({ year }) =>
+      useSemesterEligibility({
+        userId: 7,
+        data: { ...data, studyPeriods: [{ ...data.studyPeriods[0], year }] },
+        studyPeriodId: 2,
+      }),
+    { wrapper: setup(), initialProps: { year: 2027 } },
+  )
+  await waitFor(() => expect(result.current.coverageReady).toBe(true))
+  expect(sdk.catalog).not.toHaveBeenCalled()
+  expect(result.current.coverage?.general.has(1)).toBe(true)
+  expect(result.current.coverage?.general.has(3)).toBe(false)
+  rerender({ year: 2026 })
+  await waitFor(() => expect(result.current.coverageReady).toBe(true))
+  expect(result.current.coverage?.general.has(1)).toBe(false)
 })

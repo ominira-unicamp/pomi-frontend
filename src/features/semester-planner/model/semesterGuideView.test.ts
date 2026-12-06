@@ -182,3 +182,57 @@ it('places a repeated discipline in its earliest suggested semester', () => {
   expect(view.visibleDisciplineGroups).toHaveLength(1)
   expect(view.visibleDisciplineGroups[0].semester).toBe(1)
 })
+
+it('hides covered courses consistently and lists every covered guide course regardless of search', () => {
+  const input = fixture()
+  const proof = {
+    type: 'containment' as const,
+    courseId: 1,
+    courseCode: 'MC101',
+    prerequisiteOnly: false,
+    members: [
+      {
+        type: 'history' as const,
+        courseId: 9,
+        courseCode: 'MC999',
+        attemptId: 1,
+        period: null,
+      },
+    ],
+  }
+  input.eligibility.coverage = {
+    general: new Map([[1, proof]]),
+    direct: new Map(),
+    prerequisites: new Map(),
+    possibleGeneral: new Map(),
+    possiblePrerequisites: new Map(),
+  }
+  input.data = {
+    ...input.data!,
+    classes: [
+      { id: 10, code: 'A', courseId: 1, courseCode: 'MC101', professors: [] },
+    ],
+  }
+  input.filters = { ...input.filters, withoutCompleted: true }
+  const view = buildSemesterGuideView(input)!
+  expect(view.filteredGuideClasses).toEqual([])
+  expect(
+    view.visibleDisciplineGroups.flatMap((group) =>
+      group.courses.map(({ course }) => course.id),
+    ),
+  ).not.toContain(1)
+  expect(view.excludedCoverageCourses.map(({ course }) => course.id)).toEqual([
+    1,
+  ])
+  input.filters = { ...input.filters, search: 'inexistente' }
+  expect(
+    buildSemesterGuideView(input)!.excludedCoverageCourses.map(
+      ({ course }) => course.id,
+    ),
+  ).toEqual([1])
+  input.filters = { ...input.filters, search: '', withoutCompleted: false }
+  expect(
+    buildSemesterGuideView(input)!.filteredGuideClasses.map((item) => item.id),
+  ).toEqual([10])
+  expect(buildSemesterGuideView(input)!.excludedCoverageCourses).toEqual([])
+})

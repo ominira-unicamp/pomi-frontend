@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { PrerequisiteResult } from '../model/semesterEligibility'
 import type { SemesterPlannerStaticData } from '@pomi/planner-domain/semester'
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
+import { useAcademicCoverage } from '@/academic-record'
 import {
   evaluateSemesterPrerequisites,
   evaluateSemesterReservations,
@@ -18,7 +20,9 @@ export function useSemesterEligibility({
   programId,
   attempts,
   studyPeriodId,
+  userId,
 }: {
+  userId?: number | null
   data?: SemesterPlannerStaticData
   catalogId?: number | null
   programId?: number | null
@@ -43,24 +47,33 @@ export function useSemesterEligibility({
     staleTime: 0,
     retry: false,
   })
+  const period = data?.studyPeriods.find((item) => item.id === studyPeriodId)
+  const coverage = useAcademicCoverage({
+    userId,
+    before: period,
+    enabled: Boolean(period),
+  })
   const catalogData = catalogQuery.isError ? undefined : catalogQuery.data
   return useMemo(() => {
-    const labels = new Map(
-      data?.courses.map((course) => [course.id, course.code]),
-    )
-    const period = data?.studyPeriods.find((item) => item.id === studyPeriodId)
+    const labels = new Map([
+      ...(coverage.courseLabels ?? []),
+      ...(data?.courses.map((course) => [course.id, course.code] as const) ??
+        []),
+    ])
     const entries = new Map(
       catalogData?.courses.map((course) => [course.courseId, course]),
     )
-    const prerequisites = new Map(
+    const prerequisites = new Map<number, PrerequisiteResult>(
       (data?.courses ?? []).map((course) => {
         const entry = entries.get(course.id)
         const result = evaluateSemesterPrerequisites({
           found: Boolean(entry),
           rule: entry ? ruleFromApi(entry) : undefined,
-          attempts,
+          attempts: coverage.ready ? attempts : undefined,
           period,
           courseLabels: labels,
+          coverage: coverage.data,
+          coverageUnavailable: !coverage.ready,
         })
         if (!catalogData)
           return [
@@ -75,7 +88,10 @@ export function useSemesterEligibility({
                     : 'Carregando pré-requisitos…',
             },
           ] as const
-        return [course.id, result] as const
+        return [
+          course.id,
+          { ...result, retry: coverage.error ? coverage.retry : undefined },
+        ] as const
       }),
     )
     const reservations = new Map(
@@ -84,13 +100,19 @@ export function useSemesterEligibility({
         evaluateSemesterReservations(item.reservationPrograms, programId),
       ]),
     )
-    const prerequisitesReady = Boolean(catalogData && attempts && period)
+    const prerequisitesReady = Boolean(
+      catalogData && attempts && period && coverage.ready,
+    )
     const reservationsReady =
       programId != null &&
       Boolean(
         data?.classes.some((item) => item.reservationPrograms !== undefined),
       )
     return {
+      coverage: coverage.ready ? coverage.data : undefined,
+      coverageReady: coverage.ready,
+      coverageEnabled: Boolean(userId && period),
+      coverageError: coverage.error,
       prerequisites,
       reservations,
       prerequisitesReady,
@@ -104,7 +126,12 @@ export function useSemesterEligibility({
               ? 'Carregando pré-requisitos do catálogo…'
               : attempts === undefined
                 ? 'Histórico indisponível ou ainda não carregado.'
-                : `Pré-requisitos do catálogo ${catalogData.catalog.year}.`,
+                : coverage.error
+                  ? 'Não foi possível verificar as continências. Tente atualizar.'
+                  : !coverage.ready
+                    ? 'Calculando atendimento por continência…'
+                    : `Pré-requisitos do catálogo ${catalogData.catalog.year}.`,
+      retryCoverage: coverage.retry,
       reservationHint:
         programId == null
           ? 'Defina seu curso no vínculo acadêmico para comparar reservas.'
@@ -124,11 +151,17 @@ export function useSemesterEligibility({
     }
   }, [
     data,
+    userId,
     catalogId,
     programId,
     attempts,
     studyPeriodId,
     catalogData,
     catalogQuery.isError,
+    coverage.data,
+    coverage.courseLabels,
+    coverage.ready,
+    coverage.error,
+    coverage.retry,
   ])
 }
