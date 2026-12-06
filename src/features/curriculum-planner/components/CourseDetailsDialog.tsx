@@ -239,8 +239,8 @@ function CourseDetailsFooter({
           buttonVariants({ variant: 'ghost' }),
           'h-auto px-0 py-1 text-primary underline-offset-4 hover:bg-transparent hover:underline',
         )}
-        to="/disciplinas/$courseId"
-        params={{ courseId: String(course.id) }}
+        to="/disciplinas/$courseCode"
+        params={{ courseCode: course.code }}
         search={{ catalogYear }}
       >
         Dados completos

@@ -98,8 +98,8 @@ export function CatalogProgramCourseDialog({
       <div className="flex flex-wrap items-center gap-4 border-t-2 border-border pt-4">
         <Link
           className="pomi-focus inline-flex rounded-md bg-primary px-3 py-2 text-sm font-extrabold text-primary-foreground shadow-[2px_2px_0_var(--strong-border)] transition-colors hover:bg-primary/90"
-          to="/disciplinas/$courseId"
-          params={{ courseId: String(course.id) }}
+          to="/disciplinas/$courseCode"
+          params={{ courseCode: course.code }}
           search={{ catalogYear }}
           onClick={() => onOpenChange(false)}
         >

@@ -14,7 +14,7 @@ vi.mock('@/app/navigation/NavigationContext', () => ({
     children: ReactNode
     'aria-label'?: string
   }) => (
-    <a href="/disciplinas/1" aria-label={label}>
+    <a href="/disciplinas/MC102" aria-label={label}>
       {children}
     </a>
   ),

@@ -62,6 +62,14 @@ export function CatalogPrerequisiteItemView({
     )
   }
 
+  if (!label) {
+    return (
+      <span className="font-semibold text-muted-foreground">
+        Disciplina {item.course.courseId}
+      </span>
+    )
+  }
+
   return (
     <LinkedCatalogPrerequisite
       item={item}
@@ -76,15 +84,15 @@ function LinkedCatalogPrerequisite({
   catalogYear,
   label,
 }: {
-  label?: string
+  label: string
   item: LinkedCoursePrerequisite
   catalogYear: number
 }) {
   return (
     <Link
       className="font-mono font-black text-primary underline-offset-4 hover:underline"
-      to="/disciplinas/$courseId"
-      params={{ courseId: String(item.course.courseId) }}
+      to="/disciplinas/$courseCode"
+      params={{ courseCode: label.split(' — ')[0] }}
       search={{ catalogYear }}
       title={
         item.course.fulfillment === 'PARTIAL'
@@ -92,7 +100,7 @@ function LinkedCatalogPrerequisite({
           : 'Pré-requisito com integralização integral'
       }
     >
-      {label ?? `Disciplina ${item.course.courseId}`}
+      {label}
       <span className="ml-1 text-xs font-sans font-semibold text-muted-foreground">
         ({fulfillmentLabels[item.course.fulfillment]})
       </span>

@@ -91,7 +91,7 @@ describe('contextual return destinations', () => {
     '/\\evil.test',
     '/%2f%2fevil.test',
     '/admin/feedbacks',
-    '/disciplinas/42',
+    '/disciplinas/MC102',
     '/grupos/0',
     '/planejamentos-de-curriculo/novo',
     '/pessoas\n',

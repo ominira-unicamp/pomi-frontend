@@ -667,8 +667,8 @@ export function TaxonomyTagPage({
                     {courses.data.data.map((course) => (
                       <li key={course.id}>
                         <Link
-                          to="/disciplinas/$courseId"
-                          params={{ courseId: String(course.id) }}
+                          to="/disciplinas/$courseCode"
+                          params={{ courseCode: course.code }}
                           search={{}}
                           className="pomi-focus flex min-h-14 items-center gap-3 px-3 py-3 hover:bg-muted sm:px-4"
                         >

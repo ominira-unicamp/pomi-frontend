@@ -1,10 +1,15 @@
 import { ExternalLink } from 'lucide-react'
+import {
+  CourseInformationSection as Card,
+  CourseInformationSectionContent as CardContent,
+  CourseInformationSectionHeader as CardHeader,
+} from './CourseInformationSection'
 import type { ReactNode } from 'react'
 
 import type { CatalogCourse } from '@/catalog/data/courseCatalogApi'
 import { usePrerequisiteLabels } from '@/catalog/data/usePrerequisiteLabels'
 import { CatalogPrerequisiteItemView } from '@/catalog/components/CatalogPrerequisiteItem'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { CardTitle } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -73,7 +78,7 @@ export function CatalogCourseSelector({
     </>
   )
   return compact ? (
-    <Card variant="flat" className="p-4">
+    <Card variant="flat" className="p-4 max-sm:p-0">
       {content}
     </Card>
   ) : (
@@ -197,7 +202,7 @@ export function CatalogCoursePrerequisites({
             {groups.map((group, index) => (
               <div
                 key={`${course.id}-${index}`}
-                className="rounded-sm border-2 border-border p-3"
+                className="border-l-2 border-border pl-3 sm:rounded-sm sm:border-2 sm:p-3"
               >
                 <span className="mr-2 text-xs font-black text-muted-foreground">
                   ALTERNATIVA {index + 1}
@@ -253,7 +258,10 @@ function Definition({
 
 function ExpandableText({ title, text }: { title: string; text: string }) {
   return (
-    <details className="rounded-sm border-2 border-border p-3" open>
+    <details
+      className="border-t border-border pt-3 sm:rounded-sm sm:border-2 sm:p-3"
+      open
+    >
       <summary className="cursor-pointer font-bold">{title}</summary>
       <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">
         {text}

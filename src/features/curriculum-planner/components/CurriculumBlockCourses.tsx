@@ -263,8 +263,8 @@ function CurriculumBlockTable({
                 >
                   {course ? (
                     <Link
-                      to="/disciplinas/$courseId"
-                      params={{ courseId: String(course.id) }}
+                      to="/disciplinas/$courseCode"
+                      params={{ courseCode: course.code }}
                       search={{}}
                       className="underline-offset-2 hover:underline"
                       aria-label={`Abrir disciplina ${course.code}`}

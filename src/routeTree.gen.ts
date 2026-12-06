@@ -52,12 +52,14 @@ import { Route as GruposNovoRouteImport } from './routes/grupos.novo'
 import { Route as GruposGroupIdRouteImport } from './routes/grupos.$groupId'
 import { Route as EventosEventIdRouteImport } from './routes/eventos.$eventId'
 import { Route as EditaisDeIntercambioConfiguracoesRouteImport } from './routes/editais-de-intercambio_.configuracoes'
-import { Route as DisciplinasCourseIdRouteImport } from './routes/disciplinas.$courseId'
+import { Route as DisciplinasCourseCodeRouteImport } from './routes/disciplinas.$courseCode'
 import { Route as CursosProgramIdRouteImport } from './routes/cursos.$programId'
 import { Route as AdminFeedbacksRouteImport } from './routes/admin.feedbacks'
+import { Route as DisciplinasCourseCodeIndexRouteImport } from './routes/disciplinas.$courseCode.index'
 import { Route as TaxonomiaTagsTagIdRouteImport } from './routes/taxonomia.tags.$tagId'
 import { Route as PlanejamentosDeSemestreCompartilhadoShareIdRouteImport } from './routes/planejamentos-de-semestre.compartilhado.$shareId'
 import { Route as GruposGroupIdGerenciarRouteImport } from './routes/grupos.$groupId_.gerenciar'
+import { Route as DisciplinasCourseCodeOferecimentosRouteImport } from './routes/disciplinas.$courseCode.oferecimentos'
 import { Route as GruposGroupIdGerenciarIndexRouteImport } from './routes/grupos.$groupId_.gerenciar.index'
 import { Route as GruposGroupIdGerenciarPessoasRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas'
 import { Route as GruposGroupIdGerenciarPerfilRouteImport } from './routes/grupos.$groupId_.gerenciar.perfil'
@@ -295,9 +297,9 @@ const EditaisDeIntercambioConfiguracoesRoute =
     path: '/editais-de-intercambio/configuracoes',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DisciplinasCourseIdRoute = DisciplinasCourseIdRouteImport.update({
-  id: '/$courseId',
-  path: '/$courseId',
+const DisciplinasCourseCodeRoute = DisciplinasCourseCodeRouteImport.update({
+  id: '/$courseCode',
+  path: '/$courseCode',
   getParentRoute: () => DisciplinasRoute,
 } as any)
 const CursosProgramIdRoute = CursosProgramIdRouteImport.update({
@@ -310,6 +312,12 @@ const AdminFeedbacksRoute = AdminFeedbacksRouteImport.update({
   path: '/feedbacks',
   getParentRoute: () => AdminRoute,
 } as any)
+const DisciplinasCourseCodeIndexRoute =
+  DisciplinasCourseCodeIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DisciplinasCourseCodeRoute,
+  } as any)
 const TaxonomiaTagsTagIdRoute = TaxonomiaTagsTagIdRouteImport.update({
   id: '/tags/$tagId',
   path: '/tags/$tagId',
@@ -326,6 +334,12 @@ const GruposGroupIdGerenciarRoute = GruposGroupIdGerenciarRouteImport.update({
   path: '/$groupId/gerenciar',
   getParentRoute: () => GruposRoute,
 } as any)
+const DisciplinasCourseCodeOferecimentosRoute =
+  DisciplinasCourseCodeOferecimentosRouteImport.update({
+    id: '/oferecimentos',
+    path: '/oferecimentos',
+    getParentRoute: () => DisciplinasCourseCodeRoute,
+  } as any)
 const GruposGroupIdGerenciarIndexRoute =
   GruposGroupIdGerenciarIndexRouteImport.update({
     id: '/',
@@ -427,7 +441,7 @@ export interface FileRoutesByFullPath {
   '/taxonomia': typeof TaxonomiaRouteWithChildren
   '/admin/feedbacks': typeof AdminFeedbacksRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
-  '/disciplinas/$courseId': typeof DisciplinasCourseIdRoute
+  '/disciplinas/$courseCode': typeof DisciplinasCourseCodeRouteWithChildren
   '/editais-de-intercambio/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
   '/eventos/$eventId': typeof EventosEventIdRoute
   '/grupos/$groupId': typeof GruposGroupIdRoute
@@ -452,9 +466,11 @@ export interface FileRoutesByFullPath {
   '/planejamentos-de-semestre': typeof PlanejamentosDeSemestreIndexRoute
   '/professores/': typeof ProfessoresIndexRoute
   '/taxonomia/': typeof TaxonomiaIndexRoute
+  '/disciplinas/$courseCode/oferecimentos': typeof DisciplinasCourseCodeOferecimentosRoute
   '/grupos/$groupId/gerenciar': typeof GruposGroupIdGerenciarRouteWithChildren
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
   '/taxonomia/tags/$tagId': typeof TaxonomiaTagsTagIdRoute
+  '/disciplinas/$courseCode/': typeof DisciplinasCourseCodeIndexRoute
   '/grupos/$groupId/gerenciar/acessos': typeof GruposGroupIdGerenciarAcessosRoute
   '/grupos/$groupId/gerenciar/eventos': typeof GruposGroupIdGerenciarEventosRoute
   '/grupos/$groupId/gerenciar/perfil': typeof GruposGroupIdGerenciarPerfilRoute
@@ -482,7 +498,6 @@ export interface FileRoutesByTo {
   '/sobre': typeof SobreRoute
   '/admin/feedbacks': typeof AdminFeedbacksRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
-  '/disciplinas/$courseId': typeof DisciplinasCourseIdRoute
   '/editais-de-intercambio/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
   '/eventos/$eventId': typeof EventosEventIdRoute
   '/grupos/$groupId': typeof GruposGroupIdRoute
@@ -507,8 +522,10 @@ export interface FileRoutesByTo {
   '/planejamentos-de-semestre': typeof PlanejamentosDeSemestreIndexRoute
   '/professores': typeof ProfessoresIndexRoute
   '/taxonomia': typeof TaxonomiaIndexRoute
+  '/disciplinas/$courseCode/oferecimentos': typeof DisciplinasCourseCodeOferecimentosRoute
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
   '/taxonomia/tags/$tagId': typeof TaxonomiaTagsTagIdRoute
+  '/disciplinas/$courseCode': typeof DisciplinasCourseCodeIndexRoute
   '/grupos/$groupId/gerenciar/acessos': typeof GruposGroupIdGerenciarAcessosRoute
   '/grupos/$groupId/gerenciar/eventos': typeof GruposGroupIdGerenciarEventosRoute
   '/grupos/$groupId/gerenciar/perfil': typeof GruposGroupIdGerenciarPerfilRoute
@@ -546,7 +563,7 @@ export interface FileRoutesById {
   '/taxonomia': typeof TaxonomiaRouteWithChildren
   '/admin/feedbacks': typeof AdminFeedbacksRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
-  '/disciplinas/$courseId': typeof DisciplinasCourseIdRoute
+  '/disciplinas/$courseCode': typeof DisciplinasCourseCodeRouteWithChildren
   '/editais-de-intercambio_/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
   '/eventos/$eventId': typeof EventosEventIdRoute
   '/grupos/$groupId': typeof GruposGroupIdRoute
@@ -571,9 +588,11 @@ export interface FileRoutesById {
   '/planejamentos-de-semestre/': typeof PlanejamentosDeSemestreIndexRoute
   '/professores/': typeof ProfessoresIndexRoute
   '/taxonomia/': typeof TaxonomiaIndexRoute
+  '/disciplinas/$courseCode/oferecimentos': typeof DisciplinasCourseCodeOferecimentosRoute
   '/grupos/$groupId_/gerenciar': typeof GruposGroupIdGerenciarRouteWithChildren
   '/planejamentos-de-semestre/compartilhado/$shareId': typeof PlanejamentosDeSemestreCompartilhadoShareIdRoute
   '/taxonomia/tags/$tagId': typeof TaxonomiaTagsTagIdRoute
+  '/disciplinas/$courseCode/': typeof DisciplinasCourseCodeIndexRoute
   '/grupos/$groupId_/gerenciar/acessos': typeof GruposGroupIdGerenciarAcessosRoute
   '/grupos/$groupId_/gerenciar/eventos': typeof GruposGroupIdGerenciarEventosRoute
   '/grupos/$groupId_/gerenciar/perfil': typeof GruposGroupIdGerenciarPerfilRoute
@@ -612,7 +631,7 @@ export interface FileRouteTypes {
     | '/taxonomia'
     | '/admin/feedbacks'
     | '/cursos/$programId'
-    | '/disciplinas/$courseId'
+    | '/disciplinas/$courseCode'
     | '/editais-de-intercambio/configuracoes'
     | '/eventos/$eventId'
     | '/grupos/$groupId'
@@ -637,9 +656,11 @@ export interface FileRouteTypes {
     | '/planejamentos-de-semestre'
     | '/professores/'
     | '/taxonomia/'
+    | '/disciplinas/$courseCode/oferecimentos'
     | '/grupos/$groupId/gerenciar'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
     | '/taxonomia/tags/$tagId'
+    | '/disciplinas/$courseCode/'
     | '/grupos/$groupId/gerenciar/acessos'
     | '/grupos/$groupId/gerenciar/eventos'
     | '/grupos/$groupId/gerenciar/perfil'
@@ -667,7 +688,6 @@ export interface FileRouteTypes {
     | '/sobre'
     | '/admin/feedbacks'
     | '/cursos/$programId'
-    | '/disciplinas/$courseId'
     | '/editais-de-intercambio/configuracoes'
     | '/eventos/$eventId'
     | '/grupos/$groupId'
@@ -692,8 +712,10 @@ export interface FileRouteTypes {
     | '/planejamentos-de-semestre'
     | '/professores'
     | '/taxonomia'
+    | '/disciplinas/$courseCode/oferecimentos'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
     | '/taxonomia/tags/$tagId'
+    | '/disciplinas/$courseCode'
     | '/grupos/$groupId/gerenciar/acessos'
     | '/grupos/$groupId/gerenciar/eventos'
     | '/grupos/$groupId/gerenciar/perfil'
@@ -730,7 +752,7 @@ export interface FileRouteTypes {
     | '/taxonomia'
     | '/admin/feedbacks'
     | '/cursos/$programId'
-    | '/disciplinas/$courseId'
+    | '/disciplinas/$courseCode'
     | '/editais-de-intercambio_/configuracoes'
     | '/eventos/$eventId'
     | '/grupos/$groupId'
@@ -755,9 +777,11 @@ export interface FileRouteTypes {
     | '/planejamentos-de-semestre/'
     | '/professores/'
     | '/taxonomia/'
+    | '/disciplinas/$courseCode/oferecimentos'
     | '/grupos/$groupId_/gerenciar'
     | '/planejamentos-de-semestre/compartilhado/$shareId'
     | '/taxonomia/tags/$tagId'
+    | '/disciplinas/$courseCode/'
     | '/grupos/$groupId_/gerenciar/acessos'
     | '/grupos/$groupId_/gerenciar/eventos'
     | '/grupos/$groupId_/gerenciar/perfil'
@@ -1104,11 +1128,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditaisDeIntercambioConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/disciplinas/$courseId': {
-      id: '/disciplinas/$courseId'
-      path: '/$courseId'
-      fullPath: '/disciplinas/$courseId'
-      preLoaderRoute: typeof DisciplinasCourseIdRouteImport
+    '/disciplinas/$courseCode': {
+      id: '/disciplinas/$courseCode'
+      path: '/$courseCode'
+      fullPath: '/disciplinas/$courseCode'
+      preLoaderRoute: typeof DisciplinasCourseCodeRouteImport
       parentRoute: typeof DisciplinasRoute
     }
     '/cursos/$programId': {
@@ -1124,6 +1148,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/feedbacks'
       preLoaderRoute: typeof AdminFeedbacksRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/disciplinas/$courseCode/': {
+      id: '/disciplinas/$courseCode/'
+      path: '/'
+      fullPath: '/disciplinas/$courseCode/'
+      preLoaderRoute: typeof DisciplinasCourseCodeIndexRouteImport
+      parentRoute: typeof DisciplinasCourseCodeRoute
     }
     '/taxonomia/tags/$tagId': {
       id: '/taxonomia/tags/$tagId'
@@ -1145,6 +1176,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/grupos/$groupId/gerenciar'
       preLoaderRoute: typeof GruposGroupIdGerenciarRouteImport
       parentRoute: typeof GruposRoute
+    }
+    '/disciplinas/$courseCode/oferecimentos': {
+      id: '/disciplinas/$courseCode/oferecimentos'
+      path: '/oferecimentos'
+      fullPath: '/disciplinas/$courseCode/oferecimentos'
+      preLoaderRoute: typeof DisciplinasCourseCodeOferecimentosRouteImport
+      parentRoute: typeof DisciplinasCourseCodeRoute
     }
     '/grupos/$groupId_/gerenciar/': {
       id: '/grupos/$groupId_/gerenciar/'
@@ -1263,13 +1301,29 @@ const CursosRouteChildren: CursosRouteChildren = {
 const CursosRouteWithChildren =
   CursosRoute._addFileChildren(CursosRouteChildren)
 
+interface DisciplinasCourseCodeRouteChildren {
+  DisciplinasCourseCodeOferecimentosRoute: typeof DisciplinasCourseCodeOferecimentosRoute
+  DisciplinasCourseCodeIndexRoute: typeof DisciplinasCourseCodeIndexRoute
+}
+
+const DisciplinasCourseCodeRouteChildren: DisciplinasCourseCodeRouteChildren = {
+  DisciplinasCourseCodeOferecimentosRoute:
+    DisciplinasCourseCodeOferecimentosRoute,
+  DisciplinasCourseCodeIndexRoute: DisciplinasCourseCodeIndexRoute,
+}
+
+const DisciplinasCourseCodeRouteWithChildren =
+  DisciplinasCourseCodeRoute._addFileChildren(
+    DisciplinasCourseCodeRouteChildren,
+  )
+
 interface DisciplinasRouteChildren {
-  DisciplinasCourseIdRoute: typeof DisciplinasCourseIdRoute
+  DisciplinasCourseCodeRoute: typeof DisciplinasCourseCodeRouteWithChildren
   DisciplinasIndexRoute: typeof DisciplinasIndexRoute
 }
 
 const DisciplinasRouteChildren: DisciplinasRouteChildren = {
-  DisciplinasCourseIdRoute: DisciplinasCourseIdRoute,
+  DisciplinasCourseCodeRoute: DisciplinasCourseCodeRouteWithChildren,
   DisciplinasIndexRoute: DisciplinasIndexRoute,
 }
 

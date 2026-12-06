@@ -74,6 +74,16 @@ export const listCoursesInCatalog = (
   )
 export const getCourse = (courseId: number) =>
   pomiSdk.data.courses.get(courseId)
+export async function getCourseByCode(code: string, signal?: AbortSignal) {
+  const normalized = code.trim().toUpperCase()
+  const courses = await pomiSdk.data.courses.listAll(
+    { page: 1, pageSize: 100, filter: { code: normalized } },
+    { signal },
+  )
+  return (
+    courses.find((course) => course.code.toUpperCase() === normalized) ?? null
+  )
+}
 export const listUnits = loadPublicUnits
 export const listCatalogs = loadPublicCatalogs
 export const listCategories = () => pomiSdk.app.categories.listAll({})

@@ -22,7 +22,7 @@ export function CurriculumPlanningSelection({
     <PageContainer>
       <PageHeader
         eyebrow="Planejamento acadêmico"
-        title="Planejamentos de graduação"
+        title="Planejamentos de curso"
         description={
           planner.isAuthenticated
             ? 'Organize sua trajetória acadêmica, período a período.'

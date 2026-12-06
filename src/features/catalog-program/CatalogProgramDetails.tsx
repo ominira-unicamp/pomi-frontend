@@ -648,8 +648,8 @@ function RequirementRow({
           {row.courseId ? (
             <Link
               className="text-primary underline-offset-4 hover:underline"
-              to="/disciplinas/$courseId"
-              params={{ courseId: row.courseId }}
+              to="/disciplinas/$courseCode"
+              params={{ courseCode: row.code }}
               search={{ catalogYear }}
               onClick={(event) => event.stopPropagation()}
             >
@@ -785,8 +785,8 @@ function PrefixCourses({
                 <td className="px-3 py-2 font-mono font-bold">
                   <Link
                     className="text-primary underline-offset-4 hover:underline"
-                    to="/disciplinas/$courseId"
-                    params={{ courseId: String(course.id) }}
+                    to="/disciplinas/$courseCode"
+                    params={{ courseCode: course.code }}
                     search={{ catalogYear }}
                     onClick={(event) => event.stopPropagation()}
                   >
@@ -1012,8 +1012,8 @@ function CurriculumProposal({
                             <td className="px-3 py-2 font-mono font-bold">
                               <Link
                                 className="text-primary underline-offset-4 hover:underline"
-                                to="/disciplinas/$courseId"
-                                params={{ courseId: String(course.id) }}
+                                to="/disciplinas/$courseCode"
+                                params={{ courseCode: course.code }}
                                 search={{ catalogYear }}
                                 onClick={(event) => event.stopPropagation()}
                               >

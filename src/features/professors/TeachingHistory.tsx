@@ -50,8 +50,8 @@ function CourseRows({ items, names, onOpenClass }: TeachingProps) {
           className="grid min-w-0 gap-2 py-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-start sm:gap-4"
         >
           <Link
-            to="/disciplinas/$courseId"
-            params={{ courseId: String(id) }}
+            to="/disciplinas/$courseCode"
+            params={{ courseCode: classes[0].courseCode }}
             search={{}}
             className="pomi-focus min-w-0 break-words rounded-sm text-sm font-semibold hover:underline"
           >
@@ -100,10 +100,6 @@ export function Offerings({
       <h2 id="offerings-title" className="text-xl font-extrabold">
         Oferecimentos
       </h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Vínculos registrados entre professor e turma; não comprovam aulas
-        ministradas. Oferecimentos futuros estão sujeitos a alterações.
-      </p>
       <Tabs
         value={selected}
         onValueChange={(value) => setSelected(value as 'current' | 'upcoming')}
@@ -327,8 +323,8 @@ export function TeachingHistory({
                 </button>
                 {!periodMode && (
                   <Link
-                    to="/disciplinas/$courseId"
-                    params={{ courseId: String(group.id) }}
+                    to="/disciplinas/$courseCode"
+                    params={{ courseCode: first.courseCode }}
                     search={{}}
                     aria-label={`Abrir disciplina ${first.courseCode}`}
                     className="pomi-focus inline-flex size-8 shrink-0 items-center justify-center rounded-sm text-primary hover:bg-accent"
@@ -404,11 +400,6 @@ export function TeachingHistory({
       <h2 id="history-title" tabIndex={-1} className="text-xl font-extrabold">
         Histórico de ensino
       </h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Registros disponíveis, incluindo o período de referência; o histórico
-        pode estar incompleto. A quantidade de turmas não representa carga de
-        trabalho nem aulas ministradas.
-      </p>
       <Tabs
         value={search.view ?? 'course'}
         onValueChange={(value) =>

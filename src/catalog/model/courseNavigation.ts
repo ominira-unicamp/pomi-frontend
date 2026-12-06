@@ -5,7 +5,7 @@ export function courseContextSearch(
   pathname: string,
   search: NavigationSearch,
 ): NavigationSearch {
-  return destination === '/disciplinas/$courseId' &&
+  return destination === '/disciplinas/$courseCode' &&
     pathname.startsWith('/disciplinas/')
     ? { catalogYear: search.catalogYear }
     : {}

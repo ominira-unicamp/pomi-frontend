@@ -57,8 +57,8 @@ export function CourseAttemptRow({
           )}
           <Link
             className="pomi-focus font-bold hover:text-primary"
-            to="/disciplinas/$courseId"
-            params={{ courseId: String(attempt.courseId) }}
+            to="/disciplinas/$courseCode"
+            params={{ courseCode: attempt.course.code }}
             search={{
               catalogYear:
                 attempt.studyPeriod?.year ?? new Date().getFullYear(),

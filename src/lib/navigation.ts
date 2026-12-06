@@ -252,7 +252,7 @@ export function returnLabel(returnTo: string) {
 export function isContextualDestination(to: unknown) {
   return (
     typeof to === 'string' &&
-    (to === '/disciplinas/$courseId' ||
+    (to === '/disciplinas/$courseCode' ||
       to === '/professores/$professorId' ||
       to === '/perfis/$publicId' ||
       to === '/eventos/$eventId' ||

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { NavigationOptions } from '@/lib/navigation'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
@@ -78,13 +78,13 @@ export function CourseSearchPage({
   const categoriesQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'categories'],
     queryFn: listCategories,
-    enabled: filtersOpen || search.tagId != null,
+    enabled: true,
     staleTime: 30 * 60 * 1000,
   })
   const tagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'tags'],
     queryFn: listTags,
-    enabled: filtersOpen || search.tagId != null,
+    enabled: true,
     staleTime: 30 * 60 * 1000,
   })
   const coursesQuery = useQuery({
@@ -291,10 +291,20 @@ export function CourseSearchPage({
           placeholder="Código ou nome, por exemplo MA141 ou Cálculo"
           className="h-11"
         />
-        <div className="grid grid-cols-2 gap-2 lg:flex">
-          <Button type="submit" className="h-11">
-            <Search /> Buscar
-          </Button>
+        <div className="grid grid-cols-2 items-start gap-2 lg:flex">
+          <div className="min-w-0 lg:w-64 [&_input]:h-11">
+            <TagFilterSelect
+              label="Filtrar disciplinas por tag"
+              value={search.tagId}
+              options={(tagsQuery.data ?? []).map((tag) => ({
+                value: tag.id,
+                label: `${categoriesQuery.data?.find((category) => category.id === tag.categoryId)?.name ?? 'Categoria'}: ${tag.name}`,
+              }))}
+              disabled={tagsQuery.isPending}
+              alwaysOpen={false}
+              onChange={(value) => updateFilter('tagId', value)}
+            />
+          </div>
           <ResponsiveFilterSurface
             open={filtersOpen}
             onOpenChange={(open) => {
@@ -306,7 +316,9 @@ export function CourseSearchPage({
                 ? 'Nenhum filtro'
                 : `${activeFilters.length} ${activeFilters.length === 1 ? 'filtro' : 'filtros'}`
             }
-            trigger={<FiltersButton count={activeFilters.length} />}
+            trigger={
+              <FiltersButton className="h-11" count={activeFilters.length} />
+            }
           >
             {filterContent}
           </ResponsiveFilterSurface>
@@ -322,10 +334,14 @@ export function CourseSearchPage({
         }}
         onRemove={removeFilter}
         onClear={clearFilters}
-        onAdd={() => {
-          setFiltersOpen(true)
-          setEditingFilter(undefined)
-        }}
+        onAdd={
+          activeFilters.length
+            ? () => {
+                setFiltersOpen(true)
+                setEditingFilter(undefined)
+              }
+            : undefined
+        }
       />
 
       {isLoading ? (
@@ -367,8 +383,8 @@ export function CourseSearchPage({
             {visibleCourses.map((course) => (
               <Link
                 key={course.id}
-                to="/disciplinas/$courseId"
-                params={{ courseId: String(course.id) }}
+                to="/disciplinas/$courseCode"
+                params={{ courseCode: course.code }}
                 search={{ catalogYear: search.catalogYear }}
                 className="pomi-focus block rounded-lg"
               >
@@ -432,22 +448,28 @@ function TagFilterSelect({
   value,
   options,
   onChange,
+  disabled = false,
+  alwaysOpen = true,
 }: {
   label: string
   value?: number
   options: ReadonlyArray<Readonly<{ value: number; label: string }>>
   onChange: (value?: number) => void
+  disabled?: boolean
+  alwaysOpen?: boolean
 }) {
   return (
     <AutocompleteSelect
-      alwaysOpen
+      alwaysOpen={alwaysOpen}
+      disabled={disabled}
+      fitContainer
       ariaLabel={label}
       value={value === undefined ? '' : String(value)}
       options={options.map((option) => ({
         value: String(option.value),
         label: option.label,
       }))}
-      placeholder="Buscar tag"
+      placeholder="Filtrar por tag"
       emptyLabel="Todas as tags"
       onValueChange={(nextValue) =>
         onChange(nextValue === '' ? undefined : Number(nextValue))

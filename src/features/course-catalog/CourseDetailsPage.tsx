@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogIn, MessageSquareWarning, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { CourseOfferings } from './CourseOfferings'
+import { CourseDetailsTabs } from './CourseDetailsTabs'
+import { CoursePastProfessors } from './CoursePastProfessors'
 
+import {
+  CourseInformationSection as Card,
+  CourseInformationSectionContent as CardContent,
+  CourseInformationSectionHeader as CardHeader,
+} from './CourseInformationSection'
 import type {
   CourseId,
   CoursePrerequisiteRule,
@@ -9,7 +17,10 @@ import type {
 } from '@pomi/planner-domain/curriculum'
 import type { VisualPrerequisiteLink } from '@/catalog/model/prerequisiteTreeLayout'
 import type { RelatedCourse, Tag } from '@/catalog/data/courseCatalogApi'
-import { ContextLink as Link } from '@/app/navigation/NavigationContext'
+import {
+  ContextLink as Link,
+  NavigationContextScope,
+} from '@/app/navigation/NavigationContext'
 import { invalidateTagConsumers } from '@/features/tag-taxonomy/data/tagTaxonomyQueries'
 import { ContextBackLink } from '@/components/ContextBackLink'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
@@ -23,7 +34,7 @@ import {
 } from '@/components/PageLayout'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { CardTitle } from '@/components/ui/card'
 import {
   CatalogCourseAcademicCard,
   CatalogCoursePrerequisites,
@@ -38,7 +49,7 @@ import { loadCatalogPrerequisites } from '@/catalog/data/curriculumPrerequisiteA
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import {
   deleteCourseTag,
-  getCourse,
+  getCourseByCode,
   listCatalogCourses,
   listCourseTags,
   listRelatedCourses,
@@ -48,36 +59,53 @@ import {
 
 export type CourseDetailsSearch = Readonly<{
   catalogYear?: number
+  periodId?: number
   returnTo?: string
 }>
 
 export function CourseDetailsPage({
-  courseId,
+  courseCode,
+  tab,
   search,
   onSearchChange,
+  onTabChange,
 }: {
-  courseId: number
+  courseCode: string
+  tab: 'information' | 'offerings'
   search: CourseDetailsSearch
   onSearchChange: (search: CourseDetailsSearch) => void
+  onTabChange: (tab: 'information' | 'offerings') => void
 }) {
+  const { catalogYear, periodId, returnTo } = search
+  const offeringNavigationSearch = useMemo(
+    () => ({ catalogYear, periodId, returnTo }),
+    [catalogYear, periodId, returnTo],
+  )
   const auth = useOptionalAuth()
   const queryClient = useQueryClient()
   const feedback = useFeedbackReport()
   const courseQuery = useQuery({
-    queryKey: ['public', 'course-catalog', 'course', courseId],
-    queryFn: () => getCourse(courseId),
+    queryKey: [
+      'public',
+      'course-catalog',
+      'course-code',
+      courseCode.toUpperCase(),
+    ],
+    queryFn: ({ signal }) => getCourseByCode(courseCode, signal),
+    meta: { publicResources: ['courses'] },
   })
+  const courseId = courseQuery.data?.id ?? 0
   const catalogQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'catalogs', courseId],
     queryFn: () => listCatalogCourses(courseId),
     meta: { publicResources: ['catalog-courses'] },
     ...{ staleTime: 0 },
-    enabled: courseQuery.isSuccess,
+    enabled: Boolean(courseQuery.data),
   })
   const tagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'course-tags', courseId],
     queryFn: () => listCourseTags(courseId),
-    enabled: courseQuery.isSuccess,
+    enabled: Boolean(courseQuery.data),
   })
   const allTagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'tags'],
@@ -218,77 +246,113 @@ export function CourseDetailsPage({
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <main className="space-y-6">
-          {selectedCatalog?.syllabus && (
-            <CatalogCourseSyllabus text={selectedCatalog.syllabus} />
-          )}
-          <CatalogCoursePrerequisites
-            course={course}
-            catalog={selectedCatalog}
-          />
-          {selectedCatalog && (
-            <CatalogCourseAcademicCard course={selectedCatalog} />
-          )}
-          {!relatedOpen && (
-            <Button variant="outline" onClick={() => setRelatedOpen(true)}>
-              Ver disciplinas relacionadas
-            </Button>
-          )}
-          {relatedOpen && (
-            <RelatedSection
-              courses={relatedQuery.data ?? []}
-              loading={relatedQuery.isLoading}
-            />
-          )}
-        </main>
-        <aside className="space-y-6">
-          <CatalogCourseSelector
-            courses={catalogCourses}
-            selected={selectedCatalog}
-            loading={catalogQuery.isLoading}
-            compact
-            onChange={(year) =>
-              onSearchChange({ ...search, catalogYear: year })
+      <CourseDetailsTabs
+        key={courseId}
+        tab={tab}
+        onTabChange={onTabChange}
+        offerings={
+          <NavigationContextScope
+            pathname={
+              tab === 'offerings'
+                ? `/disciplinas/${course.code}/oferecimentos`
+                : `/disciplinas/${course.code}`
             }
-          />
-          <TagsSection
-            tags={tagsQuery.data ?? []}
-            allTags={allTagsQuery.data ?? []}
-            authenticated={auth.isAuthenticated}
-            onLogin={() => void auth.login(window.location.href)}
-            onChange={(tagId, action) => tagMutation.mutate({ tagId, action })}
-            pending={tagMutation.isPending}
-          />
-        </aside>
-      </div>
-      {!dependenciesOpen && (
-        <Button
-          className="mt-6"
-          variant="outline"
-          onClick={() => setDependenciesOpen(true)}
-        >
-          Explorar dependências
-        </Button>
-      )}
-      {dependenciesOpen && (
-        <CourseDependencyTree
-          courseId={course.id}
-          catalogYear={selectedCatalog?.catalogYear}
-          courses={curriculumCatalogQuery.data?.courses ?? []}
-          rules={prerequisitesQuery.data?.rules ?? []}
-          loading={
-            Boolean(selectedCatalog) &&
-            (curriculumCatalogQuery.isLoading || prerequisitesQuery.isLoading)
-          }
-          error={curriculumCatalogQuery.isError || prerequisitesQuery.isError}
-          onRetry={() => {
-            void curriculumCatalogQuery.refetch()
-            void prerequisitesQuery.refetch()
-          }}
-          onOpenCourse={setSelectedDependencyCourse}
-        />
-      )}
+            search={offeringNavigationSearch}
+          >
+            <CourseOfferings
+              courseId={courseId}
+              periodId={search.periodId}
+              onPeriodChange={(nextPeriodId) =>
+                onSearchChange({ ...search, periodId: nextPeriodId })
+              }
+            />
+          </NavigationContextScope>
+        }
+        information={
+          <>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <main className="space-y-6">
+                {selectedCatalog?.syllabus && (
+                  <CatalogCourseSyllabus text={selectedCatalog.syllabus} />
+                )}
+                <CatalogCoursePrerequisites
+                  course={course}
+                  catalog={selectedCatalog}
+                />
+                {selectedCatalog && (
+                  <CatalogCourseAcademicCard course={selectedCatalog} />
+                )}
+                {!relatedOpen && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setRelatedOpen(true)}
+                  >
+                    Ver disciplinas relacionadas
+                  </Button>
+                )}
+                {relatedOpen && (
+                  <RelatedSection
+                    courses={relatedQuery.data ?? []}
+                    loading={relatedQuery.isLoading}
+                  />
+                )}
+              </main>
+              <aside className="space-y-6">
+                <CatalogCourseSelector
+                  courses={catalogCourses}
+                  selected={selectedCatalog}
+                  loading={catalogQuery.isLoading}
+                  compact
+                  onChange={(year) =>
+                    onSearchChange({ ...search, catalogYear: year })
+                  }
+                />
+                <TagsSection
+                  tags={tagsQuery.data ?? []}
+                  allTags={allTagsQuery.data ?? []}
+                  authenticated={auth.isAuthenticated}
+                  onLogin={() => void auth.login(window.location.href)}
+                  onChange={(tagId, action) =>
+                    tagMutation.mutate({ tagId, action })
+                  }
+                  pending={tagMutation.isPending}
+                />
+                <CoursePastProfessors courseId={courseId} />
+              </aside>
+            </div>
+            {!dependenciesOpen && (
+              <Button
+                className="mt-6"
+                variant="outline"
+                onClick={() => setDependenciesOpen(true)}
+              >
+                Explorar dependências
+              </Button>
+            )}
+            {dependenciesOpen && (
+              <CourseDependencyTree
+                courseId={course.id}
+                catalogYear={selectedCatalog?.catalogYear}
+                courses={curriculumCatalogQuery.data?.courses ?? []}
+                rules={prerequisitesQuery.data?.rules ?? []}
+                loading={
+                  Boolean(selectedCatalog) &&
+                  (curriculumCatalogQuery.isLoading ||
+                    prerequisitesQuery.isLoading)
+                }
+                error={
+                  curriculumCatalogQuery.isError || prerequisitesQuery.isError
+                }
+                onRetry={() => {
+                  void curriculumCatalogQuery.refetch()
+                  void prerequisitesQuery.refetch()
+                }}
+                onOpenCourse={setSelectedDependencyCourse}
+              />
+            )}
+          </>
+        }
+      />
       {selectedCatalog && (
         <CatalogProgramCourseDialog
           course={selectedDependencyCourse}
@@ -521,10 +585,10 @@ function RelatedSection({
             {courses.map((course) => (
               <Link
                 key={course.id}
-                to="/disciplinas/$courseId"
-                params={{ courseId: String(course.id) }}
+                to="/disciplinas/$courseCode"
+                params={{ courseCode: course.code }}
                 search={{}}
-                className="pomi-focus rounded-sm border-2 border-border p-3 hover:border-primary"
+                className="pomi-focus border-b border-border py-3 hover:border-primary sm:rounded-sm sm:border-2 sm:p-3"
               >
                 <span className="font-mono text-sm font-black text-primary">
                   {course.code}

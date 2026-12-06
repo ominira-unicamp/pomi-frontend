@@ -154,12 +154,11 @@ function SourceCollection({
           ({items.length} {keywords ? 'termos' : 'registros'})
         </span>
       </h2>
-      <p className="my-2 text-xs text-muted-foreground">
-        {hasCount
-          ? 'Contagens informadas na fonte; ordenação inicial por contagem.'
-          : 'Contagens indisponíveis; ordem alfabética.'}
-        {!keywords && ' Variantes de nomes permanecem separadas.'}
-      </p>
+      {!hasCount && (
+        <p className="my-2 text-xs text-muted-foreground">
+          Contagens indisponíveis; ordem alfabética.
+        </p>
+      )}
       {items.some((item) => item.count !== null && item.count < 0) && (
         <p className="mb-2 text-xs text-muted-foreground">
           Há contagens anômalas na fonte; os valores originais foram
