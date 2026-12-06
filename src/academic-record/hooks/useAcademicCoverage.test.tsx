@@ -1,5 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as domain from '@pomi/planner-domain/academic-coverage'
 import { useAcademicCoverage } from './useAcademicCoverage'
@@ -82,7 +86,7 @@ it('shares source requests and one calculation across simultaneous consumers', a
   expect(mocks.courses).toHaveBeenCalledTimes(1)
   expect(spy).toHaveBeenCalledTimes(1)
 })
-it('recomputes after a history mutation and does not expose confirmation during refresh', async () => {
+it('preserves confirmation during invalidation and replaces it after recalculation', async () => {
   const { client, wrapper } = setup()
   const { result } = renderHook(
     () => useAcademicCoverage({ userId: 1, before }),
@@ -102,7 +106,9 @@ it('recomputes after a history mutation and does not expose confirmation during 
       queryKey: privateQueryKeys.courseAttempts('student-a', 1),
     })
   })
-  await waitFor(() => expect(result.current.data).toBeUndefined())
+  await waitFor(() => expect(mocks.history).toHaveBeenCalledTimes(2))
+  expect(result.current.ready).toBe(true)
+  expect(result.current.data?.general.has(1)).toBe(true)
   await act(() => Promise.resolve(resolve([])))
   await waitFor(() => expect(result.current.ready).toBe(true))
   await waitFor(() => expect(result.current.data?.general.has(1)).toBe(false))
@@ -157,7 +163,7 @@ it('treats relation errors as unavailable and supports retry', async () => {
   await act(() => result.current.retry())
   await waitFor(() => expect(result.current.ready).toBe(true))
 })
-it('does not retain results after a history refresh failure', async () => {
+it('retains confirmed results after an invalidated history refresh fails', async () => {
   const { wrapper, client } = setup()
   const { result } = renderHook(
     () => useAcademicCoverage({ userId: 1, before }),
@@ -170,9 +176,9 @@ it('does not retain results after a history refresh failure', async () => {
       queryKey: privateQueryKeys.courseAttempts('student-a', 1),
     })
   })
-  await waitFor(() => expect(result.current.error).toBeTruthy())
-  expect(result.current.data).toBeUndefined()
-  expect(result.current.ready).toBe(false)
+  expect(result.current.error).toBeNull()
+  expect(result.current.data?.general.has(1)).toBe(true)
+  expect(result.current.ready).toBe(true)
 })
 it('treats malformed relations as an error rather than an empty coverage', async () => {
   mocks.courses.mockResolvedValueOnce([
@@ -185,4 +191,104 @@ it('treats malformed relations as an error rather than an empty coverage', async
   )
   await waitFor(() => expect(result.current.error).toBeTruthy())
   expect(result.current.ready).toBe(false)
+})
+
+it('keeps coverage stable when the browser tab regains focus', async () => {
+  const { wrapper } = setup()
+  const { result } = renderHook(
+    () => useAcademicCoverage({ userId: 1, before }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.ready).toBe(true))
+  const confirmed = result.current.data
+  await act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  expect(result.current.data).toBe(confirmed)
+  expect(result.current.ready).toBe(true)
+  expect(mocks.courses).toHaveBeenCalledTimes(2)
+  focusManager.setFocused(undefined)
+})
+
+it('retains confirmation throughout background refresh and replaces it with the new calculation', async () => {
+  const { client, wrapper } = setup()
+  const { result } = renderHook(
+    () => useAcademicCoverage({ userId: 1, before }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.ready).toBe(true))
+  const confirmed = result.current.data
+  let finish!: (value: Array<unknown>) => void
+  mocks.history.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  act(() => {
+    void client.refetchQueries({
+      queryKey: privateQueryKeys.courseAttempts('student-a', 1),
+    })
+  })
+  await waitFor(() => expect(mocks.history).toHaveBeenCalledTimes(2))
+  expect(result.current.ready).toBe(true)
+  expect(result.current.data).toBe(confirmed)
+  await act(() => Promise.resolve(finish([])))
+  await waitFor(() => expect(result.current.data?.general.has(1)).toBe(false))
+  expect(result.current.ready).toBe(true)
+})
+
+it('keeps the confirmed result after a background refresh fails', async () => {
+  const { client, wrapper } = setup()
+  const { result } = renderHook(
+    () => useAcademicCoverage({ userId: 1, before }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.ready).toBe(true))
+  const confirmed = result.current.data
+  mocks.history.mockRejectedValueOnce(new Error('offline'))
+  await act(async () => {
+    await client.refetchQueries({
+      queryKey: privateQueryKeys.courseAttempts('student-a', 1),
+    })
+  })
+  expect(result.current.ready).toBe(true)
+  expect(result.current.data).toBe(confirmed)
+  expect(result.current.error).toBeNull()
+})
+
+it('keeps coverage available while public resource invalidation refreshes relations', async () => {
+  const { client, wrapper } = setup()
+  const { result } = renderHook(
+    () => useAcademicCoverage({ userId: 1, before }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.ready).toBe(true))
+  const confirmed = result.current.data
+  let finish!: (value: typeof original) => void
+  mocks.courses.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  act(() => {
+    void client.invalidateQueries({
+      predicate: (query) =>
+        Array.isArray(query.meta?.publicResources) &&
+        query.meta.publicResources.includes('courses'),
+    })
+  })
+  await waitFor(() => expect(mocks.courses).toHaveBeenCalledTimes(2))
+  expect(result.current.data).toBe(confirmed)
+  expect(result.current.ready).toBe(true)
+  await act(() =>
+    Promise.resolve(
+      finish(original.map((course) => ({ ...course, containedIn: [] }))),
+    ),
+  )
+  await waitFor(() => expect(result.current.data?.general.has(1)).toBe(false))
+  expect(result.current.ready).toBe(true)
 })

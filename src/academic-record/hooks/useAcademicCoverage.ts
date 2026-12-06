@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   calculateAcademicCoverage,
@@ -26,6 +26,17 @@ export function useAcademicCoverage({
   enabled?: boolean
 }) {
   const auth = useOptionalAuth()
+  const context = JSON.stringify([
+    auth.sessionSubject,
+    userId,
+    before?.year,
+    before?.yearPeriod,
+  ])
+  const [confirmed, setConfirmed] = useState<{
+    context: string
+    data: ReturnType<typeof calculateAcademicCoverage>
+    labels: ReadonlyMap<number, string>
+  }>()
   const active = enabled && Boolean(userId)
   const history = useQuery({
     queryKey: privateQueryKeys.courseAttempts(
@@ -34,6 +45,7 @@ export function useAcademicCoverage({
     ),
     queryFn: () => listStudentCourseAttempts(userId!, auth.getAccessToken),
     enabled: active,
+    refetchOnWindowFocus: true,
     retry: false,
   })
   const courses = useQuery({
@@ -66,6 +78,7 @@ export function useAcademicCoverage({
     meta: { publicResources: ['courses'] },
     enabled: active,
     staleTime: 0,
+    refetchOnWindowFocus: true,
     retry: false,
   })
   const normalizedCourses = courses.data
@@ -124,6 +137,14 @@ export function useAcademicCoverage({
     retry: false,
   })
   const error = history.error ?? courses.error ?? index.error ?? result.error
+  useEffect(() => {
+    if (sourcesReady && !error && result.data)
+      setConfirmed({ context, data: result.data, labels: index.data.courses })
+  }, [context, sourcesReady, error, result.data, index.data])
+  const previous =
+    active && confirmed?.context === context ? confirmed : undefined
+  const available = sourcesReady && !error ? result.data : undefined
+
   const retry = useCallback(async () => {
     await Promise.all([history.refetch(), courses.refetch()])
     if (index.isError) await index.refetch()
@@ -137,10 +158,12 @@ export function useAcademicCoverage({
     result.refetch,
   ])
   return {
-    data: sourcesReady && !error ? result.data : undefined,
-    ready: sourcesReady && result.isSuccess && !error,
-    error,
-    courseLabels: index.data?.courses,
+    data: available ?? previous?.data,
+    ready: Boolean(available ?? previous?.data),
+    error: previous && !available ? null : error,
+    courseLabels: available
+      ? index.data?.courses
+      : (previous?.labels ?? index.data?.courses),
     retry,
   }
 }

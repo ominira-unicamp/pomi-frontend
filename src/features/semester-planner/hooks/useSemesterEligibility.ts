@@ -45,6 +45,7 @@ export function useSemesterEligibility({
     },
     enabled: catalogId != null,
     staleTime: 0,
+    refetchOnWindowFocus: true,
     retry: false,
   })
   const period = data?.studyPeriods.find((item) => item.id === studyPeriodId)
@@ -53,7 +54,7 @@ export function useSemesterEligibility({
     before: period,
     enabled: Boolean(period),
   })
-  const catalogData = catalogQuery.isError ? undefined : catalogQuery.data
+  const catalogData = catalogQuery.data
   return useMemo(() => {
     const labels = new Map([
       ...(coverage.courseLabels ?? []),
@@ -83,7 +84,7 @@ export function useSemesterEligibility({
               label:
                 catalogId == null
                   ? 'Defina seu catálogo no vínculo acadêmico'
-                  : catalogQuery.isError
+                  : catalogQuery.isError && !catalogData
                     ? 'Pré-requisitos indisponíveis'
                     : 'Carregando pré-requisitos…',
             },
@@ -120,7 +121,7 @@ export function useSemesterEligibility({
       prerequisiteHint:
         catalogId == null
           ? 'Defina o catálogo no vínculo acadêmico para verificar os pré-requisitos.'
-          : catalogQuery.isError
+          : catalogQuery.isError && !catalogData
             ? 'Não foi possível carregar os pré-requisitos do catálogo.'
             : !catalogData
               ? 'Carregando pré-requisitos do catálogo…'

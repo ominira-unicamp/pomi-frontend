@@ -67,6 +67,7 @@ export function useSemesterPlannerQueries({
     queryKey: privateQueryKeys.courseAttempts(sessionSubject, userId),
     queryFn: () => listStudentCourseAttempts(userId!, getAccessToken),
     enabled: Boolean(userId),
+    refetchOnWindowFocus: true,
     retry: false,
   })
   const numericPlanningId = planningId ? Number(planningId) : undefined

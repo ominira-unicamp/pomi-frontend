@@ -239,15 +239,9 @@ export function useSemesterPlanner({
   const eligibility = useSemesterEligibility({
     userId,
     data: query.data,
-    catalogId: studentProfileQuery.isError
-      ? undefined
-      : studentProfileQuery.data?.catalogId,
-    programId: studentProfileQuery.isError
-      ? undefined
-      : studentProfileQuery.data?.programId,
-    attempts: courseAttemptsQuery.isError
-      ? undefined
-      : courseAttemptsQuery.data,
+    catalogId: studentProfileQuery.data?.catalogId,
+    programId: studentProfileQuery.data?.programId,
+    attempts: courseAttemptsQuery.data,
     studyPeriodId,
   })
   const professorEvaluationSummaries = useMemo(
