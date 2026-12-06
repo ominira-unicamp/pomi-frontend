@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { NavigationOptions } from '@/lib/navigation'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 
@@ -24,9 +24,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
+  listAllCourses,
   listCatalogs,
   listCategories,
-  listCourses,
+  listCoursesInCatalog,
+  listRelatedCourses,
   listTags,
   listUnits,
 } from '@/catalog/data/courseCatalogApi'
@@ -86,13 +88,62 @@ export function CourseSearchPage({
     staleTime: 30 * 60 * 1000,
   })
   const coursesQuery = useQuery({
-    queryKey: ['public', 'course-catalog', 'search', search],
-    queryFn: ({ signal }) => listCourses(search, signal),
+    queryKey: ['public', 'course-catalog', 'all-courses'],
+    queryFn: () => listAllCourses(),
+    staleTime: 30 * 60 * 1000,
   })
-  const totalPages = Math.max(
-    1,
-    Math.ceil((coursesQuery.data?.total ?? 0) / 20),
-  )
+  const catalogCoursesQuery = useQuery({
+    queryKey: [
+      'public',
+      'course-catalog',
+      'catalog-members',
+      search.catalogYear,
+    ],
+    queryFn: ({ signal }) => listCoursesInCatalog(search.catalogYear!, signal),
+    enabled: search.catalogYear != null,
+    staleTime: 30 * 60 * 1000,
+  })
+  const tagCoursesQuery = useQuery({
+    queryKey: ['public', 'course-catalog', 'tag-members', search.tagId],
+    queryFn: () => listRelatedCourses(search.tagId!),
+    enabled: search.tagId != null,
+    staleTime: 30 * 60 * 1000,
+  })
+  const filteredCourses = useMemo(() => {
+    const catalogIds = new Set(catalogCoursesQuery.data?.map(({ id }) => id))
+    const tagIds = new Set(tagCoursesQuery.data?.map(({ id }) => id))
+    const queryText = normalizeSearch(search.q ?? '')
+    return (coursesQuery.data ?? [])
+      .filter(
+        (course) =>
+          (search.unitId == null || course.unitId === search.unitId) &&
+          (search.catalogYear == null || catalogIds.has(course.id)) &&
+          (search.tagId == null || tagIds.has(course.id)) &&
+          (!queryText ||
+            normalizeSearch(`${course.code} ${course.name}`).includes(
+              queryText,
+            )),
+      )
+      .sort((a, b) => a.code.localeCompare(b.code))
+  }, [
+    coursesQuery.data,
+    catalogCoursesQuery.data,
+    tagCoursesQuery.data,
+    search.q,
+    search.unitId,
+    search.catalogYear,
+    search.tagId,
+  ])
+  const totalPages = Math.max(1, Math.ceil(filteredCourses.length / 20))
+  const page = Math.min(Math.max(1, search.page), totalPages)
+  const visibleCourses = filteredCourses.slice((page - 1) * 20, page * 20)
+  const resultQueries = [
+    coursesQuery,
+    ...(search.catalogYear != null ? [catalogCoursesQuery] : []),
+    ...(search.tagId != null ? [tagCoursesQuery] : []),
+  ]
+  const isLoading = resultQueries.some((result) => result.isPending)
+  const isError = resultQueries.some((result) => result.isError)
 
   function changeFilters(change: Partial<CourseSearch>) {
     onSearchChange({ ...search, ...change, page: 1 })
@@ -277,20 +328,24 @@ export function CourseSearchPage({
         }}
       />
 
-      {coursesQuery.isLoading ? (
+      {isLoading ? (
         <LoadingState label="Buscando disciplinas" />
-      ) : coursesQuery.isError ? (
+      ) : isError ? (
         <ErrorState
           title="Não foi possível buscar as disciplinas"
           description="Verifique sua conexão e tente novamente."
           action={{
             label: 'Tentar novamente',
-            onClick: () => void coursesQuery.refetch(),
+            onClick: () => {
+              resultQueries.forEach((result) => {
+                void result.refetch()
+              })
+            },
           }}
         />
       ) : !coursesQuery.data ? (
         <LoadingState label="Preparando resultados" />
-      ) : coursesQuery.data.data.length === 0 ? (
+      ) : filteredCourses.length === 0 ? (
         <EmptyState
           title="Nenhuma disciplina encontrada"
           description="Altere a busca ou remova alguns filtros."
@@ -300,16 +355,16 @@ export function CourseSearchPage({
         <section aria-live="polite" aria-label="Resultados da busca">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <strong>
-              {coursesQuery.data.total === 1
+              {filteredCourses.length === 1
                 ? '1 disciplina encontrada'
-                : `${coursesQuery.data.total} disciplinas encontradas`}
+                : `${filteredCourses.length} disciplinas encontradas`}
             </strong>
             <span className="text-muted-foreground">
-              Página {search.page} de {totalPages}
+              Página {page} de {totalPages}
             </span>
           </div>
           <div className="space-y-3">
-            {coursesQuery.data.data.map((course) => (
+            {visibleCourses.map((course) => (
               <Link
                 key={course.id}
                 to="/disciplinas/$courseId"
@@ -349,22 +404,18 @@ export function CourseSearchPage({
             >
               <Button
                 variant="outline"
-                disabled={search.page <= 1}
-                onClick={() =>
-                  onSearchChange({ ...search, page: search.page - 1 })
-                }
+                disabled={page <= 1}
+                onClick={() => onSearchChange({ ...search, page: page - 1 })}
               >
                 <ChevronLeft /> Anterior
               </Button>
               <span className="text-sm font-bold">
-                {search.page} / {totalPages}
+                {page} / {totalPages}
               </span>
               <Button
                 variant="outline"
-                disabled={search.page >= totalPages}
-                onClick={() =>
-                  onSearchChange({ ...search, page: search.page + 1 })
-                }
+                disabled={page >= totalPages}
+                onClick={() => onSearchChange({ ...search, page: page + 1 })}
               >
                 Próxima <ChevronRight />
               </Button>
@@ -434,4 +485,12 @@ function FilterSelect({
       ]}
     />
   )
+}
+
+function normalizeSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .trim()
 }

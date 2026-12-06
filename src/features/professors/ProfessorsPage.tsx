@@ -77,21 +77,21 @@ export function ProfessorsPage({
       ].sort((a, b) => a.code.localeCompare(b.code, 'pt-BR')),
     [profiles.data],
   )
-  const results = useMemo(
-    () =>
-      (professors.data ?? [])
-        .filter(
-          (professor) =>
-            (!search.q ||
-              normalizeProfessorName(professor.name).includes(
-                normalizeProfessorName(search.q),
-              )) &&
-            (!search.unitId ||
-              profilesByProfessor.get(professor.id)?.unit.id === search.unitId),
+  const results = useMemo(() => {
+    const terms = normalizeProfessorName(search.q ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+    return (professors.data ?? [])
+      .filter((professor) => {
+        const name = normalizeProfessorName(professor.name)
+        return (
+          terms.every((term) => name.includes(term)) &&
+          (!search.unitId ||
+            profilesByProfessor.get(professor.id)?.unit.id === search.unitId)
         )
-        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id - b.id),
-    [professors.data, profilesByProfessor, search.q, search.unitId],
-  )
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id - b.id)
+  }, [professors.data, profilesByProfessor, search.q, search.unitId])
   const totalPages = Math.max(1, Math.ceil(results.length / 20))
   const page = Math.min(search.page, totalPages)
   const clear = () => {

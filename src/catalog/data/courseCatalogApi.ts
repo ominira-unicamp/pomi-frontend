@@ -17,6 +17,7 @@ import type {
 import {
   loadPublicCatalogs,
   loadPublicClasses,
+  loadPublicCourses,
   loadPublicStudyPeriods,
   loadPublicUnits,
 } from '@/catalog/data/publicCatalogResources'
@@ -62,6 +63,15 @@ function courseSearchInput(input: CourseSearchInput): listCoursesInput {
 
 export const listCourses = (input: CourseSearchInput, signal?: AbortSignal) =>
   pomiSdk.data.courses.list(courseSearchInput(input), { signal })
+export const listAllCourses = loadPublicCourses
+export const listCoursesInCatalog = (
+  catalogYear: number,
+  signal?: AbortSignal,
+) =>
+  pomiSdk.data.courses.listAll(
+    { page: 1, pageSize: 1000, filter: { catalogYear } },
+    { signal },
+  )
 export const getCourse = (courseId: number) =>
   pomiSdk.data.courses.get(courseId)
 export const listUnits = loadPublicUnits

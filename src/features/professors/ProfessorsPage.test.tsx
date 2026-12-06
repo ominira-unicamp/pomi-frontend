@@ -15,6 +15,9 @@ vi.mock('./data', () => ({
   loadProfessors: vi.fn().mockResolvedValue([
     { id: 1, name: 'Docente Fictício Áureo' },
     { id: 2, name: 'Docente Fictícia Beta' },
+    { id: 3, name: 'Bruno Barbieri De Pontes Cafeo' },
+    { id: 4, name: 'Bruno Barbieri' },
+    { id: 5, name: 'Outra Pessoa Cafeo' },
   ]),
   loadProfessorProfiles: vi
     .fn()
@@ -40,6 +43,24 @@ describe('busca de professores', () => {
     renderPage({ q: 'AUREO', page: 1 })
     expect(await screen.findByText('Docente Fictício Áureo')).toBeTruthy()
     expect(screen.queryByText('Docente Fictícia Beta')).toBeNull()
+  })
+  it.each([
+    'bruno cafeo',
+    'cafeo bruno',
+    'BRÚNO CAFÉO',
+    '  bruno   cafeo  ',
+    'bru caf',
+  ])('encontra nomes intermediários com a busca %s', async (q) => {
+    renderPage({ q, page: 1 })
+    expect(
+      await screen.findByText('Bruno Barbieri De Pontes Cafeo'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Bruno Barbieri')).toBeNull()
+    expect(screen.queryByText('Outra Pessoa Cafeo')).toBeNull()
+  })
+  it('exige que todos os termos estejam no mesmo nome', async () => {
+    renderPage({ q: 'bruno beta', page: 1 })
+    expect(await screen.findByText('Nenhum professor encontrado')).toBeTruthy()
   })
   it('inclui professores sem perfil na busca geral', async () => {
     renderPage({ page: 1 })
