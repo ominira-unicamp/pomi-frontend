@@ -10,6 +10,7 @@ import type {
   SemesterClass,
   SemesterCourse,
 } from '@pomi/planner-domain/semester'
+import { ProfessorSummaryTrigger } from '@/features/professors'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -67,9 +68,12 @@ export function SelectedClassesPanel({
                 <p className="text-xs text-muted-foreground">{course?.name}</p>
                 {classItem.professors.length > 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {classItem.professors
-                      .map((professor) => professor.name)
-                      .join(', ')}
+                    {classItem.professors.map((professor, index) => (
+                      <span key={professor.id}>
+                        {index > 0 && ', '}
+                        <ProfessorSummaryTrigger professor={professor} />
+                      </span>
+                    ))}
                   </p>
                 )}
                 <p className="mt-1 text-xs text-muted-foreground">

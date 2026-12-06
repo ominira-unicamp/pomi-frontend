@@ -33,19 +33,41 @@ export function useSemesterEligibility({
     queryKey: ['public', 'semester-prerequisites', catalogId ?? 'none'],
     meta: { publicResources: ['catalogs', 'catalog-courses'] },
     queryFn: async () => {
-      const [catalog, courses] = await Promise.all([
-        loadPublicCatalogs().then((catalogs) => {
-          const selected = catalogs.find((item) => item.id === catalogId)
-          if (!selected) throw new Error('Catálogo indisponível')
-          return selected
-        }),
+      const [catalogs, courses] = await Promise.all([
+        loadPublicCatalogs(),
         loadPublicCatalogCourses(catalogId!),
       ])
-      return { catalog, courses }
+      const catalog = catalogs.find((item) => item.id === catalogId)
+      if (!catalog) throw new Error('Catálogo indisponível')
+      const latestCatalog = [...catalogs].sort((a, b) => b.year - a.year)[0]
+      return { catalog, courses, latestCatalog }
     },
     enabled: catalogId != null,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    retry: false,
+  })
+  const latestCatalog = catalogQuery.data?.latestCatalog
+  const needsLatestCatalog = Boolean(
+    latestCatalog &&
+    latestCatalog.id !== catalogId &&
+    data?.courses.some(
+      (course) =>
+        !catalogQuery.data?.courses.some(
+          (entry) => entry.courseId === course.id,
+        ),
+    ),
+  )
+  const latestCatalogQuery = useQuery({
+    queryKey: [
+      'public',
+      'semester-prerequisites-fallback',
+      latestCatalog?.id ?? 'none',
+    ],
+    meta: { publicResources: ['catalogs', 'catalog-courses'] },
+    queryFn: () => loadPublicCatalogCourses(latestCatalog!.id),
+    enabled: needsLatestCatalog,
+    staleTime: 0,
     retry: false,
   })
   const period = data?.studyPeriods.find((item) => item.id === studyPeriodId)
@@ -62,7 +84,10 @@ export function useSemesterEligibility({
         []),
     ])
     const entries = new Map(
-      catalogData?.courses.map((course) => [course.courseId, course]),
+      [
+        ...(needsLatestCatalog ? (latestCatalogQuery.data ?? []) : []),
+        ...(catalogData?.courses ?? []),
+      ].map((course) => [course.courseId, course]),
     )
     const prerequisites = new Map<number, PrerequisiteResult>(
       (data?.courses ?? []).map((course) => {
@@ -84,9 +109,21 @@ export function useSemesterEligibility({
               label:
                 catalogId == null
                   ? 'Defina seu catálogo no vínculo acadêmico'
-                  : catalogQuery.isError && !catalogData
+                  : catalogQuery.isError
                     ? 'Pré-requisitos indisponíveis'
                     : 'Carregando pré-requisitos…',
+            },
+          ] as const
+        if (!entry && needsLatestCatalog)
+          return [
+            course.id,
+            {
+              ...result,
+              label: latestCatalogQuery.isError
+                ? 'Pré-requisitos indisponíveis no catálogo mais recente'
+                : latestCatalogQuery.data
+                  ? 'Disciplina não encontrada no catálogo do aluno nem no mais recente'
+                  : 'Consultando pré-requisitos no catálogo mais recente…',
             },
           ] as const
         return [
@@ -102,7 +139,13 @@ export function useSemesterEligibility({
       ]),
     )
     const prerequisitesReady = Boolean(
-      catalogData && attempts && period && coverage.ready,
+      catalogData &&
+      attempts &&
+      period &&
+      coverage.ready &&
+      (!needsLatestCatalog ||
+        Boolean(latestCatalogQuery.data) ||
+        latestCatalogQuery.isError),
     )
     const reservationsReady =
       programId != null &&
@@ -158,6 +201,9 @@ export function useSemesterEligibility({
     attempts,
     studyPeriodId,
     catalogData,
+    needsLatestCatalog,
+    latestCatalogQuery.data,
+    latestCatalogQuery.isError,
     catalogQuery.isError,
     coverage.data,
     coverage.courseLabels,

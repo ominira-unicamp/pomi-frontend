@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { academicLink, classifyClasses, positionLabel } from './model'
 import {
@@ -13,7 +14,7 @@ import {
   ProfessorKeywords,
   ProfessorTraining,
 } from './AcademicProfile'
-import { TeachingHistory, UpcomingClasses } from './TeachingHistory'
+import { Offerings, TeachingHistory } from './TeachingHistory'
 import { ProfessorClassDialog } from './ProfessorClassDialog'
 import type { ProfessorHistorySearch } from './model'
 import { ContextBackLink } from '@/components/ContextBackLink'
@@ -88,13 +89,20 @@ export function ProfessorDetailsPage({
     staleTime: publicDataLifetime.stable,
     meta: { publicResources: ['courses'] },
   })
-  const names = new Map(
-    [...(courses.data?.values() ?? [])].map((course) => [
-      course.id,
-      course.name,
-    ]),
+  const names = useMemo(
+    () =>
+      new Map(
+        [...(courses.data?.values() ?? [])].map((course) => [
+          course.id,
+          course.name,
+        ]),
+      ),
+    [courses.data],
   )
-  const classified = classifyClasses(classes.data ?? [], periods.data ?? [])
+  const classified = useMemo(
+    () => classifyClasses(classes.data ?? [], periods.data ?? []),
+    [classes.data, periods.data],
+  )
   const summary = evaluations.data?.find(
     (item) => item.professor.id === professorId,
   )
@@ -243,8 +251,10 @@ export function ProfessorDetailsPage({
                   </p>
                 )}
                 {!periods.isPending && !periods.isError && (
-                  <UpcomingClasses
-                    items={classified.upcoming}
+                  <Offerings
+                    current={classified.current}
+                    upcoming={classified.upcoming}
+                    referencePeriod={classified.referencePeriod}
                     names={names}
                     onOpenClass={onOpenClass}
                   />

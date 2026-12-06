@@ -13,7 +13,11 @@ export const Route = createFileRoute('/professores/$professorId')({
     studyPeriodId: readPositiveInteger(search.studyPeriodId),
     year: readPositiveInteger(search.year),
     sort:
-      search.sort === 'frequency' || search.sort === 'code'
+      search.sort === 'frequency' ||
+      search.sort === 'code' ||
+      search.sort === 'classes' ||
+      search.sort === 'earliest' ||
+      search.sort === 'name'
         ? search.sort
         : 'latest',
     classId: readPositiveInteger(search.classId),

@@ -229,3 +229,51 @@ it('calculates general coverage without a catalog using only approvals before th
   await waitFor(() => expect(result.current.coverageReady).toBe(true))
   expect(result.current.coverage?.general.has(1)).toBe(false)
 })
+
+it('uses the latest catalog only for courses absent from the student catalog', async () => {
+  sdk.courses.mockImplementation((id: number) =>
+    Promise.resolve(
+      id === 5
+        ? [{ courseId: 1, prerequisites: { any: [] } }]
+        : [
+            {
+              courseId: 1,
+              prerequisites: {
+                any: [
+                  {
+                    all: [
+                      {
+                        type: 'COURSE',
+                        course: { courseId: 3, fulfillment: 'FULL' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+            { courseId: 2, prerequisites: { any: [] } },
+          ],
+    ),
+  )
+  const { result } = renderHook(
+    () =>
+      useSemesterEligibility({
+        data: {
+          ...data,
+          courses: [
+            ...data.courses,
+            { id: 2, code: 'MC202', name: 'Outra', credits: 4 },
+          ],
+        },
+        catalogId: 5,
+        userId: 7,
+        attempts: [],
+        studyPeriodId: 2,
+      }),
+    { wrapper: setup() },
+  )
+  await waitFor(() => expect(result.current.prerequisitesReady).toBe(true))
+  expect(sdk.courses).toHaveBeenCalledWith(6)
+  expect(result.current.prerequisites.get(1)?.status).toBe('satisfied')
+  expect(result.current.prerequisites.get(2)?.status).toBe('satisfied')
+})

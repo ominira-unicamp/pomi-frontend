@@ -13,6 +13,7 @@ import type {
 } from '@pomi/planner-domain/semester'
 
 import type { ProfessorEvaluationSummary } from '@/features/semester-planner/data/semesterPlanningApi'
+import { ProfessorSummaryTrigger } from '@/features/professors'
 import { classConflictsWithSelection } from '@/features/semester-planner/model/semesterPlannerView'
 import { Button } from '@/components/ui/button'
 
@@ -116,7 +117,7 @@ export function ClassesGuidePanel({
                       return (
                         <div key={professor.id} className="text-xs">
                           <p className="text-muted-foreground">
-                            {professor.name}
+                            <ProfessorSummaryTrigger professor={professor} />
                           </p>
                           {summary && (
                             <details className="mt-1 text-foreground">

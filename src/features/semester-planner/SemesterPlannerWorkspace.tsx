@@ -24,6 +24,7 @@ import type {
 
 import type { useSemesterPlanner } from './useSemesterPlanner'
 import type { ComponentProps, FocusEvent, ReactNode } from 'react'
+import { ProfessorSummaryTrigger } from '@/features/professors'
 import { CourseCoverageExplanation } from '@/academic-record'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -1434,10 +1435,18 @@ export function SemesterPlannerWorkspace({
                                         Turma {classItem.code}
                                       </h4>
                                       <p className="text-xs text-muted-foreground">
-                                        {classItem.professors
-                                          .map((professor) => professor.name)
-                                          .join(', ') ||
-                                          'Professor não informado'}
+                                        {classItem.professors.length
+                                          ? classItem.professors.map(
+                                              (professor, index) => (
+                                                <span key={professor.id}>
+                                                  {index > 0 && ', '}
+                                                  <ProfessorSummaryTrigger
+                                                    professor={professor}
+                                                  />
+                                                </span>
+                                              ),
+                                            )
+                                          : 'Professor não informado'}
                                       </p>
                                     </div>
                                     {selected ? (

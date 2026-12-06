@@ -10,7 +10,7 @@ export type ProfessorHistorySearch = {
   q?: string
   studyPeriodId?: number
   year?: number
-  sort?: 'latest' | 'frequency' | 'code'
+  sort?: 'latest' | 'frequency' | 'classes' | 'earliest' | 'code' | 'name'
   expandedCourseId?: number
   classId?: number
 }
@@ -41,27 +41,48 @@ export function classifyClasses(
     month: '2-digit',
     day: '2-digit',
   }).format(now)
-  const dates = new Map(
-    periods.map((period) => [period.id, period.startDate.slice(0, 10)]),
-  )
+  const validPeriods = periods.filter((period) => {
+    const date = period.startDate.slice(0, 10)
+    return (
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0, 10) === date
+    )
+  })
+  const dates = new Map(validPeriods.map((period) => [period.id, period]))
+  const started = validPeriods
+    .filter((period) => period.startDate.slice(0, 10) <= today)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate))
+  const referencePeriod =
+    started[0] &&
+    started[0].startDate.slice(0, 10) !== started[1]?.startDate.slice(0, 10)
+      ? started[0]
+      : undefined
+  const current: Array<Class> = []
   const upcoming: Array<Class> = [],
     history: Array<Class> = [],
     unknown = new Set<number>()
   for (const item of new Map(
     items.map((entry) => [entry.id, entry]),
   ).values()) {
-    const date = dates.get(item.studyPeriodId)
+    const period = dates.get(item.studyPeriodId)
     if (
-      !date ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !Number.isFinite(Date.parse(date)) ||
-      new Date(date).toISOString().slice(0, 10) !== date
+      !period ||
+      period.year !== item.studyPeriodYear ||
+      period.yearPeriod !== item.studyPeriodYearPeriod
     )
       unknown.add(item.id)
-    if (!unknown.has(item.id) && date! > today) upcoming.push(item)
-    else history.push(item)
+    if (!unknown.has(item.id) && period!.startDate.slice(0, 10) > today)
+      upcoming.push(item)
+    else {
+      history.push(item)
+      if (!unknown.has(item.id) && item.studyPeriodId === referencePeriod?.id)
+        current.push(item)
+    }
   }
   return {
+    current: current.sort(newestFirst),
+    referencePeriod,
     upcoming: upcoming.sort(
       (a, b) =>
         a.studyPeriodYear - b.studyPeriodYear ||
@@ -78,7 +99,9 @@ export function historyGroups(
   names: ReadonlyMap<number, string>,
   search: ProfessorHistorySearch,
 ) {
-  const filtered = items.filter(
+  const filtered = [
+    ...new Map(items.map((item) => [item.id, item])).values(),
+  ].filter(
     (item) =>
       (!search.studyPeriodId || item.studyPeriodId === search.studyPeriodId) &&
       (!search.year || item.studyPeriodYear === search.year) &&
@@ -99,14 +122,31 @@ export function historyGroups(
   }))
   return search.view === 'semester'
     ? entries.sort((a, b) => newestFirst(a.classes[0], b.classes[0]))
-    : entries.sort(
-        (a, b) =>
-          (search.sort === 'frequency' ? b.periods - a.periods : 0) ||
-          (search.sort === 'code'
-            ? a.classes[0].courseCode.localeCompare(b.classes[0].courseCode)
-            : newestFirst(a.classes[0], b.classes[0])) ||
-          a.id - b.id,
-      )
+    : entries.sort((a, b) => {
+        const sort = search.sort ?? 'latest'
+        const comparison =
+          sort === 'frequency'
+            ? b.periods - a.periods
+            : sort === 'classes'
+              ? b.classes.length - a.classes.length
+              : sort === 'earliest'
+                ? newestFirst(b.classes.at(-1)!, a.classes.at(-1)!)
+                : sort === 'code'
+                  ? a.classes[0].courseCode.localeCompare(
+                      b.classes[0].courseCode,
+                    )
+                  : sort === 'name'
+                    ? (
+                        names.get(a.id) ?? a.classes[0].courseCode
+                      ).localeCompare(
+                        names.get(b.id) ?? b.classes[0].courseCode,
+                        'pt-BR',
+                      )
+                    : newestFirst(a.classes[0], b.classes[0])
+        return (
+          comparison || newestFirst(a.classes[0], b.classes[0]) || a.id - b.id
+        )
+      })
 }
 export function positionLabel(
   position: ProfessorDataPortalProfile['position'],

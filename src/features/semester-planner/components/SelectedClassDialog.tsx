@@ -11,6 +11,7 @@ import type {
 } from '@pomi/planner-domain/semester'
 
 import type { ProfessorEvaluationSummary } from '@/features/semester-planner/data/semesterPlanningApi'
+import { ProfessorSummaryTrigger } from '@/features/professors'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -93,7 +94,9 @@ export function SelectedClassDialog({
                       )
                       return (
                         <div key={professor.id}>
-                          <p className="text-sm font-bold">{professor.name}</p>
+                          <p className="text-sm font-bold">
+                            <ProfessorSummaryTrigger professor={professor} />
+                          </p>
                           {evaluation && (
                             <p className="text-xs text-muted-foreground">
                               {evaluation.responseCount} avaliações · Voltaria{' '}

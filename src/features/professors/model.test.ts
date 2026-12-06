@@ -93,3 +93,42 @@ it('usa a denominação estruturada da carreira', () => {
     }),
   ).toBe('Professor Doutor I')
 })
+
+it('mantém o período de referência no histórico sem misturar futuros e não promove períodos inválidos', () => {
+  const result = classifyClasses(
+    [item(1, 1, 1), item(2, 1, 2), item(3, 2, 3)],
+    periods,
+    new Date('2026-07-01T12:00:00Z'),
+  )
+  expect(result.referencePeriod?.id).toBe(1)
+  expect(result.current.map((entry) => entry.id)).toEqual([1])
+  expect(result.history.map((entry) => entry.id)).toContain(1)
+  expect(result.upcoming.map((entry) => entry.id)).toEqual([2])
+  expect(result.unknown.has(3)).toBe(true)
+  const ambiguous = classifyClasses(
+    [item(1, 1, 1)],
+    [periods[0], { ...periods[1], startDate: periods[0].startDate }],
+    new Date('2026-07-01T12:00:00Z'),
+  )
+  expect(ambiguous.referencePeriod).toBeUndefined()
+  expect(ambiguous.current).toHaveLength(0)
+})
+
+it('distingue recorrência de volume de turmas e elimina registros duplicados nas contagens', () => {
+  const many = Array.from({ length: 26 }, (_, index) => item(index + 10, 1, 1))
+  const recurrent = [item(1, 2, 1), item(2, 2, 2)]
+  const data = [...many, ...recurrent, recurrent[0]]
+  const names = new Map([
+    [1, 'Zeta'],
+    [2, 'Alfa'],
+  ])
+  expect(historyGroups(data, names, { sort: 'frequency' })[0].id).toBe(2)
+  expect(historyGroups(data, names, { sort: 'classes' })[0].id).toBe(1)
+  expect(
+    historyGroups(data, names, { sort: 'classes' })[1].classes,
+  ).toHaveLength(2)
+  expect(historyGroups(data, names, { sort: 'name' })[0].id).toBe(2)
+  expect(
+    historyGroups(data, names, { view: 'semester', q: 'alfa' }),
+  ).toHaveLength(2)
+})

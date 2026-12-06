@@ -51,8 +51,9 @@ export function ProfessorClassDialog({
       onCloseAutoFocus={(event) => {
         event.preventDefault()
         ;(
-          document.getElementById(`class-trigger-${classId}`) ??
-          document.getElementById('history-title')
+          document.querySelector<HTMLElement>(
+            `[data-class-focus="${classId}"]`,
+          ) ?? document.getElementById('history-title')
         )?.focus()
       }}
       bodyClassName="space-y-5"
