@@ -2,6 +2,7 @@ import { catalogProgramVariantForSelection } from '@pomi/planner-domain/curricul
 import type { CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { compareProgramCodes } from '@/catalog/model/programOrdering'
+import { InlineMessage } from '@/components/patterns/InlineMessage'
 
 export type InitialAcademicSelection = Readonly<{
   catalogId: string
@@ -19,6 +20,7 @@ export function InitialAcademicSelectionFields({
   showSpecialization = true,
   showLanguage = true,
   programLabel = 'Programa',
+  showCourseCatalogMismatch = false,
 }: {
   staticData: CurriculumPlannerStaticData
   value: InitialAcademicSelection
@@ -27,6 +29,7 @@ export function InitialAcademicSelectionFields({
   showSpecialization?: boolean
   programLabel?: string
   showLanguage?: boolean
+  showCourseCatalogMismatch?: boolean
 }) {
   const catalogs =
     catalogOptions ??
@@ -52,61 +55,78 @@ export function InitialAcademicSelectionFields({
   const selected = staticData.catalogPrograms.find(
     (item) => item.id === value.catalogProgramId,
   )
+  const courseUnavailableInCatalog = Boolean(
+    value.catalogId &&
+    selectedProgramId &&
+    !staticData.catalogPrograms.some(
+      (item) =>
+        item.catalog.id === value.catalogId &&
+        item.program.id === selectedProgramId,
+    ),
+  )
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      <CreationSelect
-        label={programLabel}
-        description="Define as disciplinas obrigatórias e os blocos de eletivas do curso."
-        ariaLabel={`${programLabel} inicial`}
-        value={selectedProgramId}
-        emptyLabel="Definir depois"
-        placeholder={`Escolha o ${programLabel.toLowerCase()}`}
-        options={programs.map((item) => ({
-          value: item.id,
-          label: `${item.code} — ${item.name}`,
-        }))}
-        onValueChange={(programId) => {
-          const catalogProgram = staticData.catalogPrograms.find(
-            (item) =>
-              item.catalog.id === value.catalogId &&
-              item.program.id === programId,
-          )
-          onChange({
-            ...value,
-            programId,
-            catalogProgramId: catalogProgram?.id ?? '',
-            catalogProgramVariantId: catalogProgram
-              ? (catalogProgramVariantForSelection(catalogProgram)?.id ?? '')
-              : '',
-            languageId: '',
-          })
-        }}
-      />
-      <CreationSelect
-        label="Catálogo"
-        description="Define a edição das regras acadêmicas que será usada como referência."
-        ariaLabel="Catálogo inicial"
-        value={value.catalogId}
-        emptyLabel="Definir depois"
-        placeholder="Escolha o catálogo"
-        options={catalogs}
-        onValueChange={(catalogId) => {
-          const catalogProgram = staticData.catalogPrograms.find(
-            (item) =>
-              item.catalog.id === catalogId &&
-              item.program.id === selectedProgramId,
-          )
-          onChange({
-            ...value,
-            catalogId,
-            catalogProgramId: catalogProgram?.id ?? '',
-            catalogProgramVariantId: catalogProgram
-              ? (catalogProgramVariantForSelection(catalogProgram)?.id ?? '')
-              : '',
-            languageId: '',
-          })
-        }}
-      />
+    <div className="space-y-4">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <CreationSelect
+          label={programLabel}
+          description="Define as disciplinas obrigatórias e os blocos de eletivas do curso."
+          ariaLabel={`${programLabel} inicial`}
+          value={selectedProgramId}
+          emptyLabel="Definir depois"
+          placeholder={`Escolha o ${programLabel.toLowerCase()}`}
+          options={programs.map((item) => ({
+            value: item.id,
+            label: `${item.code} — ${item.name}`,
+          }))}
+          onValueChange={(programId) => {
+            const catalogProgram = staticData.catalogPrograms.find(
+              (item) =>
+                item.catalog.id === value.catalogId &&
+                item.program.id === programId,
+            )
+            onChange({
+              ...value,
+              programId,
+              catalogProgramId: catalogProgram?.id ?? '',
+              catalogProgramVariantId: catalogProgram
+                ? (catalogProgramVariantForSelection(catalogProgram)?.id ?? '')
+                : '',
+              languageId: '',
+            })
+          }}
+        />
+        <CreationSelect
+          label="Catálogo"
+          description="Define a edição das regras acadêmicas que será usada como referência."
+          ariaLabel="Catálogo inicial"
+          value={value.catalogId}
+          emptyLabel="Definir depois"
+          placeholder="Escolha o catálogo"
+          options={catalogs}
+          onValueChange={(catalogId) => {
+            const catalogProgram = staticData.catalogPrograms.find(
+              (item) =>
+                item.catalog.id === catalogId &&
+                item.program.id === selectedProgramId,
+            )
+            onChange({
+              ...value,
+              catalogId,
+              catalogProgramId: catalogProgram?.id ?? '',
+              catalogProgramVariantId: catalogProgram
+                ? (catalogProgramVariantForSelection(catalogProgram)?.id ?? '')
+                : '',
+              languageId: '',
+            })
+          }}
+        />
+      </div>
+      {showCourseCatalogMismatch && courseUnavailableInCatalog && (
+        <InlineMessage role="status">
+          O curso escolhido não está disponível no catálogo selecionado. Escolha
+          outro curso ou catálogo.
+        </InlineMessage>
+      )}
       {showSpecialization && selected && selected.variants.length > 1 && (
         <CreationSelect
           label="Modalidade"

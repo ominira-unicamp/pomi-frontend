@@ -76,15 +76,12 @@ export function WelcomeSemesterPlanning({
     meta: { publicResources: ['catalogs'] },
   })
   const options = useQuery({
-    queryKey: ['public', 'program-options', selection.catalogId],
+    queryKey: ['public', 'program-options', 'all'],
     queryFn: async () => {
-      const result = await loadProgramOptions({
-        catalogId: Number(selection.catalogId),
-      })
+      const result = await loadProgramOptions()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    enabled: Boolean(selection.catalogId),
   })
   const suggestions = useQuery({
     queryKey: publicQueryKeys.semesterPlannerCreationSuggestions(
@@ -273,6 +270,7 @@ export function WelcomeSemesterPlanning({
             <InitialAcademicSelectionFields
               programLabel="Curso"
               showLanguage={false}
+              showCourseCatalogMismatch
               staticData={options.data ?? { catalogPrograms: [], courses: [] }}
               catalogOptions={catalogs.data
                 .map((item) => ({

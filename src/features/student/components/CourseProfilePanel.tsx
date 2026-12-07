@@ -37,6 +37,8 @@ export function CourseProfilePanel({
   programLabel = 'Programa',
   catalogLabel = 'Catálogo',
   catalogDescription,
+  suggestCatalogFromEntryYear = false,
+  independentCourseCatalogSelection = false,
   explainProgramDependency = false,
 }: {
   profile?: StudentProfile
@@ -49,6 +51,8 @@ export function CourseProfilePanel({
   allowUnchanged?: boolean
   catalogLabel?: string
   catalogDescription?: string
+  suggestCatalogFromEntryYear?: boolean
+  independentCourseCatalogSelection?: boolean
   explainProgramDependency?: boolean
   programLabel?: string
   formId?: string
@@ -58,6 +62,9 @@ export function CourseProfilePanel({
   const descriptionId = useId()
   const [catalogId, setCatalogId] = useState(() =>
     profile?.catalogId ? String(profile.catalogId) : '',
+  )
+  const [catalogManuallySelected, setCatalogManuallySelected] = useState(
+    Boolean(profile?.catalogId),
   )
   const [programId, setProgramId] = useState(() =>
     profile?.programId ? String(profile.programId) : '',
@@ -90,23 +97,40 @@ export function CourseProfilePanel({
         })),
     [catalogPrograms],
   )
-  const programOptions = useMemo(
+  const catalogByYear = useMemo(
     () =>
-      catalogPrograms
-        .filter((item) => item.catalog.id === catalogId)
-        .sort((left, right) => compareProgramCodes(left.program, right.program))
-        .filter(
-          (item, index, items) =>
-            items.findIndex(
-              (candidate) => candidate.program.id === item.program.id,
-            ) === index,
-        )
-        .map((item) => ({
-          value: item.program.id,
-          label: `${item.program.code} — ${item.program.name}`,
-        })),
-    [catalogId, catalogPrograms],
+      new Map(
+        catalogPrograms.map((item) => [
+          String(item.catalog.year),
+          String(item.catalog.id),
+        ]),
+      ),
+    [catalogPrograms],
   )
+  const entryYearOptions = useMemo(
+    () =>
+      [...new Set(catalogPrograms.map((item) => item.catalog.year))]
+        .sort((left, right) => right - left)
+        .map((year) => ({ value: String(year), label: String(year) })),
+    [catalogPrograms],
+  )
+  const programOptions = useMemo(() => {
+    const availablePrograms = independentCourseCatalogSelection
+      ? catalogPrograms
+      : catalogPrograms.filter((item) => item.catalog.id === catalogId)
+    return [...availablePrograms]
+      .sort((left, right) => compareProgramCodes(left.program, right.program))
+      .filter(
+        (item, index, items) =>
+          items.findIndex(
+            (candidate) => candidate.program.id === item.program.id,
+          ) === index,
+      )
+      .map((item) => ({
+        value: item.program.id,
+        label: `${item.program.code} — ${item.program.name}`,
+      }))
+  }, [catalogId, catalogPrograms, independentCourseCatalogSelection])
   const selectedProgram = useMemo(
     () =>
       catalogPrograms.find(
@@ -166,7 +190,12 @@ export function CourseProfilePanel({
       parsedEntryYear >= 1900 &&
       parsedEntryYear <= 9999)
 
-  const unavailableProgram = Boolean(programId && !selectedProgram)
+  const unavailableProgram = Boolean(
+    programId && (!catalogId || !selectedProgram),
+  )
+  const courseUnavailableInCatalog = Boolean(
+    catalogId && programId && !selectedProgram,
+  )
 
   useEffect(() => {
     onDirtyChange?.(hasChanges)
@@ -210,6 +239,29 @@ export function CourseProfilePanel({
         disabled={saving}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
+        {suggestCatalogFromEntryYear && (
+          <Field>
+            <FieldLabel>Ano de ingresso</FieldLabel>
+            <AutocompleteSelect
+              fitContainer
+              listPlacement="overlay"
+              ariaLabel="Ano de ingresso"
+              value={entryYear}
+              options={entryYearOptions}
+              placeholder="Escolha o ano"
+              onValueChange={(value) => {
+                setSaveError(false)
+                setEntryYear(value)
+                if (!catalogId && !catalogManuallySelected) {
+                  const nextCatalogId = catalogByYear.get(value) ?? ''
+                  setCatalogId(nextCatalogId)
+                  setSpecializationId('')
+                  setLanguageId('')
+                }
+              }}
+            />
+          </Field>
+        )}
         <Field>
           <FieldLabel>{catalogLabel}</FieldLabel>
           <AutocompleteSelect
@@ -225,7 +277,8 @@ export function CourseProfilePanel({
             onValueChange={(value) => {
               setSaveError(false)
               setCatalogId(value)
-              setProgramId('')
+              setCatalogManuallySelected(Boolean(value))
+              if (!independentCourseCatalogSelection) setProgramId('')
               setSpecializationId('')
               setLanguageId('')
             }}
@@ -236,32 +289,34 @@ export function CourseProfilePanel({
             </FieldDescription>
           )}
         </Field>
-        <Field>
-          <FieldLabel htmlFor="course-profile-entry-year">
-            Ano de ingresso
-          </FieldLabel>
-          <Input
-            id="course-profile-entry-year"
-            type="number"
-            min="1900"
-            max="9999"
-            value={entryYear}
-            placeholder="Ex.: 2024"
-            onChange={(event) => {
-              setSaveError(false)
-              setEntryYear(event.target.value)
-            }}
-            aria-invalid={!entryYearValid}
-            aria-describedby={
-              entryYearValid ? undefined : 'course-profile-entry-year-error'
-            }
-          />
-          <FieldError id="course-profile-entry-year-error">
-            {!entryYearValid
-              ? 'Informe um ano de ingresso entre 1900 e 9999.'
-              : undefined}
-          </FieldError>
-        </Field>
+        {!suggestCatalogFromEntryYear && (
+          <Field>
+            <FieldLabel htmlFor="course-profile-entry-year">
+              Ano de ingresso
+            </FieldLabel>
+            <Input
+              id="course-profile-entry-year"
+              type="number"
+              min="1900"
+              max="9999"
+              value={entryYear}
+              placeholder="Ex.: 2024"
+              onChange={(event) => {
+                setSaveError(false)
+                setEntryYear(event.target.value)
+              }}
+              aria-invalid={!entryYearValid}
+              aria-describedby={
+                entryYearValid ? undefined : 'course-profile-entry-year-error'
+              }
+            />
+            <FieldError id="course-profile-entry-year-error">
+              {!entryYearValid
+                ? 'Informe um ano de ingresso entre 1900 e 9999.'
+                : undefined}
+            </FieldError>
+          </Field>
+        )}
         <Field className="sm:col-span-2">
           <FieldLabel>{programLabel}</FieldLabel>
           <AutocompleteSelect
@@ -269,17 +324,21 @@ export function CourseProfilePanel({
             listPlacement="overlay"
             ariaLabel={programLabel}
             ariaDescribedBy={
-              explainProgramDependency && (!catalogId || !programOptions.length)
+              explainProgramDependency &&
+              ((!catalogId && !independentCourseCatalogSelection) ||
+                !programOptions.length)
                 ? `${descriptionId}-program`
                 : undefined
             }
             value={programId}
             options={programOptions}
-            disabled={!catalogId}
+            disabled={!catalogId && !independentCourseCatalogSelection}
             placeholder={
-              explainProgramDependency && !catalogId
-                ? 'Selecione um catálogo primeiro'
-                : `Escolha o ${programLabel.toLowerCase()}`
+              !catalogId && independentCourseCatalogSelection
+                ? `Escolha o ${programLabel.toLowerCase()}`
+                : explainProgramDependency && !catalogId
+                  ? 'Selecione um catálogo primeiro'
+                  : `Escolha o ${programLabel.toLowerCase()}`
             }
             onValueChange={(value) => {
               setSaveError(false)
@@ -289,17 +348,33 @@ export function CourseProfilePanel({
             }}
           />
           {explainProgramDependency &&
-            (!catalogId || !programOptions.length) && (
+            ((!catalogId && !independentCourseCatalogSelection) ||
+              !programOptions.length) && (
               <FieldDescription
                 id={`${descriptionId}-program`}
-                className={!catalogId ? 'sr-only' : undefined}
+                className={
+                  !catalogId && !independentCourseCatalogSelection
+                    ? 'sr-only'
+                    : undefined
+                }
               >
-                {!catalogId
+                {!catalogId && !independentCourseCatalogSelection
                   ? 'Selecione um catálogo primeiro.'
                   : 'Nenhum curso disponível neste catálogo.'}
               </FieldDescription>
             )}
         </Field>
+        {(independentCourseCatalogSelection
+          ? courseUnavailableInCatalog
+          : unavailableProgram) && (
+          <Field className="sm:col-span-2">
+            <InlineMessage>
+              {independentCourseCatalogSelection
+                ? 'O curso escolhido não está disponível no catálogo selecionado. Escolha outro curso ou catálogo.'
+                : 'O curso salvo não está disponível neste catálogo. Seus dados foram preservados. Revise a seleção para salvar alterações ou continue depois.'}
+            </InlineMessage>
+          </Field>
+        )}
         {specializationOptions.length ? (
           <Field className="sm:col-span-2">
             <FieldLabel>Modalidade</FieldLabel>
@@ -334,13 +409,6 @@ export function CourseProfilePanel({
           </Field>
         ) : null}
       </fieldset>
-      {unavailableProgram && (
-        <InlineMessage className="mt-3">
-          O curso salvo não está disponível neste catálogo. Seus dados foram
-          preservados. Revise a seleção para salvar alterações ou continue
-          depois.
-        </InlineMessage>
-      )}
       {saveError && (
         <InlineMessage className="mt-3" variant="error">
           Não foi possível salvar as informações do curso.

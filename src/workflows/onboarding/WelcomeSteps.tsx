@@ -49,9 +49,6 @@ export function AcademicWelcomeStep({
   const current = useCurrentUser()
   const client = useQueryClient()
   const studentId = current.data?.studentId
-  const dacRa = /^([a-z])(\d{6})@dac\.unicamp\.br$/i.exec(
-    String(auth.profile?.email ?? ''),
-  )?.[2]
   const [courseDirty, setCourseDirty] = useState(false)
   const [courseValid, setCourseValid] = useState(true)
   const [error, setError] = useState('')
@@ -110,17 +107,6 @@ export function AcademicWelcomeStep({
     return <LoadingState label="Carregando dados acadêmicos" />
   return (
     <div className="space-y-4">
-      <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-bold">
-          Identificação acadêmica
-        </legend>
-        <dl className="text-sm">
-          <dt className="text-muted-foreground">RA</dt>
-          <dd className="font-semibold">
-            {profile.data?.ra ?? dacRa ?? 'Não informado'}
-          </dd>
-        </dl>
-      </fieldset>
       {error && <InlineMessage variant="error">{error}</InlineMessage>}
       <CourseProfilePanel
         key={studentId ?? 'new'}
@@ -128,7 +114,8 @@ export function AcademicWelcomeStep({
         catalogPrograms={catalog.data.catalogPrograms}
         programLabel="Curso"
         catalogLabel="Catálogo curricular"
-        catalogDescription="Define as regras do currículo e os cursos disponíveis. Pode ser diferente do ano de ingresso."
+        suggestCatalogFromEntryYear
+        independentCourseCatalogSelection
         explainProgramDependency
         formId={formId}
         hideActions

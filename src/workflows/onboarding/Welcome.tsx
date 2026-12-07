@@ -380,18 +380,26 @@ function WelcomeFlow({ userId }: { userId: number }) {
                       boas-vindas.
                     </p>
                   )}
-                  <div
-                    className={`flex flex-wrap items-center gap-2 ${step === 0 ? 'justify-end' : 'justify-between'}`}
-                  >
-                    {step > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {step > 0 && (
+                        <Button
+                          variant="outline"
+                          disabled={locked}
+                          onClick={() => changeStep(step - 1)}
+                        >
+                          Voltar
+                        </Button>
+                      )}
                       <Button
-                        variant="outline"
+                        className="min-h-11 h-auto max-w-full whitespace-normal px-2 text-xs font-medium text-muted-foreground"
+                        variant="ghost"
                         disabled={locked}
-                        onClick={() => changeStep(step - 1)}
+                        onClick={finishFlow}
                       >
-                        Voltar
+                        Configurar depois e acessar o POMI
                       </Button>
-                    )}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="ghost"
@@ -428,14 +436,6 @@ function WelcomeFlow({ userId }: { userId: number }) {
                       </Button>
                     </div>
                   </div>
-                  <Button
-                    className="min-h-11 h-auto max-w-full whitespace-normal px-0 text-xs font-medium text-muted-foreground"
-                    variant="ghost"
-                    disabled={locked}
-                    onClick={finishFlow}
-                  >
-                    Configurar depois e acessar o POMI
-                  </Button>
                 </>
               ) : (
                 <div className="flex flex-wrap justify-between gap-2">
