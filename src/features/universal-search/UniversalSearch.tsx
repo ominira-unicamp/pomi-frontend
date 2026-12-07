@@ -49,7 +49,7 @@ function MobileSearch() {
       description="Encontre conteúdos pelo código, nome ou título."
       dialogContentClassName="max-h-[85dvh] sm:max-w-2xl"
       sheetContentClassName="!inset-0 !h-dvh !max-h-dvh !rounded-none !border-0"
-      bodyClassName="min-h-0 overflow-y-auto"
+      bodyClassName="min-h-0 overflow-y-auto pt-4"
       onOpenAutoFocus={focusSearch}
       trigger={
         <Button

@@ -88,6 +88,14 @@ export function SemesterPlanningSelectionPage() {
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const actionTrigger = useRef<HTMLElement | null>(null)
+  const [openMenuPlanId, setOpenMenuPlanId] = useState<number | null>(null)
+  const touchMenuGesture = useRef<{
+    planId: number
+    pointerId: number
+    x: number
+    y: number
+    moved: boolean
+  } | null>(null)
   const userQuery = useQuery({
     queryKey: privateQueryKeys.currentUser(sessionSubject),
     queryFn: () => getCurrentUser(auth.getAccessToken),
@@ -240,7 +248,12 @@ export function SemesterPlanningSelectionPage() {
           >
             Abrir
           </Link>
-          <DropdownMenu>
+          <DropdownMenu
+            open={openMenuPlanId === item.plan.id}
+            onOpenChange={(open) =>
+              setOpenMenuPlanId(open ? item.plan.id : null)
+            }
+          >
             <DropdownMenuTrigger asChild>
               <Button
                 ref={(node) => {
@@ -253,9 +266,60 @@ export function SemesterPlanningSelectionPage() {
                 data-plan={item.plan.id}
                 variant="ghost"
                 size="icon"
+                className="touch-pan-y"
                 aria-label={`Ações de ${item.plan.name}`}
                 onFocus={(event) => {
                   actionTrigger.current = event.currentTarget
+                }}
+                onPointerDownCapture={(event) => {
+                  if (event.pointerType !== 'touch') return
+                  touchMenuGesture.current = {
+                    planId: item.plan.id,
+                    pointerId: event.pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    moved: false,
+                  }
+                  event.stopPropagation()
+                }}
+                onPointerMoveCapture={(event) => {
+                  const gesture = touchMenuGesture.current
+                  if (
+                    !gesture ||
+                    gesture.planId !== item.plan.id ||
+                    gesture.pointerId !== event.pointerId
+                  )
+                    return
+                  if (
+                    Math.hypot(
+                      event.clientX - gesture.x,
+                      event.clientY - gesture.y,
+                    ) > 10
+                  ) {
+                    gesture.moved = true
+                    setOpenMenuPlanId(null)
+                  }
+                }}
+                onPointerUpCapture={(event) => {
+                  const gesture = touchMenuGesture.current
+                  if (
+                    !gesture ||
+                    gesture.planId !== item.plan.id ||
+                    gesture.pointerId !== event.pointerId
+                  )
+                    return
+                  event.stopPropagation()
+                  if (!gesture.moved)
+                    setOpenMenuPlanId((current) =>
+                      current === item.plan.id ? null : item.plan.id,
+                    )
+                  touchMenuGesture.current = null
+                }}
+                onPointerCancelCapture={() => {
+                  if (touchMenuGesture.current?.planId === item.plan.id) {
+                    touchMenuGesture.current = null
+                    setOpenMenuPlanId(null)
+                  }
                 }}
               >
                 <MoreHorizontal className="size-5" />
