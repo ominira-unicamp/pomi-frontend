@@ -3,6 +3,7 @@ import { scheduleMinutes } from '@pomi/planner-domain/semester'
 import { layoutScheduleBlocks } from '../model/scheduleBlockLayout'
 import { alternativeScale } from '../model/planningAlternatives'
 import type { PlanningAlternative } from '../model/planningAlternatives'
+import { cn } from '@/lib/utils'
 
 const days = [
   ['MONDAY', 'Seg'],
@@ -16,8 +17,17 @@ const days = [
 
 export function PlanningSchedulePreview({
   item,
+  className,
 }: {
-  item: PlanningAlternative
+  item: {
+    meetings: PlanningAlternative['meetings']
+    days: number
+    plan: {
+      name: string
+      classes: ReadonlyArray<{ id: number; courseCode: string; code: string }>
+    }
+  }
+  className?: string
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 350, height: 224 })
@@ -79,7 +89,10 @@ export function PlanningSchedulePreview({
     return `${course.courseCode} · ${course.code} · ${days.find(([day]) => day === block.dayOfWeek)?.[1]} ${block.start.slice(0, 5)}–${block.end.slice(0, 5)}${lanes.get(block.key)!.count > 1 ? ' · Sobreposição' : ''}`
   }
   return (
-    <div ref={containerRef} className="h-56 w-full min-w-0 sm:h-60">
+    <div
+      ref={containerRef}
+      className={cn('h-56 w-full min-w-0 sm:h-60', className)}
+    >
       {!blocks.length ? (
         <div className="flex h-full items-center justify-center rounded-md bg-muted/30 p-4 text-center text-sm text-muted-foreground">
           Horários indisponíveis para a prévia.
@@ -177,7 +190,12 @@ export function PlanningSchedulePreview({
                     height={h}
                     className="overflow-hidden"
                   >
-                    <div className="flex h-full items-center justify-center px-1 text-center text-[11px] font-bold leading-none text-schedule-foreground">
+                    <div
+                      className={cn(
+                        'flex h-full items-center justify-center px-0.5 text-center font-mono font-bold leading-none text-schedule-foreground',
+                        width < 48 ? 'text-[9px]' : 'text-[11px]',
+                      )}
+                    >
                       <span className="block min-w-0 max-w-full truncate">
                         {course.courseCode}
                       </span>

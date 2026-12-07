@@ -50,3 +50,16 @@ export function previousSemester(
     return { year: period.year, yearPeriod: 'FIRST_SEMESTER' }
   return null
 }
+
+export function nextSemester(
+  period: Pick<StudyPeriodReference, 'year' | 'yearPeriod'>,
+): Readonly<{
+  year: number
+  yearPeriod: 'FIRST_SEMESTER' | 'SECOND_SEMESTER'
+}> | null {
+  if (period.yearPeriod === 'FIRST_SEMESTER')
+    return { year: period.year, yearPeriod: 'SECOND_SEMESTER' }
+  if (period.yearPeriod === 'SECOND_SEMESTER')
+    return { year: period.year + 1, yearPeriod: 'FIRST_SEMESTER' }
+  return null
+}

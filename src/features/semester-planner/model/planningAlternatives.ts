@@ -91,7 +91,9 @@ export const periodOrder = {
   WINTER: 2,
   SECOND_SEMESTER: 3,
 }
-export function alternativeScale(items: Array<PlanningAlternative>) {
+export function alternativeScale(
+  items: Array<Pick<PlanningAlternative, 'meetings'>>,
+) {
   const meetings = items.flatMap((item) => item.meetings)
   if (!meetings.length) return { start: 0, end: 0 }
   const firstHour = Math.floor(

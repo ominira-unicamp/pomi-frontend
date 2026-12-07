@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import {
   AlertCircle,
   CalendarClock,
-  ChevronLeft,
   ChevronRight,
   LoaderCircle,
-  Utensils,
 } from 'lucide-react'
 import { useState } from 'react'
+import { menuDescription } from './menuPresentation'
 
 import type {
   StudentClassSchedule,
@@ -18,11 +17,17 @@ import type { ClassOccurrence } from '@/academic-record/absences/studentAbsences
 import type { StudentAbsenceController } from '@/academic-record/absences/useStudentAbsences'
 import type { DailyMeal } from '@/features/home/dailyMenuApi'
 import type { TodayClassStatus } from '@/features/home/todayClasses'
+import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { ApiError } from '@/api/errors'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import {
+  Section,
+  SectionHeader,
+  SectionTitle,
+} from '@/components/patterns/Section'
 import { StudentAbsenceAction } from '@/academic-record/absences/StudentAbsenceAction'
 import {
   academicDateKey,
@@ -34,8 +39,6 @@ import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import {
   currentScheduleDay,
   dateFromAcademicDateKey,
-  formatAcademicDate,
-  shiftAcademicDate,
   sortTodayMeetings,
   statusForTodayMeeting,
 } from '@/features/home/todayClasses'
@@ -49,6 +52,8 @@ type AgendaPanelProps = Readonly<{
   isError: boolean
   scheduleLoaded: boolean
   absenceController: StudentAbsenceController
+  selectedDate: string
+  onRetry?: () => void
   now?: Date
 }>
 
@@ -59,7 +64,7 @@ const statusLabels: Readonly<Record<AgendaClassStatus, string>> = {
   now: 'Agora',
   next: 'Próxima',
   later: 'Mais tarde',
-  scheduled: 'Agendada',
+  scheduled: 'Horário regular',
 }
 
 const mealSlots: ReadonlyArray<
@@ -71,23 +76,8 @@ const mealSlots: ReadonlyArray<
   ['DINNER', 'VEGAN', 'Jantar vegano'],
 ]
 
-function mealTitle(meal: DailyMeal) {
-  return (
-    mealSlots.find(
-      ([period, diet]) => period === meal.period && diet === meal.diet,
-    )?.[2] ?? 'Refeição'
-  )
-}
-
 function distinctNotes(notes: ReadonlyArray<string>) {
   return [...new Set(notes.map((note) => note.trim()).filter(Boolean))]
-}
-
-function commonNotes(meals: ReadonlyArray<DailyMeal>) {
-  if (meals.length === 0) return []
-  return distinctNotes(meals[0].serviceNotes).filter((note) =>
-    meals.every((meal) => distinctNotes(meal.serviceNotes).includes(note)),
-  )
 }
 
 function classStatus(
@@ -103,164 +93,176 @@ function classStatus(
 }
 
 export function DailyMealsPanel({ date }: { date: string }) {
-  const [selectedMeal, setSelectedMeal] = useState<DailyMeal>()
+  const [selected, setSelected] = useState<{
+    period: DailyMeal['period']
+    diet: DailyMeal['diet']
+  }>()
   const menuQuery = useQuery({
     queryKey: publicQueryKeys.dailyMenus(date),
     queryFn: () => listDailyMenus(date),
-    staleTime: 1000 * 60 * 5,
+    staleTime: 5 * 60_000,
   })
   const menu = menuQuery.data?.find((item) => item.date === date)
-  const meals = menu?.meals.filter((meal) => meal.status === 'AVAILABLE') ?? []
-  const sharedNotes = commonNotes(meals)
-  const selectedMealTitle = selectedMeal ? mealTitle(selectedMeal) : 'Refeição'
-  const details = selectedMeal && (
-    <div className="space-y-5 text-sm">
-      <div>
-        <h4 className="font-extrabold">Prato principal</h4>
-        <p className="mt-1 text-muted-foreground">
-          {selectedMeal.mainDish ?? 'Prato principal não informado'}
-        </p>
-      </div>
-      {selectedMeal.items.length > 0 && (
-        <div>
-          <h4 className="font-extrabold">Itens</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
-            {selectedMeal.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {selectedMeal.serviceNotes.length > 0 && (
-        <div>
-          <h4 className="font-extrabold">Avisos</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
-            {distinctNotes(selectedMeal.serviceNotes).map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {selectedMeal.observations.length > 0 && (
-        <div>
-          <h4 className="font-extrabold">Observações</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
-            {selectedMeal.observations.map((observation) => (
-              <li key={observation}>{observation}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {selectedMeal.items.length === 0 &&
-        selectedMeal.serviceNotes.length === 0 &&
-        selectedMeal.observations.length === 0 && (
-          <p className="text-muted-foreground">Nenhuma informação adicional.</p>
-        )}
-    </div>
+  const meals = menu?.meals ?? []
+  const selectedMeal = meals.find(
+    (meal) => meal.period === selected?.period && meal.diet === selected.diet,
   )
-  const closeDetails = (open: boolean) => {
-    if (!open) setSelectedMeal(undefined)
-  }
-
+  const title = selected
+    ? mealSlots.find(
+        ([period, diet]) =>
+          period === selected.period && diet === selected.diet,
+      )![2]
+    : 'Refeição'
+  const notes = distinctNotes(meals.flatMap((meal) => meal.serviceNotes))
   return (
-    <section aria-label="Refeições">
-      <Card className="overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-strong-border/30 p-3 sm:px-4">
-          <Utensils className="size-5 text-primary" />
-          <h3 className="font-extrabold">Cardápio</h3>
-        </div>
-        {menuQuery.isLoading ? (
-          <div className="flex min-h-24 items-center justify-center gap-2 p-4 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" />
-            Carregando cardápio
-          </div>
-        ) : menuQuery.isError ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            Não foi possível carregar o cardápio.
-          </p>
-        ) : meals.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">
+    <section aria-label="Refeições" className="space-y-3">
+      {menuQuery.isError && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {menuQuery.data
+            ? 'Não foi possível atualizar o cardápio. Exibindo dados anteriores.'
+            : 'Não foi possível carregar o cardápio.'}{' '}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void menuQuery.refetch()}
+          >
+            Tentar novamente
+          </Button>
+        </p>
+      )}
+      {menuQuery.isLoading ? (
+        <p role="status" className="py-3 text-sm text-muted-foreground">
+          Carregando cardápio…
+        </p>
+      ) : !menu ? (
+        !menuQuery.isError && (
+          <p className="text-sm text-muted-foreground">
             Cardápio não disponível para esta data.
           </p>
-        ) : (
-          <>
-            <div className="grid md:grid-cols-2">
-              {mealSlots.map(([period, diet, title]) => {
-                const meal = meals.find(
-                  (item) => item.period === period && item.diet === diet,
-                )
-                const specificNotes = meal
-                  ? distinctNotes(meal.serviceNotes).filter(
-                      (note) => !sharedNotes.includes(note),
+        )
+      ) : (
+        <>
+          <div className="space-y-5">
+            {(['LUNCH', 'DINNER'] as const).map((period) => (
+              <section
+                key={period}
+                aria-label={period === 'LUNCH' ? 'Almoço' : 'Jantar'}
+              >
+                <h3 className="mb-1 text-xs font-extrabold tracking-wide text-primary uppercase">
+                  {period === 'LUNCH' ? 'Almoço' : 'Jantar'}
+                </h3>
+                <div className="grid divide-y divide-border/35 @min-[430px]:grid-cols-2 @min-[430px]:divide-y-0">
+                  {(['TRADITIONAL', 'VEGAN'] as const).map((diet) => {
+                    const meal = meals.find(
+                      (item) => item.period === period && item.diet === diet,
                     )
-                  : []
-
-                return meal ? (
-                  <button
-                    key={`${period}-${diet}`}
-                    type="button"
-                    aria-label={`Ver detalhes de ${title}`}
-                    onClick={() => setSelectedMeal(meal)}
-                    className="pomi-focus group min-h-20 border-b border-strong-border/30 p-3 text-left transition-colors hover:bg-secondary/30 md:odd:border-r"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <h4 className="text-xs font-black tracking-[0.12em] text-primary uppercase">
-                        {title}
-                      </h4>
-                      <ChevronRight className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
-                    </div>
-                    <p className="mt-1 text-sm font-bold">
-                      {meal.mainDish ?? 'Prato principal não informado'}
-                    </p>
-                    {specificNotes.length > 0 && (
-                      <div className="mt-3">
-                        <p className="text-xs font-black tracking-[0.12em] text-primary uppercase">
-                          Avisos
-                        </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-                          {specificNotes.map((note) => (
-                            <li key={note}>{note}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </button>
-                ) : (
-                  <div
-                    key={`${period}-${diet}`}
-                    className="min-h-20 border-b border-strong-border/30 p-3 md:odd:border-r"
-                  >
-                    <h4 className="text-xs font-black tracking-[0.12em] text-primary uppercase">
-                      {title}
-                    </h4>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Refeição não disponível para esta data.
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-            {sharedNotes.length > 0 && (
-              <div className="bg-secondary/20 p-3 sm:px-4">
-                <h4 className="font-extrabold">Avisos gerais</h4>
-                <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-                  {sharedNotes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
-      </Card>
+                    const slotTitle = mealSlots.find(
+                      ([p, d]) => p === period && d === diet,
+                    )![2]
+                    return (
+                      <button
+                        key={diet}
+                        type="button"
+                        aria-label={`Ver detalhes de ${slotTitle}`}
+                        className="pomi-focus group flex min-h-16 w-full items-start justify-between gap-3 rounded-sm px-2 py-3 text-left transition-colors hover:bg-accent focus-visible:bg-accent"
+                        onClick={() => setSelected({ period, diet })}
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-xs text-muted-foreground">
+                            {diet === 'TRADITIONAL' ? 'Tradicional' : 'Vegano'}
+                          </span>
+                          <span className="mt-1 block text-sm font-semibold">
+                            {meal?.status === 'AVAILABLE'
+                              ? menuDescription(
+                                  meal.mainDish ??
+                                    'Prato principal não informado',
+                                )
+                              : 'Refeição não disponível para esta data.'}
+                          </span>
+                        </span>
+                        <ChevronRight className="mt-4 size-4 shrink-0 text-muted-foreground" />
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+          {notes.length > 0 && (
+            <Section
+              aria-label="Avisos do restaurante"
+              variant="subtle"
+              className="p-3"
+            >
+              <h3 className="text-sm font-semibold">Avisos do restaurante</h3>
+              <ul className="mt-2 space-y-2 text-xs text-muted-foreground">
+                {notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </>
+      )}
       <ResponsiveDialog
-        open={Boolean(selectedMeal)}
-        onOpenChange={closeDetails}
-        title={selectedMealTitle}
+        open={Boolean(selected)}
+        onOpenChange={(open) => {
+          if (!open) setSelected(undefined)
+        }}
+        title={title}
         description="Detalhes do cardápio selecionado."
         sheetContentClassName="max-h-[85dvh]"
       >
-        {details}
+        {!selectedMeal || selectedMeal.status !== 'AVAILABLE' ? (
+          <p className="text-sm text-muted-foreground">
+            Refeição não disponível para esta data.
+          </p>
+        ) : (
+          <div className="space-y-4 text-sm">
+            <section>
+              <h4 className="font-bold">Prato principal</h4>
+              <p className="mt-1">
+                {menuDescription(
+                  selectedMeal.mainDish ?? 'Prato principal não informado',
+                )}
+              </p>
+            </section>
+            {selectedMeal.items.length > 0 && (
+              <section>
+                <h4 className="font-bold">Itens</h4>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {selectedMeal.items.map((item) => (
+                    <li key={item}>{menuDescription(item)}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+        {selectedMeal && (
+          <div className="mt-4 space-y-4 text-sm">
+            {selectedMeal.serviceNotes.length > 0 && (
+              <section>
+                <h4 className="font-bold">Avisos</h4>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {distinctNotes(selectedMeal.serviceNotes).map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {selectedMeal.observations.length > 0 && (
+              <section>
+                <h4 className="font-bold">Observações</h4>
+                <ul className="mt-1 list-disc space-y-1 pl-4">
+                  {selectedMeal.observations.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
       </ResponsiveDialog>
     </section>
   )
@@ -275,10 +277,11 @@ export function AgendaPanel({
   isError,
   scheduleLoaded,
   absenceController,
+  selectedDate,
+  onRetry,
   now = new Date(),
 }: AgendaPanelProps) {
   const today = academicDateKey(now)
-  const [selectedDate, setSelectedDate] = useState(today)
   const [lastRegistered, setLastRegistered] = useState<{
     absence: StudentAbsence
     occurrence: ClassOccurrence
@@ -307,53 +310,20 @@ export function AgendaPanel({
     ),
   )
 
-  function changeDate(days: number) {
-    setSelectedDate((date) => shiftAcademicDate(date, days))
-    setLastRegistered(undefined)
-    setNoticeError(undefined)
-  }
-
-  function resetToToday() {
-    setSelectedDate(today)
-    setLastRegistered(undefined)
-    setNoticeError(undefined)
-  }
-
   return (
     <section aria-labelledby="agenda-title">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-black tracking-[0.14em] text-primary uppercase">
-            {formatAcademicDate(selectedDateValue)}
-          </p>
-          <h2 id="agenda-title" className="mt-1 text-xl font-extrabold">
-            Agenda atual
-          </h2>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Dia anterior"
-            onClick={() => changeDate(-1)}
-          >
-            <ChevronLeft />
-          </Button>
-          {selectedDate !== today && (
-            <Button size="sm" variant="outline" onClick={resetToToday}>
-              Hoje
-            </Button>
-          )}
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Próximo dia"
-            onClick={() => changeDate(1)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      </div>
+      <SectionHeader className="mb-3 flex-row flex-wrap items-center gap-2">
+        <SectionTitle id="agenda-title" className="flex items-center gap-2">
+          <CalendarClock className="size-5 text-primary" aria-hidden="true" />
+          Agenda
+        </SectionTitle>
+        <Link
+          to="/situacao-do-curso"
+          className="pomi-focus inline-flex min-h-9 items-center rounded-sm text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Horário semanal
+        </Link>
+      </SectionHeader>
 
       <div className="space-y-4">
         <Card className="overflow-hidden">
@@ -370,7 +340,12 @@ export function AgendaPanel({
               <AlertCircle />
               <AlertTitle>Não foi possível carregar as aulas</AlertTitle>
               <AlertDescription>
-                As demais informações da Agenda continuam disponíveis.
+                As demais informações da página continuam disponíveis.
+                {onRetry && (
+                  <Button size="sm" variant="outline" onClick={onRetry}>
+                    Tentar novamente
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           ) : periodAttempts.length === 0 ? (
@@ -383,7 +358,7 @@ export function AgendaPanel({
           ) : agendaMeetings.length === 0 ? (
             <div className="flex min-h-24 items-center gap-3 p-4">
               <CalendarClock className="size-5 shrink-0 text-muted-foreground" />
-              <p className="font-bold">Você não tem aulas nesta data.</p>
+              <p className="font-bold">Nenhum horário regular neste dia.</p>
             </div>
           ) : (
             <ol className="divide-y divide-strong-border/30">
@@ -411,57 +386,67 @@ export function AgendaPanel({
                 return (
                   <li
                     key={meeting.id}
-                    className="grid gap-2 px-4 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto_auto] sm:items-center sm:gap-4"
+                    className={`grid gap-2 px-3 py-3 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-start sm:gap-3 ${status === 'now' || status === 'next' ? 'bg-primary/5' : ''} ${status === 'finished' ? 'text-muted-foreground' : ''}`}
                   >
                     <div>
                       <strong className="block tabular-nums">
                         {meeting.start}-{meeting.end}
                       </strong>
-                      <span className="text-xs font-bold text-primary">
+                      <span
+                        className={`text-xs font-bold ${status === 'now' || status === 'next' ? 'text-primary' : 'text-muted-foreground'}`}
+                      >
                         {statusLabels[status]}
                       </span>
                     </div>
                     <div className="min-w-0">
-                      <p className="font-extrabold">
-                        {meeting.courseCode}
-                        {attempt?.course.name
-                          ? ` - ${attempt.course.name}`
-                          : ''}
-                      </p>
+                      <Link
+                        to="/disciplinas/$courseCode"
+                        params={{ courseCode: meeting.courseCode }}
+                        className="pomi-focus block rounded-sm hover:underline"
+                      >
+                        <span className="font-mono text-sm font-bold">
+                          {meeting.courseCode} {meeting.classCode}
+                        </span>
+                        {attempt?.course.name && (
+                          <span className="mt-1 block text-sm font-bold [overflow-wrap:anywhere]">
+                            {attempt.course.name}
+                          </span>
+                        )}
+                      </Link>
                       {professors && (
-                        <p className="truncate text-sm text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {professors}
                         </p>
                       )}
                     </div>
-                    <div className="text-sm sm:text-right">
-                      <p className="font-bold">Turma {meeting.classCode}</p>
-                      <p className="text-muted-foreground">
+                    <div className="space-y-2 text-sm sm:text-right">
+                      <p className="font-bold">
                         {meeting.roomCode || 'Sala não informada'}
                       </p>
+
+                      {occurrence && (
+                        <StudentAbsenceAction
+                          occurrence={occurrence}
+                          absence={absence}
+                          controller={absenceController}
+                          disabled={
+                            absenceController.isLoading ||
+                            absenceController.isError
+                          }
+                          onRegistered={(created, registeredOccurrence) => {
+                            setNoticeError(undefined)
+                            setLastRegistered({
+                              absence: created,
+                              occurrence: registeredOccurrence,
+                            })
+                          }}
+                          onRemoved={() => {
+                            setNoticeError(undefined)
+                            setLastRegistered(undefined)
+                          }}
+                        />
+                      )}
                     </div>
-                    {occurrence && (
-                      <StudentAbsenceAction
-                        occurrence={occurrence}
-                        absence={absence}
-                        controller={absenceController}
-                        disabled={
-                          absenceController.isLoading ||
-                          absenceController.isError
-                        }
-                        onRegistered={(created, registeredOccurrence) => {
-                          setNoticeError(undefined)
-                          setLastRegistered({
-                            absence: created,
-                            occurrence: registeredOccurrence,
-                          })
-                        }}
-                        onRemoved={() => {
-                          setNoticeError(undefined)
-                          setLastRegistered(undefined)
-                        }}
-                      />
-                    )}
                   </li>
                 )
               })}
@@ -473,7 +458,13 @@ export function AgendaPanel({
               {incompleteAttempts === 1
                 ? 'disciplina não possui'
                 : 'disciplinas não possuem'}{' '}
-              turma ou horário cadastrado.
+              turma ou horário cadastrado.{' '}
+              <Link
+                to="/situacao-do-curso"
+                className="pomi-focus rounded-sm font-bold underline"
+              >
+                Revisar disciplinas
+              </Link>
             </p>
           )}
           {absenceController.isError && (
@@ -535,8 +526,11 @@ export function AgendaPanel({
             </div>
           )}
         </Card>
-        <DailyMealsPanel date={selectedDate} />
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Horários regulares; feriados, recessos e reposições podem alterar as
+        aulas.
+      </p>
     </section>
   )
 }

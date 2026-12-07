@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import {
+  groupInvitationsQueryOptions,
+  groupMembershipsQueryOptions,
+} from './communityQueries'
 
 import { groupApi } from './data/groupApi'
 import { canOrganizeEvents, groupWorkspaceDestination } from './groupNavigation'
@@ -29,32 +33,21 @@ export function MyGroupsPage() {
     queryKey: ['public', 'groups'],
     queryFn: groupApi.list,
   })
-  const memberships = useQuery({
-    queryKey: [
-      'private',
-      auth.sessionSubject,
-      'user',
+  const memberships = useQuery(
+    groupMembershipsQueryOptions(
+      auth.sessionSubject ?? 'unknown-session',
       userId,
-      'groups',
-      'memberships',
-    ],
-    queryFn: () => groupApi.ownMemberships(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
-    retry: false,
-  })
-  const invitations = useQuery({
-    queryKey: [
-      'private',
-      auth.sessionSubject,
-      'user',
+      auth.getAccessToken,
+    ),
+  )
+  const invitations = useQuery(
+    groupInvitationsQueryOptions(
+      auth.sessionSubject ?? 'unknown-session',
       userId,
-      'groups',
-      'invitations',
-    ],
-    queryFn: () => groupApi.invitations(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
-    retry: false,
-  })
+      auth.getAccessToken,
+    ),
+  )
+
   const accept = useMutation({
     mutationFn: (id: number) =>
       groupApi.accept(userId!, id, auth.getAccessToken),

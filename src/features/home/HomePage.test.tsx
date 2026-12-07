@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as TodayClassesModule from '@/features/home/todayClasses'
 
 import { HomePage } from '@/features/home/HomePage'
+import { shiftAcademicDate } from '@/features/home/todayClasses'
 import { academicDateKey } from '@/academic-record/absences/studentAbsences'
 
 vi.mock('@/features/home/todayClasses', async (importOriginal) => {
@@ -28,13 +29,16 @@ vi.mock('@/features/home/todayClasses', async (importOriginal) => {
   }
 })
 
+const register = vi.fn()
 const login = vi.fn()
 const getAccessToken = vi.fn()
 const authState = {
   initialized: true,
+  sessionSubject: 'student-one',
   isAuthenticated: false,
   profile: undefined as Record<string, unknown> | undefined,
   login,
+  register,
   logout: vi.fn(),
   getAccessToken,
   emailVerificationRequired: false,
@@ -78,7 +82,8 @@ const {
 vi.mock('@/features/identity/identityApi', () => ({
   requireCurrentUserId: vi.fn(),
 }))
-vi.mock('@/academic-record/data/studentApi', () => ({
+vi.mock('@/academic-record/data/studentApi', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   listClassSchedulesByStudyPeriod,
   getProfessorEvaluation,
   listPendingProfessorEvaluations,
@@ -148,19 +153,37 @@ vi.mock('@/features/curriculum-planner/data/curriculumPersistenceApi', () => ({
   getCurriculum,
 }))
 
+const { listSemesterPlannings } = vi.hoisted(() => ({
+  listSemesterPlannings: vi.fn(),
+}))
 vi.mock('@/features/semester-planner/data/semesterPlanningApi', () => ({
-  listSemesterPlannings: vi.fn(() =>
-    Promise.resolve([
-      {
-        id: 8,
-        name: 'Próximo semestre',
-        studyPeriodYear: 2027,
-        studyPeriodYearPeriod: 'FIRST_SEMESTER',
-        updatedAt: '2026-08-02T12:00:00.000Z',
-        classes: [{ id: 2, code: 'A', courseCode: 'MC102', courseCredits: 6 }],
-      },
-    ]),
-  ),
+  listSemesterPlannings,
+}))
+const community = vi.hoisted(() => ({
+  events: vi.fn(),
+  invitations: vi.fn(),
+  friends: vi.fn(),
+  notices: vi.fn(),
+  group: vi.fn(),
+  memberships: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('@/features/groups/data/groupApi', () => ({
+  groupApi: {
+    listEvents: community.events,
+    invitations: community.invitations,
+    ownMemberships: community.memberships,
+    get: community.group,
+  },
+}))
+vi.mock('@/features/exchange', () => ({
+  openExchangeNoticesQueryOptions: (date: string) => ({
+    queryKey: ['public', 'open-notices', date],
+    queryFn: community.notices,
+  }),
+}))
+vi.mock('@/social-profile/data/userSocialApi', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listFriendships: community.friends,
 }))
 
 vi.mock('@/catalog/data/curriculumPlannerApi', () => ({
@@ -186,7 +209,21 @@ vi.mock('@/catalog/data/curriculumPlannerApi', () => ({
   }),
 }))
 
-function renderHome() {
+async function chooseDate(label: string, date: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', {
+        dateStyle: 'full',
+        timeZone: 'UTC',
+      }),
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
+function renderHome(existingClient?: QueryClient) {
   const rootRoute = createRootRoute()
   const homeRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -197,9 +234,11 @@ function renderHome() {
     routeTree: rootRoute.addChildren([homeRoute]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+  const queryClient =
+    existingClient ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -209,7 +248,32 @@ function renderHome() {
 
 describe('HomePage', () => {
   beforeEach(() => {
+    community.events.mockResolvedValue([])
+    community.invitations.mockResolvedValue([])
+    community.friends.mockResolvedValue([])
+    community.notices.mockResolvedValue([])
+    community.group.mockResolvedValue({ id: 1, name: 'Centro acadêmico' })
+    listSemesterPlannings.mockResolvedValue([
+      {
+        id: 8,
+        name: 'Próximo semestre',
+        studyPeriodYear: 2027,
+        studyPeriodYearPeriod: 'FIRST_SEMESTER',
+        updatedAt: '2026-08-02T12:00:00Z',
+        classes: [
+          {
+            id: 2,
+            code: 'A',
+            courseCode: 'MC102',
+            courseCredits: 6,
+            classSchedules: [],
+          },
+        ],
+      },
+    ])
     login.mockReset()
+    community.memberships.mockResolvedValue([])
+    authState.sessionSubject = 'student-one'
     authState.initialized = true
     authState.isAuthenticated = false
     authState.profile = undefined
@@ -230,6 +294,7 @@ describe('HomePage', () => {
       },
     ])
     getCurriculum.mockReset()
+    getCurriculum.mockResolvedValue({ id: 7, periods: [], courses: [] })
     listStudentCourseAttempts.mockReset()
     listClassSchedulesByStudyPeriod.mockReset()
     listDailyMenus.mockReset()
@@ -276,12 +341,70 @@ describe('HomePage', () => {
 
     renderHome()
 
-    expect(await screen.findByText('Planejar minha graduação')).toBeTruthy()
-    expect(screen.getByText('Planejar meu semestre')).toBeTruthy()
-    expect(await screen.findByText('Cardápio de hoje')).toBeTruthy()
+    const curriculumCard = await screen.findByRole('link', {
+      name: 'Criar currículo',
+    })
+    const semesterCard = screen.getByRole('link', {
+      name: 'Criar horário',
+    })
+    expect(curriculumCard.getAttribute('href')).toBe(
+      '/planejamentos-de-curriculo/novo',
+    )
+    expect(semesterCard.getAttribute('href')).toBe(
+      '/planejamentos-de-semestre/novo',
+    )
+    expect(curriculumCard.className).not.toContain('border-dashed')
+    expect(semesterCard.className).not.toContain('border-dashed')
+    expect(await screen.findByText('Cardápio')).toBeTruthy()
     expect(await screen.findByText('Arroz com feijão')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Entrar para acessar' }))
-    expect(login).toHaveBeenCalledWith('/situacao-do-curso')
+    expect(screen.queryByRole('link', { name: 'Meu perfil' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Meus grupos' })).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Criar conta',
+      }),
+    )
+    expect(register).toHaveBeenCalledWith(window.location.href)
+  })
+
+  it('gives visitors a local menu calendar and public exploration without private queries', async () => {
+    listStudentCourseAttempts.mockClear()
+    listCurricula.mockClear()
+    renderHome()
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Explore a Unicamp com o POMI',
+      }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Próxima semana' })).toBeNull()
+    for (const name of [
+      'Disciplinas',
+      'Cursos',
+      'Professores',
+      'Tags e assuntos',
+      'Intercâmbio',
+    ]) {
+      expect(screen.getByRole('link', { name: new RegExp(name) })).toBeTruthy()
+    }
+    const selected = shiftAcademicDate(academicDateKey(), 4)
+    await chooseDate('Selecionar data do cardápio', selected)
+    await waitFor(() =>
+      expect(listDailyMenus).toHaveBeenLastCalledWith(selected),
+    )
+    expect(
+      screen.getAllByRole('button', { name: 'Selecionar data do cardápio' }),
+    ).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Criar currículo' })).toBeTruthy()
+    expect(listStudentCourseAttempts).not.toHaveBeenCalled()
+    expect(listCurricula).not.toHaveBeenCalled()
+  })
+
+  it('does not flash the visitor introduction while authentication initializes', async () => {
+    authState.initialized = false
+    renderHome()
+    expect(await screen.findByText('Inicializando sua sessão…')).toBeTruthy()
+    expect(screen.queryByText('Explore a Unicamp com o POMI')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Criar currículo' })).toBeNull()
   })
 
   it('shows the authenticated home without the next-step panel', async () => {
@@ -304,7 +427,9 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('Olá, Ana')).toBeTruthy()
     expect(screen.queryByText('Próximo passo')).toBeNull()
-    expect(getCurriculum).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(getCurriculum).toHaveBeenCalledWith(1, 7, getAccessToken),
+    )
   })
 
   it('shows an actionable profile state instead of loading disabled queries', async () => {
@@ -338,7 +463,7 @@ describe('HomePage', () => {
 
     renderHome()
 
-    expect(await screen.findByText('Avalie seus professores')).toBeTruthy()
+    expect(await screen.findByText(/Avalie seus professores/)).toBeTruthy()
     expect(listPendingProfessorEvaluations).toHaveBeenCalledWith(
       1,
       { year: 2026, yearPeriod: 'FIRST_SEMESTER' },
@@ -431,7 +556,7 @@ describe('HomePage', () => {
     renderHome()
 
     expect(await screen.findByText('Olá, Ana')).toBeTruthy()
-    expect(await screen.findByText('Agenda atual')).toBeTruthy()
+    expect(await screen.findByText('Agenda')).toBeTruthy()
     expect(
       screen.getByText(
         'Você não possui disciplinas cursando em 2026 · 2º semestre.',
@@ -457,7 +582,7 @@ describe('HomePage', () => {
     renderHome()
 
     expect(
-      await screen.findByText('Você não tem aulas nesta data.'),
+      await screen.findByText('Nenhum horário regular neste dia.'),
     ).toBeTruthy()
     expect(screen.getByText(/Agenda parcial:/)).toBeTruthy()
   })
@@ -518,21 +643,30 @@ describe('HomePage', () => {
     expect(
       await screen.findByText('Almoço', undefined, { timeout: 5000 }),
     ).toBeTruthy()
-    expect(await screen.findByText('Almoço vegano')).toBeTruthy()
+    expect(
+      await screen.findByRole('button', {
+        name: 'Ver detalhes de Almoço vegano',
+      }),
+    ).toBeTruthy()
     expect(await screen.findByText('Jantar')).toBeTruthy()
-    expect(await screen.findByText('Jantar vegano')).toBeTruthy()
+    expect(
+      await screen.findByRole('button', {
+        name: 'Ver detalhes de Jantar vegano',
+      }),
+    ).toBeTruthy()
     expect(await screen.findByText('Arroz com feijão')).toBeTruthy()
     expect(await screen.findByText('Abóbora assada')).toBeTruthy()
     const sharedNotices = screen.getByRole('heading', {
-      name: 'Avisos gerais',
+      name: 'Avisos do restaurante',
     }).parentElement
     if (!sharedNotices)
       throw new Error('Painel de avisos gerais não encontrado.')
+    expect(
+      sharedNotices.closest('[aria-labelledby="daily-menu-title"]'),
+    ).toBeTruthy()
     expect(within(sharedNotices).getByText('Servido no RU')).toBeTruthy()
     expect(
-      within(
-        screen.getByRole('button', { name: 'Ver detalhes de Almoço' }),
-      ).getByText('Somente no almoço tradicional'),
+      within(sharedNotices).getByText('Somente no almoço tradicional'),
     ).toBeTruthy()
     expect(screen.queryByText('Arroz')).toBeNull()
     expect(screen.queryByText('Contém glúten')).toBeNull()
@@ -547,11 +681,347 @@ describe('HomePage', () => {
     expect(dialog.className).toContain('slide-in-from-bottom')
     expect(within(dialog).getByText('Arroz')).toBeTruthy()
     expect(within(dialog).getByText('Contém glúten')).toBeTruthy()
+    expect(
+      within(dialog).getByText('Somente no almoço tradicional'),
+    ).toBeTruthy()
     expect(within(dialog).getByText('Servido no RU')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: 'Dia anterior' }))
+    await chooseDate('Escolher data', shiftAcademicDate(academicDateKey(), -1))
     await waitFor(() => expect(listDailyMenus).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Hoje' })).toBeTruthy()
   }, 15000)
+})
+
+describe('home resource isolation', () => {
+  beforeEach(() => {
+    community.memberships.mockResolvedValue([])
+    authState.sessionSubject = 'student-one'
+    authState.initialized = true
+    authState.isAuthenticated = true
+    authState.profile = { given_name: 'Ana' }
+    studentState.userId = 1
+    studentState.userQuery = { isLoading: false, isError: false }
+    listStudentCourseAttempts.mockResolvedValue(attempts)
+    listClassSchedulesByStudyPeriod.mockResolvedValue(schedules)
+    listDailyMenus.mockResolvedValue([])
+    listStudentAbsences.mockResolvedValue([])
+    listPendingProfessorEvaluations.mockResolvedValue([])
+    listCurricula.mockResolvedValue([])
+    listSemesterPlannings.mockResolvedValue([
+      {
+        id: 8,
+        name: 'Plano disponível',
+        studyPeriodYear: 2026,
+        studyPeriodYearPeriod: 'SECOND_SEMESTER',
+        updatedAt: '2026-12-01',
+        classes: [],
+      },
+    ])
+    community.events.mockResolvedValue([])
+    community.invitations.mockResolvedValue([])
+    community.friends.mockResolvedValue([])
+    community.notices.mockResolvedValue([])
+    community.group.mockResolvedValue({ name: 'Centro acadêmico' })
+  })
+  it('reuses visitor planning examples for each empty planning type and preserves listing links', async () => {
+    listSemesterPlannings.mockResolvedValue([])
+    renderHome()
+    await screen.findByText('Planejamento de graduação')
+    const curriculum = screen
+      .getByText('Planejamento de graduação')
+      .closest('a')!
+    await screen.findByText('Planejamento de semestre')
+    const semester = screen.getByText('Planejamento de semestre').closest('a')!
+    expect(curriculum.getAttribute('href')).toBe(
+      '/planejamentos-de-curriculo/novo',
+    )
+    expect(semester.getAttribute('href')).toBe(
+      '/planejamentos-de-semestre/novo',
+    )
+    expect(
+      screen.getAllByRole('link', { name: /Criar currículo/ }),
+    ).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: /Criar horário/ })).toHaveLength(
+      1,
+    )
+    expect(within(curriculum).getByText('Exemplo ilustrativo')).toBeTruthy()
+    expect(within(semester).getByText('Exemplo ilustrativo')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver currículos' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver horários' })).toBeTruthy()
+  })
+  it('keeps semester plans usable when curricula fail and shows creation separately', async () => {
+    listCurricula.mockRejectedValue(new Error('curriculum unavailable'))
+    renderHome()
+    expect(await screen.findByText('Plano disponível')).toBeTruthy()
+    expect(
+      await screen.findByText('Não foi possível carregar os currículos.'),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Criar currículo' })).toBeTruthy()
+  })
+  it('keeps the public menu usable when history fails', async () => {
+    listStudentCourseAttempts.mockRejectedValue(
+      new Error('history unavailable'),
+    )
+    renderHome()
+    expect(
+      await screen.findByText('Cardápio não disponível para esta data.'),
+    ).toBeTruthy()
+    expect(
+      await screen.findByText('Não foi possível carregar sua agenda.'),
+    ).toBeTruthy()
+    expect(await screen.findByText('Plano disponível')).toBeTruthy()
+  })
+  it('shares the selected date between agenda and menu while preserving the current academic context', async () => {
+    renderHome()
+    await screen.findByRole('button', { name: 'Marcar falta' })
+    const selected = shiftAcademicDate(academicDateKey(), 1)
+    await chooseDate('Escolher data', selected)
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Marcar falta' })
+          .disabled,
+      ).toBe(false),
+    )
+    await waitFor(() =>
+      expect(listDailyMenus).toHaveBeenLastCalledWith(selected),
+    )
+    expect(
+      screen.getAllByRole('button', { name: 'Escolher data' }),
+    ).toHaveLength(1)
+    expect(screen.getByText('Plano disponível')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoje' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Marcar falta' })
+          .disabled,
+      ).toBe(false),
+    )
+    expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull()
+  })
+  it('registers and undoes an absence on a future scheduled date', async () => {
+    createStudentAbsence.mockClear()
+    deleteStudentAbsence.mockClear()
+    renderHome()
+    await screen.findByRole('button', { name: 'Marcar falta' })
+    const future = shiftAcademicDate(academicDateKey(), 7)
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar falta' }))
+    await waitFor(() =>
+      expect(createStudentAbsence).toHaveBeenCalledWith(
+        1,
+        {
+          courseAttemptId: 2,
+          classScheduleId: 30,
+          date: future,
+        },
+        getAccessToken,
+      ),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+    await waitFor(() => expect(deleteStudentAbsence).toHaveBeenCalled())
+  })
+  it('keeps navigation and classes usable when the menu fails', async () => {
+    listDailyMenus.mockRejectedValue(new Error('menu unavailable'))
+    renderHome()
+    await screen.findByText('Não foi possível carregar o cardápio.')
+    expect(
+      await screen.findByRole('button', { name: 'Marcar falta' }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    expect(screen.getByRole('button', { name: 'Hoje' })).toBeTruthy()
+    expect(
+      screen.getAllByRole('button', { name: 'Escolher data' }),
+    ).toHaveLength(1)
+  })
+  it('does not show a delayed menu from a previous selection after rapid date changes', async () => {
+    const first = shiftAcademicDate(academicDateKey(), 7)
+    const second = shiftAcademicDate(academicDateKey(), 14)
+    let resolveFirst!: (value: unknown) => void
+    let resolveSecond!: (value: unknown) => void
+    listDailyMenus.mockReset().mockImplementation((date: string) =>
+      date === first
+        ? new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        : date === second
+          ? new Promise((resolve) => {
+              resolveSecond = resolve
+            })
+          : Promise.resolve([]),
+    )
+    renderHome()
+    await screen.findByText('Cardápio não disponível para esta data.')
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    await waitFor(() => expect(listDailyMenus).toHaveBeenCalledWith(first))
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    await waitFor(() => expect(listDailyMenus).toHaveBeenCalledWith(second))
+    const menu = (date: string, name: string) => [
+      {
+        id: 1,
+        date,
+        meals: [
+          {
+            id: 1,
+            period: 'LUNCH',
+            diet: 'TRADITIONAL',
+            status: 'AVAILABLE',
+            mainDish: name,
+            items: [],
+            serviceNotes: [],
+            observations: [],
+          },
+        ],
+      },
+    ]
+    resolveSecond(menu(second, 'Refeição da seleção atual'))
+    await screen.findByText('Refeição da seleção atual')
+    resolveFirst(menu(first, 'Refeição da seleção anterior'))
+    await waitFor(() =>
+      expect(screen.queryByText('Refeição da seleção anterior')).toBeNull(),
+    )
+    expect(screen.getByText('Refeição da seleção atual')).toBeTruthy()
+  })
+  it('shows the profile to authenticated users and groups only for active memberships', async () => {
+    community.memberships.mockResolvedValue([
+      { id: 1, groupId: 7, leftAt: null },
+    ])
+    const first = renderHome()
+    const profile = await screen.findByRole('link', { name: 'Meu perfil' })
+    expect(profile.getAttribute('href')).toBe('/perfil')
+    expect(profile.closest('header')).toBeTruthy()
+    expect(
+      (await screen.findByRole('link', { name: 'Meus grupos' })).getAttribute(
+        'href',
+      ),
+    ).toBe('/meus-grupos')
+    first.unmount()
+    community.memberships.mockResolvedValue([
+      { id: 1, groupId: 7, leftAt: '2026-01-01' },
+    ])
+    renderHome()
+    await screen.findByText('Plano disponível')
+    expect(screen.getByRole('link', { name: 'Meu perfil' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Meus grupos' })).toBeNull()
+  })
+  it('shows only actionable invitations and incoming friendship requests', async () => {
+    community.invitations.mockResolvedValue([
+      { id: 1, status: 'PENDING', expiresAt: '2099-12-01T00:00:00Z' },
+    ])
+    community.friends.mockResolvedValue([
+      { id: 2, status: 'PENDING', direction: 'INCOMING' },
+    ])
+    renderHome()
+    expect(
+      await screen.findByRole('link', {
+        name: 'Consultar convites de grupos recebidos',
+      }),
+    ).toBeTruthy()
+    const invites = screen.getByRole('group', { name: 'Convites recebidos' })
+    expect(invites.closest('header')).toBeTruthy()
+    expect(
+      within(invites)
+        .getByRole('link', { name: 'Consultar convites de grupos recebidos' })
+        .getAttribute('href'),
+    ).toBe('/meus-grupos')
+    expect(
+      within(invites)
+        .getByRole('link', {
+          name: 'Novas solicitações de amizade',
+        })
+        .getAttribute('href'),
+    ).toBe('/perfil/solicitacoes')
+    expect(
+      screen.getAllByRole('link', {
+        name: 'Consultar convites de grupos recebidos',
+      }),
+    ).toHaveLength(1)
+    expect(
+      await screen.findByRole('link', {
+        name: 'Novas solicitações de amizade',
+      }),
+    ).toBeTruthy()
+  })
+  it('omits resolved or expired actions and empty public discovery', async () => {
+    community.invitations.mockResolvedValue([
+      { id: 1, status: 'PENDING', expiresAt: '2020-01-01T00:00:00Z' },
+    ])
+    community.friends.mockResolvedValue([
+      { id: 2, status: 'ACCEPTED', direction: 'INCOMING' },
+    ])
+    renderHome()
+    await screen.findByText('Plano disponível')
+    await waitFor(() =>
+      expect(screen.queryByText('Na universidade')).toBeNull(),
+    )
+    expect(screen.queryByText('Ações para você')).toBeNull()
+    expect(
+      screen.queryByRole('group', { name: 'Convites recebidos' }),
+    ).toBeNull()
+  })
+  it('keeps public content available while the session initializes without private queries', async () => {
+    authState.initialized = false
+    listStudentCourseAttempts.mockClear()
+    listCurricula.mockClear()
+    renderHome()
+    expect(
+      await screen.findByText('Cardápio não disponível para esta data.'),
+    ).toBeTruthy()
+    expect(listStudentCourseAttempts).not.toHaveBeenCalled()
+    expect(listCurricula).not.toHaveBeenCalled()
+  })
+  it('shows real upcoming and ongoing events in chronological order and excludes past or undated events', async () => {
+    const date = new Date()
+    const past = new Date(date.getTime() - 86_400_000).toISOString()
+    const future = new Date(date.getTime() + 86_400_000).toISOString()
+    community.events.mockResolvedValue([
+      {
+        id: 1,
+        groupId: 1,
+        name: 'Futuro',
+        startsAt: future,
+        endsAt: null,
+        location: 'Campus',
+      },
+      { id: 2, groupId: 1, name: 'Passado', startsAt: past, endsAt: null },
+      { id: 3, groupId: 1, name: 'Em curso', startsAt: past, endsAt: future },
+      { id: 4, groupId: 1, name: 'Sem data', startsAt: null, endsAt: null },
+    ])
+    renderHome()
+    expect(await screen.findByRole('link', { name: 'Em curso' })).toBeTruthy()
+    const events = screen.getByRole('region', { name: 'Próximos eventos' })
+    expect(within(events).queryByText('Passado')).toBeNull()
+    expect(within(events).queryByText('Sem data')).toBeNull()
+    expect(within(events).getAllByRole('listitem')[0].textContent).toContain(
+      'Em curso',
+    )
+  })
+})
+
+it('does not reuse private planning data when the account changes with a shared query cache', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  authState.initialized = true
+  authState.isAuthenticated = true
+  authState.sessionSubject = 'first-account'
+  studentState.userId = 1
+  listCurricula.mockResolvedValue([
+    {
+      id: 91,
+      name: 'Currículo privado anterior',
+      isFavorite: false,
+      updatedAt: '2026-12-01',
+    },
+  ])
+  const first = renderHome(client)
+  await screen.findByText('Currículo privado anterior')
+  first.unmount()
+  authState.sessionSubject = 'second-account'
+  studentState.userId = 2
+  listCurricula.mockImplementation(() => new Promise(() => {}))
+  renderHome(client)
+  await screen.findByText('Carregando os currículos…')
+  expect(screen.queryByText('Currículo privado anterior')).toBeNull()
+  client.clear()
 })

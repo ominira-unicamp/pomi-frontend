@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, MapPin } from 'lucide-react'
 import { useState } from 'react'
 
+import { publicEventsQueryOptions } from './communityQueries'
 import { groupApi } from './data/groupApi'
 import { eventPeriod } from './eventTiming'
 import type { GroupEvent } from '@ominira/pomi-sdk/generated/app'
@@ -138,10 +139,7 @@ export function EventsPage({
   const [localView, setLocalView] = useState<AgendaView>('upcoming')
   const view = period ?? localView
   const setView = onPeriodChange ?? setLocalView
-  const events = useQuery({
-    queryKey: ['public', 'group-events'],
-    queryFn: groupApi.listEvents,
-  })
+  const events = useQuery(publicEventsQueryOptions())
   const groups = useQuery({
     queryKey: ['public', 'groups'],
     queryFn: groupApi.list,

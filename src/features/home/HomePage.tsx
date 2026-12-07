@@ -1,574 +1,854 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
+import { Plus, Star, UserRound, UserRoundPlus, Users } from 'lucide-react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { AgendaPanel } from './AgendaPanel'
+import { HomeMeals as Meals } from './HomeMeals'
+import { VisitorHome } from './VisitorHome'
+import { PlanningCreationCard } from './PlanningCreationCard'
 import {
-  ArrowRight,
-  BookOpen,
-  CalendarDays,
-  CheckCircle2,
-  GraduationCap,
-  LogIn,
-  MessageSquareHeart,
-} from 'lucide-react'
-import { useState } from 'react'
+  currentStudyPeriodCode,
+  dateFromAcademicDateKey,
+  formatAcademicDate,
+} from './todayClasses'
+import { HomeResource } from './HomeResource'
+import { featuredCurriculum, featuredSemester } from './homePlanning'
+import { useHomeClock } from './useHomeClock'
+import { HomeDateNavigation } from './HomeDateNavigation'
 import type { ReactNode } from 'react'
-import type { PersistedSemesterPlanning } from '@/features/semester-planner/data/semesterPlanningApi'
 import type { ProfessorEvaluationTarget } from '@/academic-record/components/ProfessorEvaluationDialog'
-import { requireCurrentUserId } from '@/features/identity/identityApi'
-
+import type { StudentClassSchedule } from '@/academic-record/data/studentApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
+import { PageContainer, PageHeader } from '@/components/PageLayout'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { SectionHeader, SectionTitle } from '@/components/patterns/Section'
+import { cn } from '@/lib/utils'
+import { ResponsiveColumns } from '@/components/patterns/ResponsiveColumns'
+import { CurriculumPlanningPreview } from '@/features/curriculum-planner'
+import { SemesterPlanningPreview } from '@/features/semester-planner'
+import { useUserContext } from '@/features/identity'
 import {
-  LoadingState,
-  PageContainer,
-  PageHeader,
-} from '@/components/PageLayout'
-import { AsyncSection } from '@/components/AsyncSection'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+  useAcademicProfileLabels,
+  useStudentAcademicProfile,
+} from '@/features/student'
 import { listCurricula } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
 import { listSemesterPlannings } from '@/features/semester-planner/data/semesterPlanningApi'
 import {
+  groupInvitationsQueryOptions,
+  groupMembershipsQueryOptions,
+} from '@/features/groups'
+import { listFriendships } from '@/social-profile/data/userSocialApi'
+import {
+  isApprovedStudentCourseAttempt,
   listClassSchedulesByStudyPeriod,
   listPendingProfessorEvaluations,
   listStudentCourseAttempts,
 } from '@/academic-record/data/studentApi'
-import { useUserContext } from '@/features/identity'
-import { cn } from '@/lib/utils'
-import { AgendaPanel, DailyMealsPanel } from '@/features/home/AgendaPanel'
-import { currentStudyPeriodCode } from '@/features/home/todayClasses'
+import { ProfessorEvaluationDialog } from '@/academic-record/components/ProfessorEvaluationDialog'
+import { useStudentAbsences } from '@/academic-record/absences/useStudentAbsences'
+import { academicDateKey } from '@/academic-record/absences/studentAbsences'
 import {
   previousSemester,
   studyPeriodFromCode,
   studyPeriodLabel,
 } from '@/catalog/model/studyPeriod'
-import { ProfessorEvaluationDialog } from '@/academic-record/components/ProfessorEvaluationDialog'
-import { useStudentAbsences } from '@/academic-record/absences/useStudentAbsences'
-import { academicDateKey } from '@/academic-record/absences/studentAbsences'
 import {
   privateQueryKeys,
   publicQueryKeys,
 } from '@/integrations/tanstack-query/queryKeys'
 
-function accountName(profile: ReturnType<typeof useOptionalAuth>['profile']) {
-  return String(
-    profile?.name ||
-      profile?.preferred_username ||
-      profile?.email ||
-      'Aluno POMI',
-  )
+const HomeUniversity = lazy(() =>
+  import('./HomeUniversity').then((module) => ({
+    default: module.HomeUniversity,
+  })),
+)
+const textLink =
+  'pomi-focus inline-flex min-h-9 items-center rounded-sm text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground'
+
+type DailyContext = {
+  selectedDate: string
+  onDateChange: (date: string) => void
 }
 
-function firstName(profile: ReturnType<typeof useOptionalAuth>['profile']) {
-  const name = String(profile?.given_name || accountName(profile)).trim()
-  return name.split(/\s+/)[0]
-}
+const inviteActionClass = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'min-h-11 border-primary/40 bg-primary/8 hover:bg-primary/15',
+)
 
-function ObjectiveCard({
-  icon,
-  title,
-  description,
-  action,
+const planningCreationClass =
+  'pomi-focus flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-card p-5 text-center transition-colors hover:border-primary hover:bg-accent'
+
+function HomeFrame({
+  now,
+  daily,
+  scheduledDays,
+  agenda,
+  children,
+  attention,
+  academic,
+  planning,
+  receivedInvites,
+  hasGroups = false,
 }: {
-  icon: ReactNode
-  title: string
-  description: string
-  action: ReactNode
+  now: Date
+  daily: DailyContext
+  scheduledDays?: ReadonlyArray<StudentClassSchedule['dayOfWeek']>
+  agenda?: ReactNode
+  children?: ReactNode
+  attention?: ReactNode
+  academic?: ReactNode
+  planning?: ReactNode
+  receivedInvites?: { groups: boolean; friendships: boolean }
+  hasGroups?: boolean
 }) {
-  return (
-    <Card className="flex min-h-56 flex-col p-5">
-      <span className="grid size-10 place-items-center rounded-md bg-secondary text-secondary-foreground">
-        {icon}
-      </span>
-      <h3 className="mt-4 text-lg font-extrabold">{title}</h3>
-      <p className="mt-2 flex-1 text-sm text-muted-foreground">{description}</p>
-      <div className="mt-5">{action}</div>
-    </Card>
-  )
-}
-
-function linkClass(secondary = false) {
-  return cn(
-    buttonVariants({ variant: secondary ? 'outline' : 'default' }),
-    'w-full sm:w-auto',
-  )
-}
-
-function AnonymousHome() {
   const auth = useOptionalAuth()
+  const [secondaryReady, setSecondaryReady] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSecondaryReady(true), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+  const name = String(auth.profile?.given_name || auth.profile?.name || '')
+    .trim()
+    .split(/\s+/)[0]
   return (
-    <PageContainer>
+    <PageContainer className="space-y-6">
       <PageHeader
-        eyebrow="Vida acadêmica"
-        title="O que você quer organizar?"
-        description="Use os planejadores como rascunho ou entre para manter seus dados salvos."
+        compact
+        eyebrow="Vida universitária"
+        title={
+          auth.initialized && auth.isAuthenticated
+            ? name
+              ? `Olá, ${name}`
+              : 'Seu dia no POMI'
+            : 'Seu dia no POMI'
+        }
+        description={formatAcademicDate(now)}
         actions={
-          <button
-            className={buttonVariants({ variant: 'outline' })}
-            onClick={() => void auth.login('/')}
-          >
-            <LogIn /> Entrar
-          </button>
+          auth.initialized && auth.isAuthenticated ? (
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <div className="flex flex-wrap gap-2">
+                {hasGroups && (
+                  <Link
+                    to="/meus-grupos"
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'min-h-10',
+                    )}
+                  >
+                    <Users aria-hidden="true" /> Meus grupos
+                  </Link>
+                )}
+                <Link
+                  to="/perfil"
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'min-h-10',
+                  )}
+                >
+                  <UserRound aria-hidden="true" /> Meu perfil
+                </Link>
+              </div>
+              {receivedInvites &&
+                (receivedInvites.groups || receivedInvites.friendships) && (
+                  <div
+                    role="group"
+                    aria-label="Convites recebidos"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {receivedInvites.groups && (
+                      <Link
+                        to="/meus-grupos"
+                        aria-label="Consultar convites de grupos recebidos"
+                        className={inviteActionClass}
+                      >
+                        <Users className="text-primary" aria-hidden="true" />{' '}
+                        Convites de grupos
+                      </Link>
+                    )}
+                    {receivedInvites.friendships && (
+                      <Link
+                        to="/perfil/solicitacoes"
+                        aria-label="Novas solicitações de amizade"
+                        className={inviteActionClass}
+                      >
+                        <UserRoundPlus
+                          className="text-primary"
+                          aria-hidden="true"
+                        />{' '}
+                        Novas solicitações de amizade
+                      </Link>
+                    )}
+                  </div>
+                )}
+            </div>
+          ) : undefined
         }
       />
-      <section aria-labelledby="objectives-title">
-        <h2 id="objectives-title" className="sr-only">
-          Ações disponíveis
-        </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <ObjectiveCard
-            icon={<BookOpen className="size-5" />}
-            title="Planejar minha graduação"
-            description="Distribua disciplinas pelos semestres e acompanhe os blocos do currículo."
-            action={
-              <Link
-                to="/planejamentos-de-curriculo/novo"
-                className={linkClass()}
-              >
-                Criar rascunho <ArrowRight />
-              </Link>
-            }
-          />
-          <ObjectiveCard
-            icon={<CalendarDays className="size-5" />}
-            title="Planejar meu semestre"
-            description="Compare turmas e organize os horários de um período letivo."
-            action={
-              <Link
-                to="/planejamentos-de-semestre/novo"
-                className={linkClass()}
-              >
-                Criar rascunho <ArrowRight />
-              </Link>
-            }
-          />
-          <ObjectiveCard
-            icon={<GraduationCap className="size-5" />}
-            title="Acompanhar meu curso"
-            description="Registre disciplinas cursando, conclusões e tentativas anteriores."
-            action={
-              <button
-                className={linkClass(true)}
-                onClick={() => void auth.login('/situacao-do-curso')}
-              >
-                <LogIn /> Entrar para acessar
-              </button>
-            }
-          />
-        </div>
-      </section>
-      <section className="mt-8" aria-labelledby="daily-menu-title">
-        <h2 id="daily-menu-title" className="mb-4 text-xl font-extrabold">
-          Cardápio de hoje
-        </h2>
-        <DailyMealsPanel date={academicDateKey()} />
-      </section>
+      <HomeDateNavigation
+        selectedDate={daily.selectedDate}
+        onDateChange={daily.onDateChange}
+        today={academicDateKey(now)}
+        scheduledDays={scheduledDays}
+      />
+      <ResponsiveColumns
+        items={[
+          { id: 'agenda', column: 'main', content: agenda },
+          {
+            id: 'meals',
+            column: 'secondary',
+            content: <Meals date={daily.selectedDate} />,
+          },
+          {
+            id: 'attention',
+            column: 'secondary',
+            desktopOrder: 4,
+            content: attention,
+          },
+          {
+            id: 'academic',
+            column: 'secondary',
+            desktopOrder: 3,
+            content: academic,
+          },
+          { id: 'planning', column: 'main', content: planning ?? children },
+          {
+            id: 'university',
+            column: 'main',
+            content: secondaryReady && (
+              <Suspense fallback={null}>
+                <HomeUniversity now={now} />
+              </Suspense>
+            ),
+          },
+        ]}
+      />
     </PageContainer>
   )
 }
 
-function RecentSemesterPlan({ plan }: { plan: PersistedSemesterPlanning }) {
-  const credits = plan.classes.reduce(
-    (total, classItem) => total + classItem.courseCredits,
-    0,
-  )
+function PlanningIntroduction() {
+  const auth = useOptionalAuth()
   return (
-    <Link
-      to="/planejamentos-de-semestre/$planejamentoId"
-      params={{ planejamentoId: String(plan.id) }}
-      className="pomi-focus block"
+    <section
+      aria-labelledby="planning-intro"
+      className="@container space-y-3 border-t border-border/35 pt-5"
     >
-      <Card className="h-full p-5 transition-colors hover:border-primary">
-        <div className="flex items-start justify-between gap-4">
-          <CalendarDays className="size-5 text-primary" />
-          <span className="inline-flex items-center gap-1 text-sm font-bold text-primary">
-            Abrir <ArrowRight />
+      <h2 id="planning-intro" className="text-xl font-extrabold">
+        Experimente seus próximos passos
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {auth.isAuthenticated
+          ? 'Organize disciplinas e horários em rascunhos enquanto seus dados pessoais estão indisponíveis.'
+          : 'Organize disciplinas e horários em rascunhos. Entre quando quiser salvar seus planejamentos na conta.'}
+      </p>
+      <div className="grid gap-4 @min-[500px]:grid-cols-2">
+        <Link
+          to="/planejamentos-de-curriculo/novo"
+          aria-label="Criar currículo"
+          className={planningCreationClass}
+        >
+          <Plus className="size-6 text-muted-foreground" aria-hidden="true" />
+          <span className="font-bold">Criar currículo</span>
+          <span className="text-sm text-muted-foreground">
+            Planeje sua graduação em um rascunho.
           </span>
-        </div>
-        <h3 className="mt-4 font-extrabold">
-          {plan.name || `Horário ${plan.id}`}
-        </h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {studyPeriodLabel({
-            year: plan.studyPeriodYear,
-            yearPeriod: plan.studyPeriodYearPeriod,
-          })}{' '}
-          · {plan.classes.length} turma
-          {plan.classes.length === 1 ? '' : 's'} · {credits} créditos
-        </p>
-      </Card>
-    </Link>
+        </Link>
+        <Link
+          to="/planejamentos-de-semestre/novo"
+          aria-label="Criar horário"
+          className={planningCreationClass}
+        >
+          <Plus className="size-6 text-muted-foreground" aria-hidden="true" />
+          <span className="font-bold">Criar horário</span>
+          <span className="text-sm text-muted-foreground">
+            Monte seu próximo semestre em um rascunho.
+          </span>
+        </Link>
+      </div>
+      <div>
+        {!auth.isAuthenticated && (
+          <Button
+            variant="ghost"
+            className="h-auto p-0 text-sm text-primary"
+            onClick={() => void auth.login('/situacao-do-curso')}
+          >
+            Entrar para acessar minha situação acadêmica
+          </Button>
+        )}
+      </div>
+    </section>
   )
 }
 
-function AuthenticatedHome() {
+function AcademicSummary({
+  attemptsQuery,
+  periodCode,
+}: {
+  attemptsQuery: ReturnType<typeof useAttempts>
+  periodCode: string
+}) {
+  const { studentId, profileQuery } = useStudentAcademicProfile()
+  const labels = useAcademicProfileLabels(profileQuery.data)
+  const period = studyPeriodFromCode(periodCode)
+  const current = (attemptsQuery.data ?? []).filter(
+    (attempt) =>
+      attempt.status === 'ENROLLED' &&
+      attempt.studyPeriod?.year === period?.year &&
+      attempt.studyPeriod?.yearPeriod === period?.yearPeriod,
+  )
+  const completeCredits = current.every((attempt) =>
+    Number.isFinite(attempt.course.credits),
+  )
+  return (
+    <section
+      aria-labelledby="academic-summary"
+      className="@container space-y-3 border-t border-border/35 pt-5"
+    >
+      <SectionHeader className="mb-0 flex-row flex-wrap items-center gap-2">
+        <SectionTitle id="academic-summary">Minha graduação</SectionTitle>
+        <Link to="/situacao-do-curso" className={textLink}>
+          Situação do curso
+        </Link>
+      </SectionHeader>
+      {studentId ? (
+        <HomeResource query={profileQuery} label="o vínculo acadêmico">
+          <p className="font-bold">
+            {labels.program.data?.name ??
+              (profileQuery.data?.programId
+                ? 'Curso selecionado'
+                : 'Curso não configurado')}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {[
+              labels.catalog.data && `Catálogo ${labels.catalog.data.year}`,
+              labels.specialization.data?.name,
+              profileQuery.data?.entryYear &&
+                `Ingresso em ${profileQuery.data.entryYear}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {[labels.program, labels.catalog, labels.specialization].some(
+            (query) => query.isError,
+          ) && (
+            <p className="text-xs text-muted-foreground">
+              Parte dos detalhes do vínculo não carregou. Consulte a situação do
+              curso.
+            </p>
+          )}
+          {(!profileQuery.data?.programId || !profileQuery.data.catalogId) && (
+            <Link
+              to="/situacao-do-curso"
+              search={{ action: 'profile' }}
+              className={textLink}
+            >
+              Completar vínculo acadêmico
+            </Link>
+          )}
+        </HomeResource>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Configure seu curso e catálogo para contextualizar sua trajetória.{' '}
+          <Link
+            to="/situacao-do-curso"
+            search={{ action: 'profile' }}
+            className={textLink}
+          >
+            Configurar vínculo
+          </Link>
+        </p>
+      )}
+      <HomeResource query={attemptsQuery} label="os registros acadêmicos">
+        {current.length ? (
+          <div className="space-y-2 border-t border-border/35 pt-3">
+            {period && (
+              <p className="text-xs font-semibold text-muted-foreground">
+                Cursando · {studyPeriodLabel(period)}
+              </p>
+            )}
+            <dl className="flex flex-wrap gap-x-7 gap-y-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  Disciplinas cursando
+                </dt>
+                <dd className="mt-1 text-2xl font-bold tabular-nums">
+                  {current.length}
+                </dd>
+              </div>
+              {completeCredits && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    Créditos cursando
+                  </dt>
+                  <dd className="mt-1 text-2xl font-bold tabular-nums">
+                    {current.reduce(
+                      (total, attempt) => total + attempt.course.credits,
+                      0,
+                    )}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Nenhuma disciplina registrada como cursando no período estimado
+            atual.
+          </p>
+        )}
+        {(attemptsQuery.data?.length ?? 0) === 0 && (
+          <Link
+            to="/situacao-do-curso"
+            search={{ action: 'import' }}
+            className={textLink}
+          >
+            Importar histórico
+          </Link>
+        )}
+      </HomeResource>
+    </section>
+  )
+}
+
+function useAttempts(userId: number | undefined) {
   const auth = useOptionalAuth()
-  const sessionSubject = auth.sessionSubject ?? 'unknown-session'
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [situationError, setSituationError] = useState(false)
-  const [evaluationTarget, setEvaluationTarget] =
-    useState<ProfessorEvaluationTarget>()
-  const { userId, userQuery } = useUserContext()
-  const attemptsQuery = useQuery({
-    queryKey: privateQueryKeys.courseAttempts(sessionSubject, userId),
+  return useQuery({
+    queryKey: privateQueryKeys.courseAttempts(
+      auth.sessionSubject ?? 'unknown-session',
+      userId,
+    ),
     queryFn: () => listStudentCourseAttempts(userId!, auth.getAccessToken),
     enabled: Boolean(userId),
     retry: false,
   })
-  const curriculaQuery = useQuery({
-    queryKey: privateQueryKeys.curricula(sessionSubject, userId),
-    queryFn: () => listCurricula(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
-    retry: false,
-  })
-  const semesterPlansQuery = useQuery({
-    queryKey: privateQueryKeys.semesterPlannings(sessionSubject, userId),
-    queryFn: () => listSemesterPlannings(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
-    retry: false,
-  })
-  const featuredCurriculum =
-    curriculaQuery.data?.find((curriculum) => curriculum.isFavorite) ??
-    curriculaQuery.data?.[0]
-  const attempts = attemptsQuery.data ?? []
-  const enrolledAttempts = attempts.filter(
+}
+
+function PersonalHome({ now, daily }: { now: Date; daily: DailyContext }) {
+  const auth = useOptionalAuth()
+  const { userId, userQuery } = useUserContext()
+  if (userQuery.isPending)
+    return (
+      <HomeFrame
+        now={now}
+        daily={daily}
+        agenda={
+          <p role="status" className="py-4 text-sm text-muted-foreground">
+            Identificando sua conta…
+          </p>
+        }
+      />
+    )
+  if (!userId)
+    return (
+      <HomeFrame
+        now={now}
+        daily={daily}
+        agenda={
+          <div className="space-y-2">
+            <h2 className="font-bold">Conta de usuário indisponível</h2>
+            <p className="text-sm text-muted-foreground">
+              Os recursos públicos continuam disponíveis.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void userQuery.refetch()}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        }
+      >
+        <PlanningIntroduction />
+      </HomeFrame>
+    )
+  return (
+    <StudentHome
+      key={`${auth.sessionSubject}:${userId}`}
+      now={now}
+      daily={daily}
+      userId={userId}
+    />
+  )
+}
+
+function StudentHome({
+  now,
+  userId,
+  daily,
+}: {
+  now: Date
+  userId: number
+  daily: DailyContext
+}) {
+  const auth = useOptionalAuth()
+  const session = auth.sessionSubject ?? 'unknown-session'
+  const client = useQueryClient()
+  const { selectedDate } = daily
+  const attemptsQuery = useAttempts(userId)
+  const period = studyPeriodFromCode(
+    currentStudyPeriodCode(dateFromAcademicDateKey(selectedDate)),
+  )!
+  const currentPeriod = studyPeriodFromCode(currentStudyPeriodCode(now))!
+  const prior = previousSemester(currentPeriod)
+  const enrolled = (attemptsQuery.data ?? []).filter(
     (attempt) => attempt.status === 'ENROLLED',
   )
-  const absenceController = useStudentAbsences(
-    userId ?? undefined,
-    auth.getAccessToken,
-    enrolledAttempts.length > 0,
-  )
-  const academicPeriod = studyPeriodFromCode(currentStudyPeriodCode())
-  const priorSemester = academicPeriod ? previousSemester(academicPeriod) : null
-  const pendingEvaluationsQuery = useQuery({
-    queryKey: privateQueryKeys.pendingProfessorEvaluations(
-      sessionSubject,
-      userId,
-      priorSemester?.year,
-      priorSemester?.yearPeriod,
-    ),
-    queryFn: () =>
-      listPendingProfessorEvaluations(
-        userId!,
-        priorSemester as NonNullable<typeof priorSemester>,
-        auth.getAccessToken,
-      ),
-    enabled: Boolean(userId && priorSemester),
-    retry: false,
-  })
-  const currentPeriodAttempt = enrolledAttempts.find(
+  const periodAttempts = enrolled.filter(
     (attempt) =>
-      academicPeriod !== null &&
-      attempt.studyPeriod !== null &&
-      attempt.studyPeriod.year === academicPeriod.year &&
-      attempt.studyPeriod.yearPeriod === academicPeriod.yearPeriod,
+      attempt.studyPeriod?.year === period.year &&
+      attempt.studyPeriod.yearPeriod === period.yearPeriod,
   )
-  const currentPeriodId = currentPeriodAttempt?.studyPeriodId ?? null
-  const studyPeriodCode = academicPeriod ? studyPeriodLabel(academicPeriod) : ''
-  const todayScheduleQuery = useQuery({
-    queryKey: publicQueryKeys.classSchedules(currentPeriodId),
+  const periodId = periodAttempts[0]?.studyPeriodId ?? null
+  const schedules = useQuery({
+    queryKey: publicQueryKeys.classSchedules(periodId),
     meta: { publicResources: ['class-schedules'] },
-    queryFn: () => listClassSchedulesByStudyPeriod(currentPeriodId!),
-    enabled: Boolean(currentPeriodId),
+    queryFn: () => listClassSchedulesByStudyPeriod(periodId!),
+    enabled: Boolean(
+      periodId && periodAttempts.some((attempt) => attempt.classId),
+    ),
     staleTime: 0,
   })
-  const currentClassIds = new Set(
-    enrolledAttempts.flatMap((attempt) =>
-      attempt.studyPeriodId === currentPeriodId && attempt.classId
-        ? [attempt.classId]
-        : [],
+  const absenceController = useStudentAbsences(
+    userId,
+    auth.getAccessToken,
+    enrolled.length > 0,
+  )
+  const curricula = useQuery({
+    queryKey: privateQueryKeys.curricula(session, userId),
+    queryFn: () => listCurricula(userId, auth.getAccessToken),
+    enabled: Boolean(userId),
+    retry: false,
+  })
+  const semesters = useQuery({
+    queryKey: privateQueryKeys.semesterPlannings(session, userId),
+    queryFn: () => listSemesterPlannings(userId, auth.getAccessToken),
+    enabled: Boolean(userId),
+    retry: false,
+  })
+  const evaluations = useQuery({
+    queryKey: privateQueryKeys.pendingProfessorEvaluations(
+      session,
+      userId,
+      prior?.year,
+      prior?.yearPeriod,
     ),
+    queryFn: () =>
+      listPendingProfessorEvaluations(userId, prior!, auth.getAccessToken),
+    enabled: Boolean(userId && prior),
+    retry: false,
+  })
+  const memberships = useQuery(
+    groupMembershipsQueryOptions(session, userId, auth.getAccessToken),
   )
-  const currentMeetings = (todayScheduleQuery.data ?? []).filter((meeting) =>
-    currentClassIds.has(meeting.classId),
+  const invitations = useQuery(
+    groupInvitationsQueryOptions(session, userId, auth.getAccessToken),
   )
-  const latestSemesterPlan = semesterPlansQuery.data?.[0]
-  const pendingEvaluation = pendingEvaluationsQuery.data?.[0]
-  const showRecentPlannings = Boolean(
-    userId &&
-    (curriculaQuery.isPending ||
-      semesterPlansQuery.isPending ||
-      curriculaQuery.isError ||
-      semesterPlansQuery.isError ||
-      featuredCurriculum ||
-      latestSemesterPlan),
-  )
-  async function openSituation() {
-    setSituationError(false)
-    try {
-      if (!userId) {
-        await requireCurrentUserId(auth.getAccessToken)
-        await queryClient.invalidateQueries({
-          queryKey: privateQueryKeys.currentUser(sessionSubject),
-        })
-      }
-      await navigate({ to: '/situacao-do-curso' })
-    } catch {
-      setSituationError(true)
-    }
-  }
-
-  if (userQuery.isPending) {
-    return (
-      <PageContainer>
-        <LoadingState label="Identificando sua conta" />
-      </PageContainer>
-    )
-  }
-
-  return (
-    <PageContainer>
-      <PageHeader
-        eyebrow="Vida acadêmica"
-        title={`Olá, ${firstName(auth.profile)}`}
-        description="Acesse seus dados e continue seus planejamentos."
+  const friendships = useQuery({
+    queryKey: privateQueryKeys.userSocialFriendships(session, userId),
+    queryFn: () => listFriendships(userId, auth.getAccessToken),
+    enabled: Boolean(userId),
+    retry: false,
+  })
+  const [evaluationTarget, setEvaluationTarget] =
+    useState<ProfessorEvaluationTarget>()
+  const curriculum = featuredCurriculum(curricula.data ?? [])
+  const semester = featuredSemester(semesters.data ?? [], currentPeriod)
+  const pendingInvitations =
+    invitations.data?.filter(
+      (invite) =>
+        invite.status === 'PENDING' &&
+        new Date(invite.expiresAt).getTime() > now.getTime(),
+    ) ?? []
+  const incoming =
+    friendships.data?.filter(
+      (friendship) =>
+        friendship.status === 'PENDING' && friendship.direction === 'INCOMING',
+    ) ?? []
+  const pendingEvaluation = evaluations.data?.[0]
+  const hasActions =
+    Boolean(pendingEvaluation) ||
+    invitations.isError ||
+    friendships.isError ||
+    evaluations.isError
+  const classIds = new Set(periodAttempts.map((attempt) => attempt.classId))
+  const agenda = (
+    <HomeResource query={attemptsQuery} label="sua agenda">
+      <AgendaPanel
+        key={selectedDate}
+        currentPeriodId={periodId}
+        currentPeriodCode={studyPeriodLabel(period)}
+        attempts={enrolled}
+        meetings={(schedules.data ?? []).filter((meeting) =>
+          classIds.has(meeting.classId),
+        )}
+        isLoading={schedules.isLoading}
+        isError={schedules.isError && schedules.data === undefined}
+        scheduleLoaded={schedules.isSuccess || schedules.data !== undefined}
+        absenceController={absenceController}
+        selectedDate={selectedDate}
+        now={now}
+        onRetry={() => void schedules.refetch()}
       />
-      <div className="space-y-8">
-        {pendingEvaluation && (
-          <Card className="border-primary bg-primary/5 p-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-                  <MessageSquareHeart className="size-5" />
-                </span>
-                <div>
-                  <h2 className="font-extrabold">Avalie seus professores</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Sua experiência ajuda outros alunos a escolher turmas.
-                  </p>
-                </div>
-              </div>
-              <button
-                className={linkClass()}
-                onClick={() =>
-                  setEvaluationTarget({
-                    classId: pendingEvaluation.class.id,
-                    classCode: pendingEvaluation.class.code,
-                    courseCode: pendingEvaluation.course.code,
-                    courseName: pendingEvaluation.course.name,
-                    professorId: pendingEvaluation.professor.id,
-                    professorName: pendingEvaluation.professor.name,
-                  })
-                }
-              >
-                Avaliar agora <ArrowRight />
-              </button>
-            </div>
-          </Card>
-        )}
-        {situationError && (
-          <Alert variant="destructive">
-            <AlertTitle>Parte do resumo não está disponível</AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-              Os atalhos continuam disponíveis. Tente carregar novamente os
-              dados que falharam.
-              <button
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                onClick={() => {
-                  setSituationError(false)
-                  void queryClient.invalidateQueries({
-                    queryKey: privateQueryKeys.currentUser(sessionSubject),
-                  })
-                }}
-              >
-                Tentar novamente
-              </button>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {!userId && (
-          <Alert>
-            <AlertTitle>Conta de usuário indisponível</AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-              Não foi possível identificar sua conta. Tente novamente para
-              acessar seus recursos.
-              <button
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                onClick={() =>
-                  void queryClient.invalidateQueries({
-                    queryKey: privateQueryKeys.currentUser(sessionSubject),
-                  })
-                }
-              >
-                Tentar novamente
-              </button>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {userId && (
-          <AsyncSection
-            isPending={attemptsQuery.isPending}
-            isError={attemptsQuery.isError}
-            isRefreshing={attemptsQuery.isFetching && !attemptsQuery.isPending}
-            loadingLabel="Carregando agenda"
-            errorTitle="Não foi possível carregar sua agenda"
-            errorDescription="Os demais recursos da página continuam disponíveis."
-            onRetry={() => void attemptsQuery.refetch()}
-          >
-            <AgendaPanel
-              currentPeriodId={currentPeriodId}
-              currentPeriodCode={studyPeriodCode}
-              attempts={enrolledAttempts}
-              meetings={currentMeetings}
-              isLoading={todayScheduleQuery.isLoading}
-              isError={todayScheduleQuery.isError}
-              scheduleLoaded={todayScheduleQuery.isSuccess}
-              absenceController={absenceController}
-            />
-          </AsyncSection>
-        )}
-
-        <section aria-labelledby="objectives-title">
-          <h2 id="objectives-title" className="mb-4 text-xl font-extrabold">
-            O que você quer organizar?
-          </h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            <ObjectiveCard
-              icon={<GraduationCap className="size-5" />}
-              title="Situação do curso"
-              description="Atualize curso, disciplinas cursando e seu histórico."
-              action={
-                <button
-                  className={linkClass(true)}
-                  onClick={() => void openSituation()}
-                >
-                  Abrir situação <ArrowRight />
-                </button>
-              }
-            />
-            <ObjectiveCard
-              icon={<BookOpen className="size-5" />}
-              title="Planejar graduação"
-              description="Organize sua trajetória e acompanhe os blocos da grade."
-              action={
-                <Link
-                  to="/planejamentos-de-curriculo"
-                  className={linkClass(true)}
-                >
-                  Ver currículos <ArrowRight />
-                </Link>
-              }
-            />
-            <ObjectiveCard
-              icon={<CalendarDays className="size-5" />}
-              title="Planejar semestre"
-              description="Escolha turmas e monte alternativas de horário."
-              action={
-                <Link
-                  to="/planejamentos-de-semestre"
-                  className={linkClass(true)}
-                >
-                  Ver horários <ArrowRight />
-                </Link>
-              }
-            />
-          </div>
-        </section>
-
-        {showRecentPlannings && (
-          <section aria-labelledby="recent-title">
-            <div className="mb-4 flex items-end justify-between gap-4">
-              <h2 id="recent-title" className="text-xl font-extrabold">
-                Retomar planejamentos
-              </h2>
-              <CheckCircle2 className="size-5 text-muted-foreground" />
-            </div>
-            <AsyncSection
-              isPending={
-                curriculaQuery.isPending || semesterPlansQuery.isPending
-              }
-              isError={curriculaQuery.isError || semesterPlansQuery.isError}
-              isRefreshing={
-                (curriculaQuery.isFetching && !curriculaQuery.isPending) ||
-                (semesterPlansQuery.isFetching && !semesterPlansQuery.isPending)
-              }
-              loadingLabel="Carregando planejamentos recentes"
-              errorTitle="Parte dos planejamentos não está disponível"
-              errorDescription="Tente carregar novamente seus planejamentos salvos."
-              onRetry={() => {
-                void curriculaQuery.refetch()
-                void semesterPlansQuery.refetch()
-              }}
+      {schedules.isError && schedules.data !== undefined && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Não foi possível atualizar os horários. Exibindo dados anteriores.
+        </p>
+      )}
+    </HomeResource>
+  )
+  return (
+    <>
+      <HomeFrame
+        now={now}
+        daily={daily}
+        scheduledDays={schedules.data?.map((meeting) => meeting.dayOfWeek)}
+        agenda={agenda}
+        hasGroups={
+          memberships.data?.some((membership) => !membership.leftAt) ?? false
+        }
+        receivedInvites={{
+          groups: pendingInvitations.length > 0,
+          friendships: incoming.length > 0,
+        }}
+        attention={
+          hasActions && (
+            <section
+              aria-labelledby="personal-actions"
+              className="@container space-y-3 border-t border-border/35 pt-5"
             >
-              <div className="grid gap-4 md:grid-cols-2">
-                {featuredCurriculum && (
-                  <Link
-                    to="/planejamentos-de-curriculo/$planejamentoId"
-                    params={{ planejamentoId: String(featuredCurriculum.id) }}
-                    className="pomi-focus block"
-                  >
-                    <Card className="h-full p-5 transition-colors hover:border-primary">
-                      <div className="flex items-start justify-between gap-4">
-                        <BookOpen className="size-5 text-primary" />
-                        <span className="inline-flex items-center gap-1 text-sm font-bold text-primary">
-                          Abrir <ArrowRight />
+              <SectionTitle id="personal-actions">Ações para você</SectionTitle>
+              <ul className="space-y-3 text-sm">
+                {pendingEvaluation && (
+                  <li className="flex flex-wrap items-center gap-2">
+                    <span className="text-muted-foreground">
+                      Contribuição voluntária · Avalie seus professores
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setEvaluationTarget({
+                          classId: pendingEvaluation.class.id,
+                          classCode: pendingEvaluation.class.code,
+                          courseCode: pendingEvaluation.course.code,
+                          courseName: pendingEvaluation.course.name,
+                          professorId: pendingEvaluation.professor.id,
+                          professorName: pendingEvaluation.professor.name,
+                        })
+                      }
+                    >
+                      Avaliar {pendingEvaluation.professor.name}
+                    </Button>
+                  </li>
+                )}
+              </ul>
+              {[
+                { query: invitations, label: 'os convites' },
+                { query: friendships, label: 'as solicitações de amizade' },
+                { query: evaluations, label: 'as avaliações disponíveis' },
+              ]
+                .filter(({ query }) => query.isError)
+                .map(({ query, label }) => (
+                  <HomeResource key={label} query={query} label={label}>
+                    {null}
+                  </HomeResource>
+                ))}
+            </section>
+          )
+        }
+        academic={
+          <AcademicSummary
+            attemptsQuery={attemptsQuery}
+            periodCode={currentStudyPeriodCode(now)}
+          />
+        }
+        planning={
+          <section
+            aria-labelledby="resume-plans"
+            className="@container space-y-3 border-t border-border/35 pt-5"
+          >
+            <SectionTitle id="resume-plans">Meus planejamentos</SectionTitle>
+            <div className="grid items-start gap-5 @min-[500px]:grid-cols-2">
+              <section
+                aria-label="Planejamentos de graduação"
+                className="space-y-2"
+              >
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold">Graduação</h3>
+                  {(curriculum || !curricula.isSuccess) && (
+                    <Link
+                      to="/planejamentos-de-curriculo/novo"
+                      className={buttonVariants({
+                        variant: 'ghost',
+                        size: 'sm',
+                      })}
+                      aria-label="Criar currículo"
+                    >
+                      <Plus aria-hidden="true" /> Criar
+                    </Link>
+                  )}
+                </div>
+                <HomeResource query={curricula} label="os currículos">
+                  {curriculum ? (
+                    <div>
+                      <Link
+                        to="/planejamentos-de-curriculo/$planejamentoId"
+                        params={{ planejamentoId: String(curriculum.id) }}
+                        className="pomi-focus block rounded-lg border-2 border-strong-border bg-card p-3 shadow-[5px_5px_0_color-mix(in_srgb,var(--primary)_28%,transparent)] transition-colors hover:border-primary"
+                      >
+                        <CurriculumPlanningPreview
+                          userId={userId}
+                          curriculumId={curriculum.id}
+                          completedCourseIds={(attemptsQuery.data ?? [])
+                            .filter(isApprovedStudentCourseAttempt)
+                            .map((attempt) => attempt.courseId)}
+                          currentSemester={{
+                            year: currentPeriod.year,
+                            semester:
+                              currentPeriod.yearPeriod === 'FIRST_SEMESTER'
+                                ? 1
+                                : 2,
+                          }}
+                        />
+                        <span className="mt-3 block border-t border-border/35 pt-3 font-bold [overflow-wrap:anywhere]">
+                          {curriculum.name}
                         </span>
-                      </div>
-                      <h3 className="mt-4 font-extrabold">
-                        {featuredCurriculum.name}
-                        {featuredCurriculum.isFavorite ? ' · Favorito' : ''}
-                      </h3>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Planejamento de graduação
-                      </p>
-                    </Card>
+                        {curriculum.isFavorite && (
+                          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                            <Star className="size-3" aria-hidden="true" />{' '}
+                            Currículo favorito
+                          </span>
+                        )}
+                      </Link>
+                    </div>
+                  ) : (
+                    <PlanningCreationCard kind="curriculum" />
+                  )}
+                </HomeResource>
+                <div className="flex flex-wrap gap-4">
+                  <Link to="/planejamentos-de-curriculo" className={textLink}>
+                    Ver currículos
                   </Link>
-                )}
-                {latestSemesterPlan && (
-                  <RecentSemesterPlan plan={latestSemesterPlan} />
-                )}
-              </div>
-              <div className="mt-4 flex flex-wrap gap-4 text-sm font-bold">
-                <Link
-                  to="/planejamentos-de-curriculo"
-                  className="pomi-focus rounded-sm underline underline-offset-4"
-                >
-                  Ver todos os currículos
-                </Link>
-                <Link
-                  to="/planejamentos-de-semestre"
-                  className="pomi-focus rounded-sm underline underline-offset-4"
-                >
-                  Ver todos os horários
-                </Link>
-              </div>
-            </AsyncSection>
+                </div>
+              </section>
+              <section
+                aria-label="Planejamentos de semestre"
+                className="space-y-2"
+              >
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold">Semestre</h3>
+                  {(semester || !semesters.isSuccess) && (
+                    <Link
+                      to="/planejamentos-de-semestre/novo"
+                      className={buttonVariants({
+                        variant: 'ghost',
+                        size: 'sm',
+                      })}
+                      aria-label="Criar horário"
+                    >
+                      <Plus aria-hidden="true" /> Criar
+                    </Link>
+                  )}
+                </div>
+                <HomeResource query={semesters} label="os planos de semestre">
+                  {semester ? (
+                    <div>
+                      <Link
+                        to="/planejamentos-de-semestre/$planejamentoId"
+                        params={{ planejamentoId: String(semester.id) }}
+                        className="pomi-focus block rounded-lg border-2 border-strong-border bg-card p-3 shadow-[5px_5px_0_color-mix(in_srgb,var(--primary)_28%,transparent)] transition-colors hover:border-primary"
+                      >
+                        <SemesterPlanningPreview plan={semester} />
+                        <span className="mt-3 block border-t border-border/35 pt-3 font-bold [overflow-wrap:anywhere]">
+                          {semester.name || 'Planejamento sem nome'}
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {studyPeriodLabel({
+                            year: semester.studyPeriodYear,
+                            yearPeriod: semester.studyPeriodYearPeriod,
+                          })}{' '}
+                          · {semester.classes.length}{' '}
+                          {semester.classes.length === 1 ? 'turma' : 'turmas'} ·{' '}
+                          {semester.classes.reduce(
+                            (total, item) => total + item.courseCredits,
+                            0,
+                          )}{' '}
+                          créditos
+                        </span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <PlanningCreationCard kind="semester" />
+                  )}
+                </HomeResource>
+                <div className="flex flex-wrap gap-4">
+                  <Link to="/planejamentos-de-semestre" className={textLink}>
+                    Ver horários
+                  </Link>
+                </div>
+              </section>
+            </div>
           </section>
-        )}
-        <ProfessorEvaluationDialog
-          open={Boolean(evaluationTarget)}
-          onOpenChange={(open) => {
-            if (!open) setEvaluationTarget(undefined)
-          }}
-          userId={userId ?? undefined}
-          target={evaluationTarget}
-          onSaved={() =>
-            void queryClient.invalidateQueries({
-              queryKey: privateQueryKeys.pendingProfessorEvaluations(
-                sessionSubject,
-                userId,
-                priorSemester?.year,
-                priorSemester?.yearPeriod,
-              ),
-            })
-          }
-        />
-      </div>
-    </PageContainer>
+        }
+      />
+      <ProfessorEvaluationDialog
+        open={Boolean(evaluationTarget)}
+        onOpenChange={(open) => {
+          if (!open) setEvaluationTarget(undefined)
+        }}
+        userId={userId}
+        target={evaluationTarget}
+        onSaved={() =>
+          void client.invalidateQueries({
+            queryKey: privateQueryKeys.pendingProfessorEvaluations(
+              session,
+              userId,
+              prior?.year,
+              prior?.yearPeriod,
+            ),
+          })
+        }
+      />
+    </>
   )
 }
 
 export function HomePage() {
   const auth = useOptionalAuth()
-  if (!auth.initialized) {
+  const now = useHomeClock()
+  const today = academicDateKey(now)
+  const [selectedDate, setSelectedDate] = useState(today)
+  const previousToday = useRef(today)
+  useEffect(() => {
+    if (previousToday.current !== today) {
+      const previous = previousToday.current
+      setSelectedDate((selected) => (selected === previous ? today : selected))
+      previousToday.current = today
+    }
+  }, [today])
+  const daily = { selectedDate, onDateChange: setSelectedDate }
+  if (!auth.initialized)
     return (
-      <PageContainer>
-        <LoadingState label="Inicializando sua sessão" />
-      </PageContainer>
+      <HomeFrame
+        now={now}
+        daily={daily}
+        agenda={
+          <p role="status" className="py-4 text-sm text-muted-foreground">
+            Inicializando sua sessão…
+          </p>
+        }
+      />
     )
-  }
-  return auth.isAuthenticated ? <AuthenticatedHome /> : <AnonymousHome />
+  if (auth.isAuthenticated)
+    return (
+      <PersonalHome
+        key={auth.sessionSubject ?? 'unknown-session'}
+        now={now}
+        daily={daily}
+      />
+    )
+  return (
+    <VisitorHome now={now} date={selectedDate} onDateChange={setSelectedDate} />
+  )
 }

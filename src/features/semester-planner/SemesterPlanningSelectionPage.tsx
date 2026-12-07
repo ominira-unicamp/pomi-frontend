@@ -229,12 +229,12 @@ export function SemesterPlanningSelectionPage() {
     return (
       <Card
         key={item.plan.id}
-        className="grid min-w-0 grid-rows-[auto_auto_auto_auto] gap-x-3 gap-y-1 p-4 lg:row-span-4 lg:grid-rows-subgrid"
+        className="relative grid min-w-0 grid-rows-[auto_auto_auto_auto] gap-x-3 gap-y-1 p-4 lg:row-span-4 lg:grid-rows-subgrid"
       >
         <div className="flex min-w-0 items-start gap-2">
           <div className="flex min-h-10 min-w-0 flex-1 items-center">
             <Link
-              className="pomi-focus block break-words text-lg font-extrabold leading-snug [overflow-wrap:anywhere] hover:text-primary"
+              className="pomi-focus block break-words text-lg font-extrabold leading-snug [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg hover:text-primary focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
               to="/planejamentos-de-semestre/$planejamentoId"
               params={{ planejamentoId: String(item.plan.id) }}
             >
@@ -242,7 +242,7 @@ export function SemesterPlanningSelectionPage() {
             </Link>
           </div>
           <Link
-            className="pomi-focus inline-flex min-h-10 shrink-0 items-center text-xs font-bold text-primary"
+            className="pomi-focus relative z-10 inline-flex min-h-10 shrink-0 items-center text-xs font-bold text-primary"
             to="/planejamentos-de-semestre/$planejamentoId"
             params={{ planejamentoId: String(item.plan.id) }}
           >
@@ -266,7 +266,7 @@ export function SemesterPlanningSelectionPage() {
                 data-plan={item.plan.id}
                 variant="ghost"
                 size="icon"
-                className="touch-pan-y"
+                className="relative z-10 touch-pan-y"
                 aria-label={`Ações de ${item.plan.name}`}
                 onFocus={(event) => {
                   actionTrigger.current = event.currentTarget
