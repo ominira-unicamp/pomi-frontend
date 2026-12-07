@@ -53,8 +53,8 @@ export function AcademicWelcomeStep({
   const dacRa = /^([a-z])(\d{6})@dac\.unicamp\.br$/i.exec(
     String(auth.profile?.email ?? ''),
   )?.[2]
-  const eligible = admin || (current.data?.roles.includes('STUDENT') && !!dacRa)
-  const [ra, setRa] = useState(dacRa ?? '')
+  const eligible = !!dacRa && (admin || current.data?.roles.includes('STUDENT'))
+  const ra = dacRa ?? ''
   const [name, setName] = useState('')
   const [identityDirty, setIdentityDirty] = useState(false)
   const [courseDirty, setCourseDirty] = useState(false)
@@ -107,9 +107,9 @@ export function AcademicWelcomeStep({
   if (!studentId && !eligible)
     return (
       <p>
-        O vínculo acadêmico exige uma conta de estudante com e-mail DAC
-        correspondente ao RA. Você pode continuar e importar seu histórico sem
-        esse vínculo.
+        Não foi possível obter um RA autorizado para esta conta. O RA é
+        identificado pelo e-mail DAC e não pode ser preenchido aqui. Você pode
+        pular esta etapa e importar seu histórico sem esse vínculo.
       </p>
     )
   if (catalog.isError || profile.isError)
@@ -130,55 +130,50 @@ export function AcademicWelcomeStep({
     return <LoadingState label="Carregando dados acadêmicos" />
   return (
     <div className="space-y-4">
-      <p>
-        Seu curso personaliza o guia dos planejamentos e a consulta do
-        currículo. O histórico ajuda a identificar o que você já cursou.
-      </p>
-      {!studentId && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="welcome-ra">RA</FieldLabel>
-            <Input
-              id="welcome-ra"
-              disabled={saving}
-              inputMode="numeric"
-              maxLength={6}
-              value={ra}
-              readOnly={!admin}
-              onChange={(e) => {
-                setRa(e.target.value)
-                setIdentityDirty(true)
-              }}
-            />
-          </Field>
+      <fieldset className="space-y-3">
+        <legend className="mb-2 text-sm font-bold">
+          Identificação acadêmica
+        </legend>
+        <dl className="text-sm">
+          <dt className="text-muted-foreground">RA</dt>
+          <dd className="font-semibold">
+            {profile.data?.ra ?? dacRa ?? 'Não informado'}
+          </dd>
+        </dl>
+        {!studentId ? (
           <Field>
             <FieldLabel htmlFor="welcome-academic-name">
               Nome acadêmico
             </FieldLabel>
             <Input
               id="welcome-academic-name"
+              form={formId}
               disabled={saving}
               value={name}
-              onChange={(e) => {
-                setName(e.target.value)
+              onChange={(event) => {
+                setName(event.target.value)
                 setIdentityDirty(true)
               }}
             />
           </Field>
-        </div>
-      )}
+        ) : (
+          <dl className="text-sm">
+            <dt className="text-muted-foreground">Nome acadêmico</dt>
+            <dd className="font-semibold">
+              {profile.data?.name ?? 'Não informado'}
+            </dd>
+          </dl>
+        )}
+      </fieldset>
       {error && <InlineMessage variant="error">{error}</InlineMessage>}
-      <p className="text-sm text-muted-foreground">
-        O catálogo é a edição das regras do seu currículo. Escolha-o primeiro
-        para consultar os cursos e modalidades disponíveis; ele pode ser
-        diferente do ano de ingresso.
-      </p>
       <CourseProfilePanel
         key={studentId ?? 'new'}
         profile={profile.data}
         catalogPrograms={catalog.data.catalogPrograms}
         programLabel="Curso"
         catalogLabel="Catálogo curricular"
+        catalogDescription="Define as regras do currículo e os cursos disponíveis. Pode ser diferente do ano de ingresso."
+        explainProgramDependency
         formId={formId}
         hideActions
         onValidityChange={setCourseValid}

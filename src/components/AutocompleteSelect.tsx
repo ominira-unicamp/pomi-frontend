@@ -5,6 +5,7 @@ export type AutocompleteOption = Readonly<{ value: string; label: string }>
 
 type AutocompleteSelectProps = Readonly<{
   ariaLabel: string
+  ariaDescribedBy?: string
   alwaysOpen?: boolean
   disabled?: boolean
   emptyLabel?: string
@@ -30,6 +31,7 @@ function normalizeSearchText(value: string) {
 
 export const AutocompleteSelect = memo(function AutocompleteSelect({
   ariaLabel,
+  ariaDescribedBy,
   alwaysOpen = false,
   disabled,
   emptyLabel,
@@ -124,6 +126,7 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
         disabled={disabled}
         placeholder={placeholder ?? emptyLabel}
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         className="pomi-focus h-10 w-full rounded-md border-2 border-input bg-background px-3 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
         onFocus={() => {
           if (listPlacement === 'overlay' && anchorRef.current) {

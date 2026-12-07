@@ -26,7 +26,7 @@ const steps = [
   {
     name: 'Sua graduação',
     benefit:
-      'Seu curso ajuda a personalizar o planejamento e a acompanhar os requisitos do currículo.',
+      'Configure seu curso para orientar os planejamentos e consultar seu currículo.',
   },
   {
     name: 'Seu histórico',
@@ -370,7 +370,7 @@ function WelcomeFlow({ userId }: { userId: number }) {
                 foram mantidos; tente novamente.
               </InlineMessage>
             )}
-            <footer className="space-y-3 border-t border-border pt-4">
+            <footer className="space-y-2 border-t border-border pt-3">
               {step < 3 ? (
                 <>
                   {dirty[step] && (
@@ -380,14 +380,18 @@ function WelcomeFlow({ userId }: { userId: number }) {
                       boas-vindas.
                     </p>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={step === 0 || locked}
-                      onClick={() => changeStep(step - 1)}
-                    >
-                      Voltar
-                    </Button>
+                  <div
+                    className={`flex flex-wrap items-center gap-2 ${step === 0 ? 'justify-end' : 'justify-between'}`}
+                  >
+                    {step > 0 && (
+                      <Button
+                        variant="outline"
+                        disabled={locked}
+                        onClick={() => changeStep(step - 1)}
+                      >
+                        Voltar
+                      </Button>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="ghost"
@@ -425,7 +429,7 @@ function WelcomeFlow({ userId }: { userId: number }) {
                     </div>
                   </div>
                   <Button
-                    className="h-auto min-h-11 w-full whitespace-normal"
+                    className="min-h-11 h-auto max-w-full whitespace-normal px-0 text-xs font-medium text-muted-foreground"
                     variant="ghost"
                     disabled={locked}
                     onClick={finishFlow}

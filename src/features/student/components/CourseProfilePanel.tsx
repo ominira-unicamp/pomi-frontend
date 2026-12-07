@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import type { CatalogProgramOption } from '@pomi/planner-domain/curriculum'
 import type { StudentProfile } from '@/academic-record/data/studentApi'
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
-import { Field, FieldError, FieldLabel } from '@/components/patterns/Field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/patterns/Field'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,6 +36,8 @@ export function CourseProfilePanel({
   onValidityChange,
   programLabel = 'Programa',
   catalogLabel = 'Catálogo',
+  catalogDescription,
+  explainProgramDependency = false,
 }: {
   profile?: StudentProfile
   catalogPrograms: ReadonlyArray<CatalogProgramOption>
@@ -41,11 +48,14 @@ export function CourseProfilePanel({
   saveLabel?: string
   allowUnchanged?: boolean
   catalogLabel?: string
+  catalogDescription?: string
+  explainProgramDependency?: boolean
   programLabel?: string
   formId?: string
   hideActions?: boolean
   onValidityChange?: (valid: boolean) => void
 }) {
+  const descriptionId = useId()
   const [catalogId, setCatalogId] = useState(() =>
     profile?.catalogId ? String(profile.catalogId) : '',
   )
@@ -206,6 +216,9 @@ export function CourseProfilePanel({
             fitContainer
             listPlacement="overlay"
             ariaLabel="Catálogo"
+            ariaDescribedBy={
+              catalogDescription ? `${descriptionId}-catalog` : undefined
+            }
             value={catalogId}
             options={catalogOptions}
             placeholder="Escolha o catálogo"
@@ -217,6 +230,11 @@ export function CourseProfilePanel({
               setLanguageId('')
             }}
           />
+          {catalogDescription && (
+            <FieldDescription id={`${descriptionId}-catalog`}>
+              {catalogDescription}
+            </FieldDescription>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor="course-profile-entry-year">
@@ -250,10 +268,19 @@ export function CourseProfilePanel({
             fitContainer
             listPlacement="overlay"
             ariaLabel={programLabel}
+            ariaDescribedBy={
+              explainProgramDependency && (!catalogId || !programOptions.length)
+                ? `${descriptionId}-program`
+                : undefined
+            }
             value={programId}
             options={programOptions}
             disabled={!catalogId}
-            placeholder={`Escolha o ${programLabel.toLowerCase()}`}
+            placeholder={
+              explainProgramDependency && !catalogId
+                ? 'Selecione um catálogo primeiro'
+                : `Escolha o ${programLabel.toLowerCase()}`
+            }
             onValueChange={(value) => {
               setSaveError(false)
               setProgramId(value)
@@ -261,6 +288,17 @@ export function CourseProfilePanel({
               setLanguageId('')
             }}
           />
+          {explainProgramDependency &&
+            (!catalogId || !programOptions.length) && (
+              <FieldDescription
+                id={`${descriptionId}-program`}
+                className={!catalogId ? 'sr-only' : undefined}
+              >
+                {!catalogId
+                  ? 'Selecione um catálogo primeiro.'
+                  : 'Nenhum curso disponível neste catálogo.'}
+              </FieldDescription>
+            )}
         </Field>
         {specializationOptions.length ? (
           <Field className="sm:col-span-2">

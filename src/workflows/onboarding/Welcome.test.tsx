@@ -157,7 +157,7 @@ beforeEach(() => {
 it('starts with academic life and keeps history available without a Student', async () => {
   show()
   expect(screen.getByRole('heading', { name: 'Sua graduação' })).toBeTruthy()
-  expect(screen.getByText(/vínculo acadêmico exige/)).toBeTruthy()
+  expect(screen.getByText(/Não foi possível obter um RA autorizado/)).toBeTruthy()
   skip()
   expect(screen.getByRole('heading', { name: 'Seu histórico' })).toBeTruthy()
   await waitFor(() =>
@@ -449,4 +449,56 @@ it('explains the combined effect of hidden profile and shared schedule preferenc
     screen.getByText(/Com o perfil oculto, outras pessoas não veem sua grade/),
   ).toBeTruthy()
   expect(mocks.updateProfile).not.toHaveBeenCalled()
+})
+
+it('shows a fixed RA for administrators and explains the catalog dependency', async () => {
+  mocks.email = 'a123456@dac.unicamp.br'
+  mocks.current.data.roles = ['ADMIN']
+  show()
+  await screen.findByText('123456')
+  expect(screen.queryByRole('textbox', { name: 'RA' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Voltar' })).toBeNull()
+  const course = screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Curso',
+  })
+  expect(course.disabled).toBe(true)
+  expect(course.placeholder).toBe('Selecione um catálogo primeiro')
+  expect(course.getAttribute('aria-describedby')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Nome acadêmico'), {
+    target: { value: 'Administrador DAC' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
+  await screen.findByRole('heading', { name: 'Seu histórico' })
+  expect(mocks.create).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({ ra: '123456', name: 'Administrador DAC' }),
+    expect.any(Object),
+  )
+  expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy()
+})
+
+it('lets an administrator without a DAC RA skip academic setup without creating a profile', async () => {
+  mocks.current.data.roles = ['ADMIN']
+  show()
+  await screen.findByText(/Não foi possível obter um RA autorizado/)
+  expect(screen.queryByLabelText('Nome acadêmico')).toBeNull()
+  skip()
+  await screen.findByRole('heading', { name: 'Seu histórico' })
+  expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('shows existing academic identity without making it editable', async () => {
+  mocks.current.data.studentId = 5
+  mocks.current.data.roles = ['ADMIN']
+  show()
+  await screen.findByText('Aluno')
+  expect(screen.queryByRole('textbox', { name: 'Nome acadêmico' })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'RA' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Ano de ingresso'), {
+    target: { value: '2026' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
+  await screen.findByRole('heading', { name: 'Seu histórico' })
+  expect(mocks.updateStudent).toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
 })
