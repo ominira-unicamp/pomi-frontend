@@ -26,6 +26,11 @@ export function CourseProfilePanel({
   onSavingChange,
   saveLabel = 'Salvar alterações',
   allowUnchanged = false,
+  formId,
+  hideActions = false,
+  onValidityChange,
+  programLabel = 'Programa',
+  catalogLabel = 'Catálogo',
 }: {
   profile?: StudentProfile
   catalogPrograms: ReadonlyArray<CatalogProgramOption>
@@ -35,18 +40,17 @@ export function CourseProfilePanel({
   onSavingChange?: (saving: boolean) => void
   saveLabel?: string
   allowUnchanged?: boolean
+  catalogLabel?: string
+  programLabel?: string
+  formId?: string
+  hideActions?: boolean
+  onValidityChange?: (valid: boolean) => void
 }) {
   const [catalogId, setCatalogId] = useState(() =>
     profile?.catalogId ? String(profile.catalogId) : '',
   )
   const [programId, setProgramId] = useState(() =>
-    catalogPrograms.some(
-      (item) =>
-        Number(item.catalog.id) === profile?.catalogId &&
-        Number(item.program.id) === profile.programId,
-    )
-      ? String(profile?.programId)
-      : '',
+    profile?.programId ? String(profile.programId) : '',
   )
   const [specializationId, setSpecializationId] = useState(() =>
     profile?.specializationId ? String(profile.specializationId) : '',
@@ -117,17 +121,25 @@ export function CourseProfilePanel({
 
   const values: CourseProfileValues = {
     catalogId: catalogId ? Number(catalogId) : null,
-    programId: selectedProgram ? Number(selectedProgram.program.id) : null,
+    programId: programId ? Number(programId) : null,
     specializationId: specializationOptions.some(
       (item) => item.value === specializationId,
     )
       ? Number(specializationId)
-      : null,
+      : specializationId &&
+          catalogId === String(profile?.catalogId) &&
+          programId === String(profile?.programId)
+        ? Number(specializationId)
+        : null,
     languageId: selectedProgram?.languages.some(
       (item) => item.id === languageId,
     )
       ? Number(languageId)
-      : null,
+      : languageId &&
+          catalogId === String(profile?.catalogId) &&
+          programId === String(profile?.programId)
+        ? Number(languageId)
+        : null,
     entryYear: entryYear ? Number(entryYear) : null,
   }
   const hasChanges =
@@ -144,6 +156,8 @@ export function CourseProfilePanel({
       parsedEntryYear >= 1900 &&
       parsedEntryYear <= 9999)
 
+  const unavailableProgram = Boolean(programId && !selectedProgram)
+
   useEffect(() => {
     onDirtyChange?.(hasChanges)
   }, [hasChanges, onDirtyChange])
@@ -151,8 +165,18 @@ export function CourseProfilePanel({
     onSavingChange?.(saving)
   }, [saving, onSavingChange])
 
+  useEffect(() => {
+    onValidityChange?.(entryYearValid && !unavailableProgram)
+  }, [entryYearValid, unavailableProgram, onValidityChange])
+
   const save = async () => {
-    if ((!hasChanges && !allowUnchanged) || !entryYearValid) return
+    if (
+      saving ||
+      (!hasChanges && !allowUnchanged) ||
+      !entryYearValid ||
+      unavailableProgram
+    )
+      return
     setSaving(true)
     setSaveError(false)
     try {
@@ -166,14 +190,18 @@ export function CourseProfilePanel({
 
   return (
     <form
+      id={formId}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <div className="grid grid-cols-2 gap-4">
+      <fieldset
+        disabled={saving}
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+      >
         <Field>
-          <FieldLabel>Catálogo</FieldLabel>
+          <FieldLabel>{catalogLabel}</FieldLabel>
           <AutocompleteSelect
             fitContainer
             listPlacement="overlay"
@@ -216,16 +244,16 @@ export function CourseProfilePanel({
               : undefined}
           </FieldError>
         </Field>
-        <Field className="col-span-2">
-          <FieldLabel>Programa</FieldLabel>
+        <Field className="sm:col-span-2">
+          <FieldLabel>{programLabel}</FieldLabel>
           <AutocompleteSelect
             fitContainer
             listPlacement="overlay"
-            ariaLabel="Programa"
+            ariaLabel={programLabel}
             value={programId}
             options={programOptions}
             disabled={!catalogId}
-            placeholder="Escolha o programa"
+            placeholder={`Escolha o ${programLabel.toLowerCase()}`}
             onValueChange={(value) => {
               setSaveError(false)
               setProgramId(value)
@@ -235,7 +263,7 @@ export function CourseProfilePanel({
           />
         </Field>
         {specializationOptions.length ? (
-          <Field className="col-span-2">
+          <Field className="sm:col-span-2">
             <FieldLabel>Modalidade</FieldLabel>
             <AutocompleteSelect
               fitContainer
@@ -250,7 +278,7 @@ export function CourseProfilePanel({
           </Field>
         ) : null}
         {selectedProgram?.languages.length ? (
-          <Field className="col-span-2">
+          <Field className="sm:col-span-2">
             <FieldLabel>Língua</FieldLabel>
             <AutocompleteSelect
               fitContainer
@@ -267,27 +295,39 @@ export function CourseProfilePanel({
             />
           </Field>
         ) : null}
-      </div>
+      </fieldset>
+      {unavailableProgram && (
+        <InlineMessage className="mt-3">
+          O curso salvo não está disponível neste catálogo. Seus dados foram
+          preservados. Revise a seleção para salvar alterações ou continue
+          depois.
+        </InlineMessage>
+      )}
       {saveError && (
         <InlineMessage className="mt-3" variant="error">
           Não foi possível salvar as informações do curso.
         </InlineMessage>
       )}
-      <div className="sticky bottom-0 z-10 mt-6 flex justify-end gap-2 border-t border-border bg-card py-4">
-        {onCancel && (
-          <Button variant="outline" disabled={saving} onClick={onCancel}>
-            Cancelar
+      {!hideActions && (
+        <div className="sticky bottom-0 z-10 mt-6 flex justify-end gap-2 border-t border-border bg-card py-4">
+          {onCancel && (
+            <Button variant="outline" disabled={saving} onClick={onCancel}>
+              Cancelar
+            </Button>
+          )}
+          <Button
+            disabled={
+              (!hasChanges && !allowUnchanged) ||
+              !entryYearValid ||
+              unavailableProgram ||
+              saving
+            }
+            type="submit"
+          >
+            {saving ? 'Salvando…' : saveLabel}
           </Button>
-        )}
-        <Button
-          disabled={
-            (!hasChanges && !allowUnchanged) || !entryYearValid || saving
-          }
-          type="submit"
-        >
-          {saving ? 'Salvando…' : saveLabel}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   )
 }

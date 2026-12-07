@@ -130,3 +130,40 @@ describe('CourseProfilePanel', () => {
     ).toBe(false)
   })
 })
+
+it('preserves unavailable saved references instead of silently clearing them', async () => {
+  const onSave = vi.fn()
+  const onDirtyChange = vi.fn()
+  const onValidityChange = vi.fn()
+  render(
+    <CourseProfilePanel
+      profile={{
+        id: 1,
+        name: 'Estudante',
+        catalogId: 10,
+        programId: 20,
+        specializationId: 30,
+        languageId: 40,
+        entryYear: 2024,
+      }}
+      catalogPrograms={[]}
+      onSave={onSave}
+      onDirtyChange={onDirtyChange}
+      onValidityChange={onValidityChange}
+      allowUnchanged
+    />,
+  )
+  await screen.findByText(/O curso salvo não está disponível neste catálogo/)
+  expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  expect(onValidityChange).toHaveBeenLastCalledWith(false)
+  const save = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Salvar alterações',
+  })
+  expect(save.disabled).toBe(true)
+  fireEvent.change(
+    screen.getByRole('spinbutton', { name: 'Ano de ingresso' }),
+    { target: { value: '2025' } },
+  )
+  fireEvent.click(save)
+  expect(onSave).not.toHaveBeenCalled()
+})

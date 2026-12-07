@@ -14,8 +14,10 @@ export function HistoryImportPanel({
   onDirtyChange,
   onSavingChange,
   onSummary,
+  showIntroduction = true,
 }: {
   userId: number
+  showIntroduction?: boolean
   onDirtyChange?: (dirty: boolean) => void
   onSavingChange?: (saving: boolean) => void
   onSummary?: (summary: StudentHistoryImportSummary) => void
@@ -42,10 +44,46 @@ export function HistoryImportPanel({
   }, [busy, lambdaBusy, onSavingChange])
   return (
     <div className="space-y-4">
-      <p>
-        Importe suas disciplinas e resultados. Você pode fazer isso mesmo sem
-        configurar um vínculo acadêmico.
-      </p>
+      {showIntroduction && (
+        <p>
+          As disciplinas e seus resultados ajudam a consultar o progresso no
+          curso e a considerar aprovações no planejamento. Não é necessário
+          configurar um vínculo acadêmico para importar.
+        </p>
+      )}
+      {attempts.isPending && (
+        <p role="status">Consultando seu histórico salvo…</p>
+      )}
+      {attempts.isSuccess && (
+        <p className="text-sm text-muted-foreground">
+          {attempts.data.length > 0
+            ? `Você já tem ${attempts.data.length} ${attempts.data.length === 1 ? 'registro salvo' : 'registros salvos'}. Uma nova importação permite comparar e atualizar os dados.`
+            : 'Você ainda não tem registros acadêmicos salvos.'}
+        </p>
+      )}
+      <details className="rounded-md border border-border p-3">
+        <summary className="min-h-8 cursor-pointer font-semibold">
+          Como preparar o PDF da DAC
+        </summary>
+        <div className="mt-2 space-y-2 text-sm">
+          <p>
+            No e-DAC, acesse Documentos → Histórico Escolar. Prefira o histórico
+            analítico, com todas as disciplinas e resultados.
+          </p>
+          <p>
+            O PDF é lido no navegador. Antes de salvar, você revisa os registros
+            e escolhe o que importar; divergências exigem confirmação.
+          </p>
+          <a
+            className="pomi-focus text-primary underline"
+            href="https://www.dac.unicamp.br/portal/servicos/servicos-oferecidos/documentos-academicos"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Orientações da DAC sobre o histórico escolar
+          </a>
+        </div>
+      </details>
       {attempts.isError && (
         <div role="alert">
           <p>

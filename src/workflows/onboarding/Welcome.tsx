@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
-import type { StudentHistoryImportSummary } from '@/academic-record/data/studentApi'
-import { welcomeReturnTo } from '@/workflows/onboarding/welcomeNavigation'
-import {
-  AcademicWelcomeStep,
-  PrivacyWelcomeStep,
-  PublicWelcomeStep,
-  useWelcomeProfile,
-} from '@/workflows/onboarding/WelcomeSteps'
+import { Check, Minus } from 'lucide-react'
+import { welcomeReturnTo } from './welcomeNavigation'
+import { AcademicWelcomeStep, ProfileWelcomeStep } from './WelcomeSteps'
 import { useCurrentUser } from '@/features/identity/index'
 import { HistoryImportPanel } from '@/academic-record/components/HistoryImportPanel'
 import { pomiSdk } from '@/api/client'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Brand } from '@/components/Brand'
-import { ActionBar } from '@/components/patterns/ActionBar'
 import { Section, SectionTitle } from '@/components/patterns/Section'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { ThemeMenu } from '@/components/ThemeMenu'
@@ -25,14 +19,30 @@ import {
   PageContainer,
   PageHeader,
 } from '@/components/PageLayout'
+import { WelcomeSemesterPlanning } from '@/features/semester-planner'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 const steps = [
-  'Vida acadêmica',
-  'Histórico',
-  'Perfil público',
-  'Privacidade',
-  'Conclusão',
+  {
+    name: 'Sua graduação',
+    benefit:
+      'Seu curso ajuda a personalizar o planejamento e a acompanhar os requisitos do currículo.',
+  },
+  {
+    name: 'Seu histórico',
+    benefit:
+      'Traga as disciplinas que você já cursou para consultar seu progresso e orientar os próximos planejamentos.',
+  },
+  {
+    name: 'Perfil e privacidade',
+    benefit:
+      'Escolha como se apresentar e com quem compartilhar suas informações. Preencher seu perfil não ativa o compartilhamento.',
+  },
+  {
+    name: 'Tudo pronto',
+    benefit:
+      'Você já pode começar. Suas informações podem ser complementadas depois em Minha conta e Situação do curso.',
+  },
 ]
 
 export function WelcomePage() {
@@ -94,11 +104,11 @@ function WelcomeFlow({ userId }: { userId: number }) {
   const client = useQueryClient()
   const [step, setStep] = useState(0)
   const [visited, setVisited] = useState([0])
+  const [completed, setCompleted] = useState<Array<number>>([])
+  const [skipped, setSkipped] = useState<Array<number>>([])
   const [dirty, setDirty] = useState<Record<number, boolean>>({})
   const [busy, setBusy] = useState<Record<number, boolean>>({})
-  const [importSummary, setImportSummary] =
-    useState<StudentHistoryImportSummary>()
-  const [skipped, setSkipped] = useState<Array<number>>([])
+  const [ready, setReady] = useState<Record<number, boolean>>({ 1: true })
   const leaving = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const anyDirty = Object.values(dirty).some(Boolean)
@@ -108,12 +118,12 @@ function WelcomeFlow({ userId }: { userId: number }) {
     window.location.origin,
   )
   const finish = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (destination: string) => {
       await pomiSdk.app.currentUser.completeWelcome(userId, {
         getAccessToken: auth.getAccessToken,
       })
       leaving.current = true
-      window.location.assign(returnTo)
+      window.location.assign(destination)
       void client.invalidateQueries({
         queryKey: privateQueryKeys.currentUser(
           auth.sessionSubject ?? 'unknown-session',
@@ -140,7 +150,6 @@ function WelcomeFlow({ userId }: { userId: number }) {
       previous.includes(value) ? previous : [...previous, value],
     )
   }
-  const next = () => changeStep(Math.min(step + 1, 4))
   const updateDirty = useCallback(
     (index: number, value: boolean) =>
       setDirty((previous) =>
@@ -155,6 +164,13 @@ function WelcomeFlow({ userId }: { userId: number }) {
       ),
     [],
   )
+  const updateReady = useCallback(
+    (index: number, value: boolean) =>
+      setReady((previous) =>
+        previous[index] === value ? previous : { ...previous, [index]: value },
+      ),
+    [],
+  )
   const dirty0 = useCallback(
     (value: boolean) => updateDirty(0, value),
     [updateDirty],
@@ -165,10 +181,6 @@ function WelcomeFlow({ userId }: { userId: number }) {
   )
   const dirty2 = useCallback(
     (value: boolean) => updateDirty(2, value),
-    [updateDirty],
-  )
-  const dirty3 = useCallback(
-    (value: boolean) => updateDirty(3, value),
     [updateDirty],
   )
   const busy0 = useCallback(
@@ -187,35 +199,50 @@ function WelcomeFlow({ userId }: { userId: number }) {
     (value: boolean) => updateBusy(3, value),
     [updateBusy],
   )
+  const ready0 = useCallback(
+    (value: boolean) => updateReady(0, value),
+    [updateReady],
+  )
+  const ready2 = useCallback(
+    (value: boolean) => updateReady(2, value),
+    [updateReady],
+  )
   const complete = (index: number) => {
     updateDirty(index, false)
-    setSkipped((previous) => previous.filter((value) => value !== index))
-    next()
-  }
-  const finishFlow = () => {
-    if (
-      !anyBusy &&
-      (!anyDirty ||
-        window.confirm(
-          'Descartar alterações não salvas e encerrar a configuração? Os dados já salvos serão mantidos.',
-        ))
+    setCompleted((previous) =>
+      previous.includes(index) ? previous : [...previous, index],
     )
-      finish.mutate()
+    setSkipped((previous) => previous.filter((value) => value !== index))
+    changeStep(Math.min(index + 1, 3))
   }
+  const mayLeave = () =>
+    !anyBusy &&
+    !finish.isPending &&
+    (!anyDirty ||
+      window.confirm(
+        'Descartar alterações não salvas e encerrar a configuração? Os dados já salvos serão mantidos.',
+      ))
+  const finishFlow = () => {
+    if (mayLeave()) finish.mutate(returnTo)
+  }
+  const locked = anyBusy || finish.isPending
+  const formId = `welcome-form-${step}`
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <PageContainer className="py-5 sm:py-5">
-        <header className="flex items-center justify-between gap-3 border-b border-border pb-5">
+      <PageContainer className="max-w-3xl py-5 sm:py-5">
+        <header className="flex items-center justify-between gap-2 border-b border-border pb-4">
           <Brand surface="page" />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <ThemeMenu surface="page" />
             <Button
               variant="ghost"
-              disabled={anyBusy || finish.isPending}
+              disabled={locked}
               onClick={() => {
                 if (
                   !anyDirty ||
-                  window.confirm('Sair e descartar alterações não salvas?')
+                  window.confirm(
+                    'Sair e descartar alterações não salvas? Os dados já salvos serão mantidos.',
+                  )
                 ) {
                   leaving.current = true
                   void auth.logout()
@@ -228,203 +255,210 @@ function WelcomeFlow({ userId }: { userId: number }) {
         </header>
       </PageContainer>
       <main>
-        <PageContainer className="space-y-6 pt-0 sm:pt-0">
+        <PageContainer className="max-w-3xl space-y-5 pt-0 sm:pt-0">
           <PageHeader
+            compact
             title="Boas-vindas ao POMI"
-            description="Prepare sua conta no seu ritmo. Todas as etapas são opcionais e podem ser configuradas depois."
+            description="Personalize sua experiência acadêmica. Todas as etapas são opcionais."
           />
-          <ol
-            aria-label="Etapas da configuração"
-            className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5"
-          >
-            {steps.map((label, index) => (
-              <li
-                key={label}
-                aria-current={index === step ? 'step' : undefined}
-                className={
-                  index === step
-                    ? 'border-b-4 border-primary py-2 font-bold'
-                    : 'border-b border-border py-2 text-muted-foreground'
-                }
-              >
-                {index + 1}. {label}
-              </li>
-            ))}
-          </ol>
-          <Section
-            aria-labelledby="welcome-step-title"
-            variant="bordered"
-            className="space-y-5 sm:p-6"
-          >
-            <SectionTitle
-              ref={heading}
-              tabIndex={-1}
-              id="welcome-step-title"
-              className="outline-none"
+          <nav aria-label="Progresso das boas-vindas">
+            <p className="mb-2 text-sm font-semibold sm:hidden">
+              Etapa {step + 1} de {steps.length} · {steps[step].name}
+            </p>
+            <ol
+              className="grid grid-cols-4 gap-2"
+              aria-label="Etapas da configuração"
             >
-              {steps[step]}
-            </SectionTitle>
+              {steps.map((item, index) => {
+                const status =
+                  index === step
+                    ? 'Atual'
+                    : skipped.includes(index)
+                      ? 'Pulada'
+                      : completed.includes(index)
+                        ? 'Concluída'
+                        : 'Pendente'
+                return (
+                  <li
+                    key={item.name}
+                    aria-current={index === step ? 'step' : undefined}
+                    className={`min-w-0 border-b-2 pb-3 text-sm ${index === step ? 'border-primary font-bold' : 'border-border text-muted-foreground'}`}
+                  >
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden="true">
+                        {status === 'Concluída' ? (
+                          <Check className="size-4" />
+                        ) : status === 'Pulada' ? (
+                          <Minus className="size-4" />
+                        ) : (
+                          index + 1
+                        )}
+                      </span>
+                      <span className="hidden sm:inline">{item.name}</span>
+                      <span className="sr-only sm:hidden">{item.name}</span>
+                    </span>
+                    <span className="mt-1 block text-xs">{status}</span>
+                  </li>
+                )
+              })}
+            </ol>
+          </nav>
+          <Section
+            variant="bordered"
+            className="space-y-5 p-4 sm:p-6"
+            aria-labelledby="welcome-step-title"
+          >
+            <header className="space-y-2">
+              <SectionTitle
+                ref={heading}
+                tabIndex={-1}
+                id="welcome-step-title"
+                className="outline-none"
+              >
+                {steps[step].name}
+              </SectionTitle>
+              <p className="text-sm text-muted-foreground">
+                {steps[step].benefit}
+              </p>
+            </header>
             <div hidden={step !== 0}>
               <AcademicWelcomeStep
                 userId={userId}
+                formId="welcome-form-0"
                 onContinue={() => complete(0)}
                 onDirtyChange={dirty0}
                 onSavingChange={busy0}
+                onReadyChange={ready0}
               />
             </div>
             {visited.includes(1) && (
               <div hidden={step !== 1}>
                 <HistoryImportPanel
+                  showIntroduction={false}
                   userId={userId}
                   onDirtyChange={dirty1}
                   onSavingChange={busy1}
-                  onSummary={setImportSummary}
                 />
-                {importSummary && (
-                  <Button className="mt-4" onClick={() => complete(1)}>
-                    Continuar
-                  </Button>
-                )}
               </div>
             )}
             {visited.includes(2) && (
               <div hidden={step !== 2}>
-                <PublicWelcomeStep
+                <ProfileWelcomeStep
                   userId={userId}
+                  formId="welcome-form-2"
                   onContinue={() => complete(2)}
                   onDirtyChange={dirty2}
                   onSavingChange={busy2}
+                  onReadyChange={ready2}
                 />
               </div>
             )}
             {visited.includes(3) && (
-              <div hidden={step !== 3}>
-                <PrivacyWelcomeStep
-                  userId={userId}
-                  onContinue={() => complete(3)}
-                  onDirtyChange={dirty3}
+              <div hidden={step !== 3} className="space-y-5">
+                <WelcomeSemesterPlanning
+                  onBeforeCreate={mayLeave}
                   onSavingChange={busy3}
+                  onCreated={async (id) => {
+                    await finish.mutateAsync(`/planejamentos-de-semestre/${id}`)
+                  }}
                 />
               </div>
             )}
-            {step === 4 && (
-              <>
-                <WelcomeSummary
-                  userId={userId}
-                  importSummary={importSummary}
-                  skipped={skipped}
-                />
-                <Button
-                  disabled={anyBusy || finish.isPending}
-                  onClick={finishFlow}
-                >
-                  {finish.isPending ? 'Concluindo…' : 'Começar a usar o POMI'}
-                </Button>
-              </>
-            )}
             {finish.isError && (
               <InlineMessage variant="error">
-                Não foi possível concluir as boas-vindas. Tente novamente.
+                Não foi possível concluir as boas-vindas. Seus dados salvos
+                foram mantidos; tente novamente.
               </InlineMessage>
             )}
+            <footer className="space-y-3 border-t border-border pt-4">
+              {step < 3 ? (
+                <>
+                  {dirty[step] && (
+                    <p className="text-xs text-muted-foreground">
+                      Você tem alterações não salvas. Ao voltar ou pular, elas
+                      ficam disponíveis nesta sessão até você encerrar as
+                      boas-vindas.
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={step === 0 || locked}
+                      onClick={() => changeStep(step - 1)}
+                    >
+                      Voltar
+                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="ghost"
+                        disabled={locked}
+                        onClick={() => {
+                          setSkipped((previous) =>
+                            previous.includes(step)
+                              ? previous
+                              : [...previous, step],
+                          )
+                          setCompleted((previous) =>
+                            previous.filter((index) => index !== step),
+                          )
+                          changeStep(step + 1)
+                        }}
+                      >
+                        Pular etapa
+                      </Button>
+                      <Button
+                        type="submit"
+                        form={formId}
+                        disabled={
+                          locked || !ready[step] || (step === 1 && dirty[1])
+                        }
+                        onClick={() => {
+                          if (!document.getElementById(formId)) complete(step)
+                        }}
+                      >
+                        {locked
+                          ? 'Aguarde…'
+                          : dirty[step]
+                            ? 'Salvar e continuar'
+                            : 'Continuar'}
+                      </Button>
+                    </div>
+                  </div>
+                  <Button
+                    className="h-auto min-h-11 w-full whitespace-normal"
+                    variant="ghost"
+                    disabled={locked}
+                    onClick={finishFlow}
+                  >
+                    Configurar depois e acessar o POMI
+                  </Button>
+                </>
+              ) : (
+                <div className="flex flex-wrap justify-between gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => changeStep(2)}
+                  >
+                    Voltar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={locked}
+                    onClick={finishFlow}
+                  >
+                    {finish.isPending
+                      ? 'Concluindo…'
+                      : returnTo !== '/'
+                        ? 'Continuar para onde você estava'
+                        : 'Explorar o POMI'}
+                  </Button>
+                </div>
+              )}
+            </footer>
           </Section>
-          <ActionBar align="start">
-            <Button
-              variant="outline"
-              disabled={step === 0 || anyBusy || finish.isPending}
-              onClick={() => changeStep(step - 1)}
-            >
-              Voltar
-            </Button>
-            {step < 4 && (
-              <Button
-                variant="outline"
-                disabled={anyBusy || finish.isPending}
-                onClick={() => {
-                  setSkipped((previous) =>
-                    previous.includes(step) ? previous : [...previous, step],
-                  )
-                  next()
-                }}
-              >
-                Pular esta etapa
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              disabled={anyBusy || finish.isPending}
-              onClick={finishFlow}
-            >
-              Configurar depois
-            </Button>
-          </ActionBar>
         </PageContainer>
       </main>
-    </div>
-  )
-}
-
-function WelcomeSummary({
-  userId,
-  importSummary,
-  skipped,
-}: {
-  userId: number
-  importSummary?: StudentHistoryImportSummary
-  skipped: Array<number>
-}) {
-  const current = useCurrentUser()
-  const profile = useWelcomeProfile(userId)
-  return (
-    <div className="space-y-3">
-      <p>
-        Confira os dados salvos. Você pode voltar para revisar ou ajustar tudo
-        depois em Minha conta.
-      </p>
-      <ul className="space-y-2">
-        <li>
-          Vínculo acadêmico:{' '}
-          {current.data?.studentId ? 'configurado' : 'sem vínculo'}.
-        </li>
-        <li>
-          Histórico nesta sessão:{' '}
-          {importSummary
-            ? `${importSummary.created} registros criados e ${importSummary.updated} atualizados`
-            : 'nenhuma importação realizada'}
-          .
-        </li>
-        <li>
-          Nome de exibição:{' '}
-          {profile.data?.displayName ?? 'não foi possível consultar'}.
-        </li>
-        <li>
-          Perfil público:{' '}
-          {profile.data
-            ? profile.data.enabled
-              ? 'ativado'
-              : 'desativado'
-            : 'não foi possível consultar'}
-          .
-        </li>
-        <li>
-          Disciplinas:{' '}
-          {profile.data
-            ? {
-                PRIVATE: 'somente você',
-                FRIENDS: 'amigos',
-                PUBLIC: 'usuários autenticados',
-              }[profile.data.currentCoursesVisibility]
-            : 'não foi possível consultar'}
-          .
-        </li>
-      </ul>
-      {skipped.length > 0 && (
-        <p>
-          Etapas puladas nesta sessão:{' '}
-          {skipped.map((index) => steps[index]).join(', ')}. Dados anteriores
-          foram preservados.
-        </p>
-      )}
     </div>
   )
 }
