@@ -29,7 +29,7 @@ import { pomiSdk } from '@/api/client'
 export type StudentProfile = Pick<
   GeneratedStudent,
   | 'id'
-  | 'name'
+  | 'ra'
   | 'catalogId'
   | 'programId'
   | 'specializationId'

@@ -446,7 +446,7 @@ export function CourseSituationPage({
         title="Situação do curso"
         description={
           profileQuery.data
-            ? `${profileQuery.data.name} · acompanhe suas disciplinas e seu histórico acadêmico.`
+            ? 'Acompanhe suas disciplinas e seu histórico acadêmico.'
             : undefined
         }
         actions={

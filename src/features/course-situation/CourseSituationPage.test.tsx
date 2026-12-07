@@ -49,7 +49,16 @@ vi.mock('@/features/student/hooks/useStudentAcademicProfile', () => ({
     profileQuery: {
       isLoading: false,
       isPending: academicState.studentId === null,
-      data: academicState.studentId ? { name: 'Estudante' } : undefined,
+      data: academicState.studentId
+        ? {
+            ra: null,
+            catalogId: null,
+            programId: null,
+            specializationId: null,
+            entryYear: null,
+            languageId: null,
+          }
+        : undefined,
     },
   }),
 }))

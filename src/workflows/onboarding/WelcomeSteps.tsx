@@ -49,14 +49,9 @@ export function AcademicWelcomeStep({
   const current = useCurrentUser()
   const client = useQueryClient()
   const studentId = current.data?.studentId
-  const admin = current.data?.roles.includes('ADMIN')
   const dacRa = /^([a-z])(\d{6})@dac\.unicamp\.br$/i.exec(
     String(auth.profile?.email ?? ''),
   )?.[2]
-  const eligible = !!dacRa && (admin || current.data?.roles.includes('STUDENT'))
-  const ra = dacRa ?? ''
-  const [name, setName] = useState('')
-  const [identityDirty, setIdentityDirty] = useState(false)
   const [courseDirty, setCourseDirty] = useState(false)
   const [courseValid, setCourseValid] = useState(true)
   const [error, setError] = useState('')
@@ -77,41 +72,26 @@ export function AcademicWelcomeStep({
       if (!result.ok) throw new Error('Catálogo indisponível.')
       return result.value
     },
-    enabled: !!eligible || typeof studentId === 'number',
+    enabled: true,
     staleTime: Infinity,
   })
   useEffect(() => {
-    onDirtyChange(identityDirty || courseDirty)
-  }, [identityDirty, courseDirty, onDirtyChange])
+    onDirtyChange(courseDirty)
+  }, [courseDirty, onDirtyChange])
   useEffect(() => {
     onSavingChange(saving)
   }, [saving, onSavingChange])
   useEffect(() => {
     onReadyChange(
-      (!studentId && !eligible) ||
-        (catalog.isSuccess &&
-          (!studentId || profile.isSuccess) &&
-          courseValid &&
-          Boolean(studentId || (/^\d{6}$/.test(ra) && name.trim()))),
+      catalog.isSuccess && (!studentId || profile.isSuccess) && courseValid,
     )
   }, [
     studentId,
-    eligible,
     catalog.isSuccess,
     profile.isSuccess,
     courseValid,
-    ra,
-    name,
     onReadyChange,
   ])
-  if (!studentId && !eligible)
-    return (
-      <p>
-        Não foi possível obter um RA autorizado para esta conta. O RA é
-        identificado pelo e-mail DAC e não pode ser preenchido aqui. Você pode
-        pular esta etapa e importar seu histórico sem esse vínculo.
-      </p>
-    )
   if (catalog.isError || profile.isError)
     return (
       <div role="alert">
@@ -140,30 +120,6 @@ export function AcademicWelcomeStep({
             {profile.data?.ra ?? dacRa ?? 'Não informado'}
           </dd>
         </dl>
-        {!studentId ? (
-          <Field>
-            <FieldLabel htmlFor="welcome-academic-name">
-              Nome acadêmico
-            </FieldLabel>
-            <Input
-              id="welcome-academic-name"
-              form={formId}
-              disabled={saving}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value)
-                setIdentityDirty(true)
-              }}
-            />
-          </Field>
-        ) : (
-          <dl className="text-sm">
-            <dt className="text-muted-foreground">Nome acadêmico</dt>
-            <dd className="font-semibold">
-              {profile.data?.name ?? 'Não informado'}
-            </dd>
-          </dl>
-        )}
       </fieldset>
       {error && <InlineMessage variant="error">{error}</InlineMessage>}
       <CourseProfilePanel
@@ -187,29 +143,20 @@ export function AcademicWelcomeStep({
             if (studentId && courseDirty)
               await patchStudentProfile(userId, values, auth.getAccessToken)
             else if (!studentId) {
-              if (!/^\d{6}$/.test(ra) || !name.trim())
-                throw new Error(
-                  'Informe um RA de seis dígitos e seu nome acadêmico.',
-                )
-              await createStudentProfile(
-                userId,
-                { ...values, ra, name: name.trim() },
-                auth.getAccessToken,
-              )
+              await createStudentProfile(userId, values, auth.getAccessToken)
             }
           } catch (cause) {
             const message =
               isApiError(cause) && cause.status === 403
-                ? 'Esta conta não tem autorização para criar o vínculo com esse RA.'
+                ? 'Esta conta não tem autorização para criar o vínculo acadêmico.'
                 : isApiError(cause) && cause.status === 409
                   ? 'Este RA já está vinculado ou a conta já possui um vínculo. Confira os dados e tente novamente.'
                   : cause instanceof Error
                     ? cause.message
-                    : 'Não foi possível salvar o vínculo. Verifique o RA, a disponibilidade do vínculo e a autorização da conta.'
+                    : 'Não foi possível salvar o vínculo acadêmico. Verifique a disponibilidade do vínculo e a autorização da conta.'
             setError(message)
             throw cause
           }
-          setIdentityDirty(false)
           setCourseDirty(false)
           onDirtyChange(false)
           onContinue()

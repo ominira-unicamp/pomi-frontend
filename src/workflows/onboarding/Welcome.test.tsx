@@ -83,7 +83,6 @@ vi.mock('@/api/client', () => ({
         get: () =>
           Promise.resolve({
             id: 5,
-            name: 'Aluno',
             programId: null,
             catalogId: null,
             entryYear: null,
@@ -154,10 +153,10 @@ beforeEach(() => {
   mocks.completeWelcome.mockRejectedValue(new Error('offline'))
   mocks.create.mockResolvedValue({ id: 5 })
 })
-it('starts with academic life and keeps history available without a Student', async () => {
+it('allows an account without a DAC email or Student role to continue academic setup', async () => {
   show()
   expect(screen.getByRole('heading', { name: 'Sua graduação' })).toBeTruthy()
-  expect(screen.getByText(/Não foi possível obter um RA autorizado/)).toBeTruthy()
+  await screen.findByText('Não informado')
   skip()
   expect(screen.getByRole('heading', { name: 'Seu histórico' })).toBeTruthy()
   await waitFor(() =>
@@ -236,18 +235,18 @@ it('saves privacy only after confirmation', async () => {
     expect.objectContaining({ getAccessToken: expect.any(Function) }),
   )
 })
-it('creates a Student for an eligible DAC account instead of patching', async () => {
+it('creates a Student for an account without sending RA or academic name', async () => {
   mocks.email = 'a123456@dac.unicamp.br'
-  mocks.current.data.roles = ['STUDENT']
   show()
-  fireEvent.change(await screen.findByLabelText('Nome acadêmico'), {
-    target: { value: 'Aluno DAC' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
+  await screen.findByText('123456')
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await screen.findByRole('heading', { name: 'Seu histórico' })
   expect(mocks.create).toHaveBeenCalledWith(
     1,
-    expect.objectContaining({ ra: '123456', name: 'Aluno DAC' }),
+    expect.not.objectContaining({
+      ra: expect.anything(),
+      name: expect.anything(),
+    }),
     expect.any(Object),
   )
   expect(mocks.updateStudent).not.toHaveBeenCalled()
@@ -269,20 +268,17 @@ it('patches an existing academic profile', async () => {
 })
 it('keeps academic values and allows retry after rejection', async () => {
   mocks.email = 'a123456@dac.unicamp.br'
-  mocks.current.data.roles = ['STUDENT']
-  mocks.create.mockRejectedValueOnce(new Error('RA já vinculado'))
+  mocks.create.mockRejectedValueOnce(new Error('Vínculo já existente'))
   show()
-  fireEvent.change(await screen.findByLabelText('Nome acadêmico'), {
-    target: { value: 'Aluno' },
+  const continueButton = await screen.findByRole('button', {
+    name: 'Continuar',
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
-  await screen.findByText('RA já vinculado')
-  expect(screen.getByLabelText<HTMLInputElement>('Nome acadêmico').value).toBe(
-    'Aluno',
+  await waitFor(() =>
+    expect(continueButton.hasAttribute('disabled')).toBe(false),
   )
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Salvar e continuar' }),
-  )
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await screen.findByText('Vínculo já existente')
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }))
   await screen.findByRole('heading', { name: 'Seu histórico' })
 })
 it('only completes explicitly and allows retry after failure', async () => {
@@ -433,10 +429,16 @@ it('keeps the saved photo after skipping unsaved identity and privacy changes', 
 })
 it('distinguishes skipped and completed steps from pending steps', async () => {
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }))
-  expect(screen.getByText('Concluída')).toBeTruthy()
+  const continueButton = await screen.findByRole('button', {
+    name: 'Continuar',
+  })
+  await waitFor(() =>
+    expect(continueButton.hasAttribute('disabled')).toBe(false),
+  )
+  fireEvent.click(continueButton)
+  await screen.findByText('Concluída')
   skip()
-  expect(screen.getByText('Pulada')).toBeTruthy()
+  await screen.findByText('Pulada')
   expect(screen.getByText('Pendente')).toBeTruthy()
 })
 it('explains the combined effect of hidden profile and shared schedule preferences', async () => {
@@ -451,7 +453,7 @@ it('explains the combined effect of hidden profile and shared schedule preferenc
   expect(mocks.updateProfile).not.toHaveBeenCalled()
 })
 
-it('shows a fixed RA for administrators and explains the catalog dependency', async () => {
+it('shows the DAC-derived RA for administrators and allows profile creation', async () => {
   mocks.email = 'a123456@dac.unicamp.br'
   mocks.current.data.roles = ['ADMIN']
   show()
@@ -464,35 +466,48 @@ it('shows a fixed RA for administrators and explains the catalog dependency', as
   expect(course.disabled).toBe(true)
   expect(course.placeholder).toBe('Selecione um catálogo primeiro')
   expect(course.getAttribute('aria-describedby')).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('Nome acadêmico'), {
-    target: { value: 'Administrador DAC' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
+  const continueButton = screen.getByRole('button', { name: 'Continuar' })
+  await waitFor(() =>
+    expect(continueButton.hasAttribute('disabled')).toBe(false),
+  )
+  fireEvent.click(continueButton)
   await screen.findByRole('heading', { name: 'Seu histórico' })
   expect(mocks.create).toHaveBeenCalledWith(
     1,
-    expect.objectContaining({ ra: '123456', name: 'Administrador DAC' }),
+    expect.not.objectContaining({
+      ra: expect.anything(),
+      name: expect.anything(),
+    }),
     expect.any(Object),
   )
   expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy()
 })
 
-it('lets an administrator without a DAC RA skip academic setup without creating a profile', async () => {
+it('lets an administrator without DAC email create a Student with no RA', async () => {
   mocks.current.data.roles = ['ADMIN']
   show()
-  await screen.findByText(/Não foi possível obter um RA autorizado/)
-  expect(screen.queryByLabelText('Nome acadêmico')).toBeNull()
-  skip()
+  await screen.findByText('Não informado')
+  const continueButton = screen.getByRole('button', { name: 'Continuar' })
+  await waitFor(() =>
+    expect(continueButton.hasAttribute('disabled')).toBe(false),
+  )
+  fireEvent.click(continueButton)
   await screen.findByRole('heading', { name: 'Seu histórico' })
-  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.create).toHaveBeenCalledWith(
+    1,
+    expect.not.objectContaining({
+      ra: expect.anything(),
+      name: expect.anything(),
+    }),
+    expect.any(Object),
+  )
 })
 
 it('shows existing academic identity without making it editable', async () => {
   mocks.current.data.studentId = 5
   mocks.current.data.roles = ['ADMIN']
   show()
-  await screen.findByText('Aluno')
-  expect(screen.queryByRole('textbox', { name: 'Nome acadêmico' })).toBeNull()
+  await screen.findByText('Não informado')
   expect(screen.queryByRole('textbox', { name: 'RA' })).toBeNull()
   fireEvent.change(screen.getByLabelText('Ano de ingresso'), {
     target: { value: '2026' },

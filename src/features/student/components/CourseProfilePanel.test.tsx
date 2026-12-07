@@ -10,7 +10,7 @@ describe('CourseProfilePanel', () => {
       <CourseProfilePanel
         profile={{
           id: 1,
-          name: 'Estudante',
+          ra: null,
           catalogId: 10,
           programId: 20,
           specializationId: 30,
@@ -93,7 +93,7 @@ describe('CourseProfilePanel', () => {
         <CourseProfilePanel
           profile={{
             id: 1,
-            name: 'Estudante',
+            ra: null,
             catalogId: 2023,
             programId: 42,
             specializationId: null,
@@ -139,7 +139,7 @@ it('preserves unavailable saved references instead of silently clearing them', a
     <CourseProfilePanel
       profile={{
         id: 1,
-        name: 'Estudante',
+        ra: null,
         catalogId: 10,
         programId: 20,
         specializationId: 30,

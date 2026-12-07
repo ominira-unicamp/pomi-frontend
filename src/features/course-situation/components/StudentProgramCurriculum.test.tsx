@@ -110,7 +110,7 @@ const data: CurriculumPlannerStaticData = {
 }
 const profile: StudentProfile = {
   id: 1,
-  name: 'Estudante',
+  ra: null,
   catalogId: 1,
   programId: 42,
   specializationId: 70,
