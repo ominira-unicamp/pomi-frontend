@@ -16,7 +16,11 @@ it('keeps academic state unchanged when the server rejects the operation', async
   const confirmed = vi.fn()
   await expect(
     session.dispatch(
-      { type: 'markCourseCompleted', courseId: '101' as never },
+      {
+        type: 'markCourseCompleted',
+        courseId: '101' as never,
+        studyPeriodId: 20,
+      },
       () => Promise.reject(new Error('offline')),
       confirmed,
     ),
@@ -40,7 +44,11 @@ it('does not apply a late academic confirmation after leaving the session', asyn
   const session = createCurriculumPlanningSession(planner)
   const before = vi.fn(() => response)
   const operation = session.dispatch(
-    { type: 'markCourseCompleted', courseId: '101' as never },
+    {
+      type: 'markCourseCompleted',
+      courseId: '101' as never,
+      studyPeriodId: 20,
+    },
     before,
     vi.fn(),
   )

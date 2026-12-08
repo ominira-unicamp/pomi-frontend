@@ -5,7 +5,6 @@ import type {
 } from '@ominira/pomi-sdk/generated/data'
 import type {
   CourseAttemptClass,
-  CourseAttemptStudyPeriod,
   PendingProfessorEvaluation as GeneratedPendingProfessorEvaluation,
   ProfessorEvaluation as GeneratedProfessorEvaluation,
   ProfessorEvaluationEligibility as GeneratedProfessorEvaluationEligibility,
@@ -38,9 +37,8 @@ export type StudentProfile = Pick<
 >
 export type StudentCourseAttempt = Omit<
   GeneratedStudentCourseAttempt,
-  'studyPeriod' | 'class'
+  'class'
 > & {
-  studyPeriod: CourseAttemptStudyPeriod | null
   class: CourseAttemptClass | null
 }
 export type StudentCourseEvaluationMode = StudentCourseAttempt['evaluationMode']
@@ -52,8 +50,22 @@ type DeepReadonly<T> = T extends (...args: Array<never>) => unknown
     : T extends object
       ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
       : T
+type HistoryBody = createStudentHistoryInput['body']
+type HistorySemester = HistoryBody['semesters'][number]
+type HistoryCourse = HistorySemester['courses'][number]
 export type StudentHistoryImport = DeepReadonly<
-  createStudentHistoryInput['body']
+  Omit<HistoryBody, 'semesters'> & {
+    semesters: Array<
+      Omit<HistorySemester, 'courses'> & {
+        courses: Array<
+          Omit<HistoryCourse, 'status'> & {
+            status: HistoryCourse['status'] | 'FAILED_BY_GRADE' | 'INSUFFICIENT'
+            origin?: StudentCourseAttempt['origin']
+          }
+        >
+      }
+    >
+  }
 >
 export type StudentHistoryImportSummary =
   Readonly<GeneratedStudentHistoryImportSummary>
@@ -85,10 +97,15 @@ type ProfessorEvaluationBody = Readonly<
     'wouldTakeAgain' | 'fairness' | 'clarity' | 'difficulty'
   >
 >
-type StudentCourseAttemptBody = Readonly<
-  createStudentCourseAttemptsInput['body']
+type OccurrenceMetadata = Partial<
+  Pick<StudentCourseAttempt, 'origin' | 'isFromOtherAdmission'>
 >
-type PatchAttemptBody = Readonly<updateStudentCourseAttemptsInput['body']>
+type StudentCourseAttemptBody = Readonly<
+  createStudentCourseAttemptsInput['body'] & OccurrenceMetadata
+>
+type PatchAttemptBody = Readonly<
+  updateStudentCourseAttemptsInput['body'] & OccurrenceMetadata
+>
 
 export function getStudentAcademicProfile(
   userId: number,
@@ -268,7 +285,7 @@ export async function setCourseCompleted(
   courseId: string,
   completed: boolean,
   getAccessToken: () => Promise<string>,
-  completion?: Readonly<{ studyPeriodId?: number; grade?: number | null }>,
+  completion?: Readonly<{ studyPeriodId: number; grade?: number | null }>,
 ) {
   const attempts = await listStudentCourseAttempts(userId, getAccessToken)
   const completedAttempts = attempts.filter(
@@ -283,15 +300,15 @@ export async function setCourseCompleted(
     return
   }
   if (completedAttempts.length) return
+  if (!completion)
+    throw new Error('A study period is required to complete a course.')
   await createStudentCourseAttempt(
     userId,
     {
       courseId: Number(courseId),
-      studyPeriodId: completion?.studyPeriodId ?? null,
-      evaluationMode:
-        completion?.grade == null ? 'ATTENDANCE' : 'GRADE_AND_ATTENDANCE',
-      status: completion?.grade == null ? 'APPROVED_BY_ATTENDANCE' : 'APPROVED',
-      grade: completion?.grade ?? null,
+      studyPeriodId: completion.studyPeriodId,
+      status: completion.grade == null ? 'APPROVED_BY_ATTENDANCE' : 'APPROVED',
+      grade: completion.grade ?? null,
     },
     getAccessToken,
   )

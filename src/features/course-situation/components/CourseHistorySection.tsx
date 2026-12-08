@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Globe, Upload } from 'lucide-react'
+import { ChevronDown, Globe, Plus, Upload } from 'lucide-react'
 import { labelForStatus } from '../model/model'
 import { CourseAttemptRow } from './CourseAttemptRow'
 import type { ChangeEvent, RefObject } from 'react'
@@ -129,24 +129,29 @@ export function CourseHistorySection({
           accept="application/pdf,.pdf"
           onChange={onFileChange}
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" disabled={importing}>
-              <Upload />
-              {importing ? 'Lendo…' : 'Importar histórico'}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-              <Upload />
-              Importar PDF da DAC
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onLambdaImport}>
-              <Globe />
-              Buscar via DAC (experimental)
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={onNewAttempt}>
+            <Plus /> Adicionar tentativa ao histórico
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={importing}>
+                <Upload />
+                {importing ? 'Lendo…' : 'Importar histórico'}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                <Upload />
+                Importar PDF da DAC
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onLambdaImport}>
+                <Globe />
+                Buscar via DAC (experimental)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </SectionHeader>
       {groups.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

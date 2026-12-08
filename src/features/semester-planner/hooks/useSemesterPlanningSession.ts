@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { guideFromApi } from '@pomi/planner-domain/semester'
+import { useQueryClient } from '@tanstack/react-query'
 import { createSemesterPlanningSession } from '../application/semesterPlanningSession'
 import { patchSemesterPlanning } from '../data/semesterPlanningApi'
+import type { PersistedSemesterPlanning } from '../data/semesterPlanningApi'
+import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import type { SemesterSessionRegistry } from '../application/semesterSessionRegistry'
 import type {
   SemesterPlannerStaticData,
@@ -29,6 +32,7 @@ export function useSemesterPlanningSession({
   onConfirmed: () => void
   registry: SemesterSessionRegistry
 }) {
+  const queryClient = useQueryClient()
   const confirmedRef = useRef(onConfirmed)
   confirmedRef.current = onConfirmed
   const session = useMemo(
@@ -65,6 +69,36 @@ export function useSemesterPlanningSession({
                 planningId,
                 document,
                 getAccessToken,
+              )
+              await Promise.all([
+                queryClient.cancelQueries({
+                  queryKey: privateQueryKeys.semesterPlanning(
+                    sessionSubject,
+                    userId,
+                    String(planningId),
+                  ),
+                }),
+                queryClient.cancelQueries({
+                  queryKey: privateQueryKeys.semesterPlannings(
+                    sessionSubject,
+                    userId,
+                  ),
+                }),
+              ])
+              queryClient.setQueryData(
+                privateQueryKeys.semesterPlanning(
+                  sessionSubject,
+                  userId,
+                  String(planningId),
+                ),
+                saved,
+              )
+              queryClient.setQueryData<
+                ReadonlyArray<PersistedSemesterPlanning>
+              >(
+                privateQueryKeys.semesterPlannings(sessionSubject, userId),
+                (plans) =>
+                  plans?.map((plan) => (plan.id === saved.id ? saved : plan)),
               )
               return {
                 name: saved.name,

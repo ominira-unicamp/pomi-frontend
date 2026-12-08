@@ -4,6 +4,13 @@ import type {
   StudentHistoryImportCourse,
 } from '@/academic-record/historyImport/studentHistoryParser'
 
+export type HistoryImportChange = Readonly<{
+  field: string
+  current: string
+  incoming: string
+  effect: 'added' | 'changed' | 'removed' | 'preserved'
+}>
+
 export function historyImportPreview(
   value: StudentHistoryImport,
   attempts: ReadonlyArray<StudentCourseAttempt>,
@@ -20,26 +27,60 @@ export function historyImportPreview(
           attempt.studyPeriod?.year === semester.year &&
           attempt.studyPeriod.yearPeriod === semester.yearPeriod,
       )
-      const same =
-        existing.length === 1 &&
-        existing[0].status === course.status &&
-        existing[0].grade === course.grade &&
-        (!course.classCode || existing[0].class?.code === course.classCode)
-      return {
-        key,
-        semester,
-        course,
-        existing,
-        kind: repeated
-          ? ('duplicate' as const)
-          : existing.length > 1
-            ? ('ambiguous' as const)
-            : !existing.length
-              ? ('new' as const)
-              : same
-                ? ('unchanged' as const)
-                : ('conflict' as const),
+      const changes: Array<HistoryImportChange> = []
+      const current = existing.length === 1 ? existing[0] : undefined
+      if (current) {
+        const compare = (
+          field: string,
+          incoming: string | number | null | undefined,
+          saved: string | number | null | undefined,
+          preservesMissing = false,
+        ) => {
+          const next = incoming === '' ? null : incoming
+          const previous = saved === '' ? null : saved
+          if ((next == null && previous == null) || next === previous) return
+          changes.push({
+            field,
+            current: previous == null ? 'Não informado' : String(previous),
+            incoming: next == null ? 'Não informado' : String(next),
+            effect:
+              next == null
+                ? preservesMissing
+                  ? 'preserved'
+                  : 'removed'
+                : previous == null
+                  ? 'added'
+                  : 'changed',
+          })
+        }
+        compare('Situação', course.status, current.status)
+        compare('Nota', course.grade, current.grade)
+        compare(
+          'Origem',
+          course.origin === 'UNKNOWN' ? null : course.origin,
+          current.origin === 'UNKNOWN' ? null : current.origin,
+          course.origin === undefined,
+        )
+        compare(
+          'Turma',
+          course.classCode,
+          current.class?.code,
+          course.classCode === undefined,
+        )
       }
+      const conflict = changes.some((change) => change.effect !== 'added')
+      const kind = repeated
+        ? ('duplicate' as const)
+        : existing.length > 1
+          ? ('ambiguous' as const)
+          : !current
+            ? ('new' as const)
+            : conflict
+              ? ('conflict' as const)
+              : changes.length
+                ? ('complement' as const)
+                : ('unchanged' as const)
+      return { key, semester, course, existing, changes, kind }
     }),
   )
 }

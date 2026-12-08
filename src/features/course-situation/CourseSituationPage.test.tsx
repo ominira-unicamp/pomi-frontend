@@ -17,6 +17,8 @@ const {
   getCourseEvaluationForStudyPeriod,
   getProfessorEvaluation,
   listStudentAbsences,
+  createStudentProfile,
+  patchStudentProfile,
 } = vi.hoisted(() => ({
   listStudentCourseAttempts: vi.fn(),
   listClassesForStudentCourseAttempt: vi.fn(),
@@ -26,6 +28,8 @@ const {
   getCourseEvaluationForStudyPeriod: vi.fn(),
   getProfessorEvaluation: vi.fn(),
   listStudentAbsences: vi.fn(),
+  createStudentProfile: vi.fn(),
+  patchStudentProfile: vi.fn(),
 }))
 const login = vi.fn()
 const authState = {
@@ -83,7 +87,8 @@ vi.mock('@/academic-record/data/studentApi', () => ({
   createStudentCourseAttempt: vi.fn(),
   deleteStudentCourseAttempt,
   patchStudentCourseAttempt: vi.fn(),
-  patchStudentProfile: vi.fn(),
+  createStudentProfile,
+  patchStudentProfile,
   putProfessorEvaluation: vi.fn(),
 }))
 
@@ -94,7 +99,15 @@ vi.mock('@/academic-record/data/studentAbsenceApi', () => ({
 }))
 
 vi.mock('@/features/student/components/CourseProfilePanel', () => ({
-  CourseProfilePanel: () => <div>Curso e ingresso</div>,
+  CourseProfilePanel: ({
+    onSave,
+  }: {
+    onSave: (value: unknown) => Promise<void>
+  }) => (
+    <button onClick={() => void onSave({ entryYear: 2027 })}>
+      Curso e ingresso
+    </button>
+  ),
 }))
 
 function renderPage() {
@@ -113,6 +126,8 @@ describe('CourseSituationPage', () => {
     academicState.studentId = 17
     authState.isAuthenticated = true
     login.mockReset()
+    createStudentProfile.mockReset()
+    patchStudentProfile.mockReset()
     listClassesForStudentCourseAttempt.mockResolvedValue([])
     getCourseEvaluationForStudyPeriod.mockResolvedValue('GRADE_AND_ATTENDANCE')
     getProfessorEvaluation.mockResolvedValue({
@@ -219,7 +234,7 @@ describe('CourseSituationPage', () => {
     expect(
       await screen.findByRole('tabpanel', { name: 'Integralização' }),
     ).toBeTruthy()
-    expect(await screen.findByText('Escolha seu programa')).toBeTruthy()
+    expect(await screen.findByText('Escolha seu curso')).toBeTruthy()
     expect(
       screen.getByRole('button', { name: 'Editar vínculo acadêmico' }),
     ).toBeTruthy()
@@ -279,7 +294,7 @@ describe('CourseSituationPage', () => {
     ).toBeTruthy()
   })
 
-  it('requires an explicit evaluation mode and result from the global add action', async () => {
+  it('derives the evaluation mode from the selected period', async () => {
     renderPage()
     await screen.findByText('MC102 — Algoritmos')
 
@@ -290,11 +305,10 @@ describe('CourseSituationPage', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog.className).toContain('bottom-0')
     expect(dialog.className).toContain('slide-in-from-bottom')
+    expect(screen.getByText('Definida pelo período letivo')).toBeTruthy()
     expect(
-      screen.getByRole<HTMLInputElement>('combobox', {
-        name: 'Modalidade de avaliação',
-      }).value,
-    ).toBe('')
+      screen.queryByRole('combobox', { name: 'Modalidade de avaliação' }),
+    ).toBeNull()
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' })
         .disabled,
@@ -312,8 +326,9 @@ describe('CourseSituationPage', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
 
     expect(await screen.findByText('Editar tentativa')).toBeTruthy()
+    expect(await screen.findByText('Nota e frequência')).toBeTruthy()
     expect(document.activeElement).not.toBe(
-      screen.getByRole('combobox', { name: 'Modalidade de avaliação' }),
+      screen.getByRole('combobox', { name: 'Resultado da tentativa' }),
     )
   })
 
@@ -393,9 +408,7 @@ describe('CourseSituationPage', () => {
     const classSelect = screen.getByRole('combobox', {
       name: 'Turma (opcional)',
     })
-    const evaluationMode = screen.getByRole<HTMLInputElement>('combobox', {
-      name: 'Modalidade de avaliação',
-    })
+    const evaluationMode = await screen.findByText('Nota e frequência')
     const result = screen.getByRole('combobox', {
       name: 'Resultado da tentativa',
     })
@@ -412,8 +425,9 @@ describe('CourseSituationPage', () => {
       evaluationMode.compareDocumentPosition(result) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    await waitFor(() => expect(evaluationMode.value).toBe('Nota e frequência'))
-    expect(evaluationMode.disabled).toBe(true)
+    await waitFor(() =>
+      expect(evaluationMode.textContent).toBe('Nota e frequência'),
+    )
     expect(getCourseEvaluationForStudyPeriod).toHaveBeenCalledWith(10, 2026)
   })
 
@@ -560,20 +574,38 @@ describe('CourseSituationPage', () => {
     expect(screen.getByText('MC102 — Algoritmos')).toBeTruthy()
   })
 
+  it('creates an academic profile when editing an account without a student', async () => {
+    academicState.studentId = null
+    renderPage()
+    const edit = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Editar vínculo acadêmico',
+    })
+    await waitFor(() => expect(edit.disabled).toBe(false))
+    fireEvent.click(edit)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Curso e ingresso' }),
+    )
+    await waitFor(() =>
+      expect(createStudentProfile).toHaveBeenCalledWith(
+        1,
+        { entryYear: 2027 },
+        authState.getAccessToken,
+      ),
+    )
+    expect(patchStudentProfile).not.toHaveBeenCalled()
+    expect(await screen.findByText('Informações do curso salvas.')).toBeTruthy()
+  })
+
   it('rejects grades greater than ten before submitting', async () => {
     renderPage()
     await screen.findByText('MC102 — Algoritmos')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Adicionar disciplina cursando' }),
+    fireEvent.pointerDown(
+      screen.getAllByRole('button', { name: /Ações de/ })[0],
+      { button: 0, ctrlKey: false },
     )
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    await screen.findByText('Nota e frequência')
 
-    const evaluationMode = screen.getByRole('combobox', {
-      name: 'Modalidade de avaliação',
-    })
-    fireEvent.focus(evaluationMode)
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Nota e frequência' }),
-    )
     const result = screen.getByRole('combobox', {
       name: 'Resultado da tentativa',
     })
@@ -610,7 +642,7 @@ describe('CourseSituationPage', () => {
   })
 })
 
-it('loads attempts without an academic profile and keeps academic editing disabled', async () => {
+it('loads attempts without an academic profile and allows academic editing', async () => {
   authState.isAuthenticated = true
   listStudentCourseAttempts.mockResolvedValue([])
   academicState.studentId = null
@@ -625,7 +657,7 @@ it('loads attempts without an academic profile and keeps academic editing disabl
     screen.getByRole<HTMLButtonElement>('button', {
       name: 'Editar vínculo acadêmico',
     }).disabled,
-  ).toBe(true)
+  ).toBe(false)
   expect(listStudentCourseAttempts).toHaveBeenCalledWith(
     1,
     authState.getAccessToken,

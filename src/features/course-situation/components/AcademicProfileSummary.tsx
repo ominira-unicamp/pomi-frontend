@@ -1,7 +1,7 @@
+import { Pencil } from 'lucide-react'
 import type { CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
 import type { StudentProfile } from '@/academic-record/data/studentApi'
 import { Button } from '@/components/ui/button'
-import { Section } from '@/components/patterns/Section'
 
 export function AcademicProfileSummary({
   profile,
@@ -25,10 +25,13 @@ export function AcademicProfileSummary({
     (item) => item.specializationId === profile?.specializationId,
   )
   return (
-    <Section variant="bordered" className="mb-6" aria-label="Vínculo acadêmico">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section
+      className="w-full rounded-lg border border-border bg-card p-3 sm:max-w-80"
+      aria-label="Vínculo acadêmico"
+    >
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-extrabold">
+          <h2 className="text-sm font-extrabold">
             {program
               ? `${program.program.code} — ${program.program.name}`
               : loading
@@ -37,7 +40,7 @@ export function AcademicProfileSummary({
                   ? 'Defina seu curso e ingresso'
                   : 'Sem vínculo acadêmico'}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {program
               ? `Catálogo ${program.catalog.year}`
               : profile?.catalogId
@@ -47,15 +50,21 @@ export function AcademicProfileSummary({
             {profile?.entryYear
               ? `Ingresso ${profile.entryYear}`
               : 'Ingresso não informado'}
-            {variant?.name ? ` · ${variant.code} — ${variant.name}` : ''}
+            {variant?.name && variant.name !== program?.program.name
+              ? ` · ${variant.code} — ${variant.name}`
+              : ''}
           </p>
         </div>
         <Button
-          variant="outline"
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          aria-label="Editar vínculo acadêmico"
+          title="Editar vínculo acadêmico"
           onClick={onEdit}
           disabled={loading || editDisabled}
         >
-          Editar vínculo acadêmico
+          <Pencil />
         </Button>
       </div>
       {!profile && !loading && (
@@ -64,6 +73,6 @@ export function AcademicProfileSummary({
           acadêmico.
         </p>
       )}
-    </Section>
+    </section>
   )
 }

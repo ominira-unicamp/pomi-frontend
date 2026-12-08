@@ -4,6 +4,7 @@ import { memo, useState } from 'react'
 
 import { insertCourseInPeriod } from '@pomi/planner-domain/curriculum'
 import { CompactCourseCard } from './CourseCard'
+import type { Metric } from '@pomi/planner-domain/integralization'
 import type { CoursePrerequisiteResolver } from './CourseCard'
 import type {
   Course,
@@ -88,6 +89,8 @@ function AddCourseToSemesterDialog({
 }
 
 type SemesterRowProps = {
+  projectedCp?: Metric
+  projectedCpCalculating?: boolean
   semester: SemesterViewModel
   title: string
   periods: ReadonlyArray<PlanningPeriod>
@@ -116,6 +119,8 @@ export function SemesterRow(props: SemesterRowProps) {
 
 const SemesterRowContent = memo(function SemesterRowContent({
   semester,
+  projectedCp,
+  projectedCpCalculating,
   title,
   periods,
   availableCourses,
@@ -170,6 +175,17 @@ const SemesterRowContent = memo(function SemesterRowContent({
           )}
           <span className="mt-1 block text-sm text-muted-foreground">
             <strong>{credits}</strong> créditos
+          </span>
+          <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
+            CP:{' '}
+            {projectedCpCalculating
+              ? 'Calculando…'
+              : projectedCp?.value == null
+                ? 'Indisponível'
+                : projectedCp.value.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 4,
+                    maximumFractionDigits: 4,
+                  })}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">

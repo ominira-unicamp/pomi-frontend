@@ -88,6 +88,7 @@ export type CurriculumPlannerContextValue = Readonly<{
   studentProfile?: StudentProfile
   studentCourseAttempts: ReadonlyArray<StudentCourseAttempt>
   studentCourseAttemptsLoading: boolean
+  studentCourseAttemptsAvailable: boolean
 }>
 
 const CurriculumPlannerContext = createContext<
@@ -714,6 +715,7 @@ export function CurriculumPlannerProvider({
       studentProfile: studentProfileQuery.data,
       studentCourseAttempts: attemptsQuery.data ?? [],
       studentCourseAttemptsLoading: attemptsQuery.isLoading,
+      studentCourseAttemptsAvailable: attemptsQuery.isSuccess,
       entryState: effectiveEntryState,
       openAnonymousDraft,
       backToSelection,
@@ -723,6 +725,7 @@ export function CurriculumPlannerProvider({
       academicPending,
       attemptsQuery.data,
       attemptsQuery.isLoading,
+      attemptsQuery.isSuccess,
       studentProfileQuery.data,
       activeCurriculumId,
       auth.initialized,

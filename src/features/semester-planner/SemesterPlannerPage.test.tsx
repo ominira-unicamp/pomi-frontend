@@ -16,7 +16,12 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SemesterPlannerPage } from './SemesterPlannerPage'
-import type { guideFromApi } from '@pomi/planner-domain/semester'
+import type {
+  ClassMeeting,
+  SemesterClass,
+  SemesterCourse,
+  guideFromApi,
+} from '@pomi/planner-domain/semester'
 import { ThemeProvider } from '@/components/ThemeProvider'
 
 const mocks = vi.hoisted(() => ({
@@ -58,9 +63,9 @@ const plan = {
   },
 }
 const data = {
-  courses: [],
-  classes: [],
-  meetings: [],
+  courses: [] as Array<SemesterCourse>,
+  classes: [] as Array<SemesterClass>,
+  meetings: [] as Array<ClassMeeting>,
   studyPeriods: [
     {
       id: 1,
@@ -184,6 +189,69 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+it('previews a class on hover and keyboard focus in the classes tab without selecting it', async () => {
+  mocks.guideOverride = { ...plan.guide, mode: 'NONE', manualCourseIds: [1] }
+  data.courses = [{ id: 1, code: 'MC102', name: 'Algoritmos', credits: 6 }]
+  data.classes = [
+    { id: 11, courseId: 1, courseCode: 'MC102', code: 'A', professors: [] },
+  ]
+  data.meetings = [
+    {
+      id: 1,
+      classId: 11,
+      dayOfWeek: 'MONDAY',
+      start: '10:00',
+      end: '12:00',
+      roomCode: 'CB01',
+    },
+  ]
+  try {
+    const root = createRootRoute({ component: Outlet })
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: '/planejamentos-de-semestre/$planejamentoId',
+      component: () => <SemesterPlannerPage planningId="9" />,
+    })
+    const router = createRouter({
+      routeTree: root.addChildren([route]),
+      history: createMemoryHistory({
+        initialEntries: ['/planejamentos-de-semestre/9'],
+      }),
+    })
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <ThemeProvider>
+          <RouterProvider router={router} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Turmas$/ }),
+    )
+    const heading = await screen.findByRole('heading', {
+      name: 'MC102 · Turma A',
+    })
+    const card = heading.closest('article')!
+    fireEvent.mouseEnter(card)
+    expect(screen.getByText('MC102 · A', { selector: 'div' })).toBeTruthy()
+    fireEvent.mouseLeave(card)
+    expect(screen.queryByText('MC102 · A', { selector: 'div' })).toBeNull()
+    fireEvent.focus(within(card).getByRole('button', { name: 'Adicionar' }))
+    expect(screen.getByText('MC102 · A', { selector: 'div' })).toBeTruthy()
+    fireEvent.blur(within(card).getByRole('button', { name: 'Adicionar' }))
+    expect(screen.queryByText('MC102 · A', { selector: 'div' })).toBeNull()
+    expect(mocks.patch).not.toHaveBeenCalled()
+  } finally {
+    data.courses = []
+    data.classes = []
+    data.meetings = []
+  }
+})
+
 it('keeps the edited name visible after a failed save and confirms it only after retry', async () => {
   mocks.patch
     .mockRejectedValueOnce(new Error('offline'))
@@ -303,7 +371,7 @@ for (const state of ['fetching', 'retrying', 'error', 'unvalidated'] as const) {
       }
     }
     expect(
-      screen.getByRole<HTMLSelectElement>('combobox', {
+      screen.getByRole<HTMLButtonElement>('combobox', {
         name: 'Modo do guia curricular',
       }).disabled,
     ).toBe(true)
@@ -390,7 +458,7 @@ it('keeps the normal workspace free of offer warnings when data is current', asy
   ).toBeNull()
   expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull()
   expect(
-    screen.getByRole<HTMLSelectElement>('combobox', {
+    screen.getByRole<HTMLButtonElement>('combobox', {
       name: 'Modo do guia curricular',
     }).disabled,
   ).toBe(false)
@@ -473,7 +541,7 @@ for (const validated of [true, false]) {
     renderSavedPlanner()
     await screen.findByRole('heading', { name: 'Meu semestre' })
     expect(
-      screen.getByRole<HTMLSelectElement>('combobox', {
+      screen.getByRole<HTMLButtonElement>('combobox', {
         name: 'Modo do guia curricular',
       }).disabled,
     ).toBe(!validated)
@@ -500,10 +568,14 @@ for (const mode of ['PROGRAM', 'CUSTOM_CURRICULUM'] as const) {
     }
     renderSavedPlanner()
     await screen.findByRole('heading', { name: 'Meu semestre' })
-    const select = screen.getByRole<HTMLSelectElement>('combobox', {
+    const select = screen.getByRole<HTMLButtonElement>('combobox', {
       name: 'Modo do guia curricular',
     })
-    await waitFor(() => expect(select.value).toBe(mode.toLowerCase()))
+    await waitFor(() =>
+      expect(select.textContent).toContain(
+        mode === 'PROGRAM' ? 'Curso' : 'Currículo customizado',
+      ),
+    )
     expect(
       await screen.findByText(
         mode === 'PROGRAM'

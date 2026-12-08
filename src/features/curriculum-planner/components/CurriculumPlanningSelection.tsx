@@ -2,8 +2,9 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Clock3, GraduationCap, Plus, Star } from 'lucide-react'
 
 import type { CurriculumPlannerContextValue } from '@/features/curriculum-planner/CurriculumPlannerProvider'
-import { EmptyState, PageContainer, PageHeader } from '@/components/PageLayout'
+import { PageContainer, PageHeader } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
+import { PlanningCreationCard } from '@/features/home/PlanningCreationCard'
 import { Card } from '@/components/ui/card'
 import { ActionTooltip } from '@/features/curriculum-planner/components/ActionTooltip'
 import {
@@ -158,17 +159,10 @@ export function CurriculumPlanningSelection({
           </div>
         </section>
       )}
-      {planner.isAuthenticated && planner.curricula.length === 0 && (
-        <EmptyState
-          title="Nenhum planejamento salvo"
-          description="Crie seu primeiro planejamento de graduação para organizar os próximos semestres."
-        />
-      )}
-      {!planner.isAuthenticated && (
-        <EmptyState
-          title="Comece um rascunho"
-          description="Você pode planejar nesta sessão e organizar os próximos semestres."
-        />
+      {(!planner.isAuthenticated || planner.curricula.length === 0) && (
+        <div className="max-w-md">
+          <PlanningCreationCard kind="curriculum" />
+        </div>
       )}
     </PageContainer>
   )

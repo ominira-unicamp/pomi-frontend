@@ -8,18 +8,20 @@ import {
 
 function attempt(
   id: number,
-  year: number | null,
-  yearPeriod?: StudyPeriodYearPeriod,
+  year: number,
+  yearPeriod: StudyPeriodYearPeriod,
 ): StudentCourseAttempt {
   return {
     id,
     userId: 1,
     courseId: id,
-    studyPeriodId: year === null ? null : id,
+    studyPeriodId: id,
     classId: null,
     evaluationMode: 'GRADE_AND_ATTENDANCE',
     status: 'APPROVED',
     grade: 8,
+    origin: 'UNKNOWN',
+    isFromOtherAdmission: false,
     createdAt: '',
     updatedAt: '',
     course: {
@@ -29,16 +31,16 @@ function attempt(
       credits: 4,
       unit: null,
     },
-    studyPeriod: year === null ? null : { id, year, yearPeriod: yearPeriod! },
+    studyPeriod: { id, year, yearPeriod },
     class: null,
   }
 }
 
 describe('course situation model', () => {
-  it('groups history from newest to oldest and leaves unknown periods last', () => {
+  it('groups history from newest to oldest', () => {
     const groups = groupCourseHistory([
       attempt(1, 2025, 'SECOND_SEMESTER'),
-      attempt(2, null),
+      attempt(2, 2024, 'SECOND_SEMESTER'),
       attempt(3, 2026, 'FIRST_SEMESTER'),
       attempt(4, 2025, 'SECOND_SEMESTER'),
     ])
@@ -46,7 +48,7 @@ describe('course situation model', () => {
     expect(groups.map((group) => group.label)).toEqual([
       '2026 · 1º semestre',
       '2025 · 2º semestre',
-      'Período não informado',
+      '2024 · 2º semestre',
     ])
     expect(groups[1].attempts).toHaveLength(2)
   })

@@ -745,8 +745,11 @@ describe('home resource isolation', () => {
     expect(screen.getAllByRole('link', { name: /Criar horário/ })).toHaveLength(
       1,
     )
-    expect(within(curriculum).getByText('Exemplo ilustrativo')).toBeTruthy()
-    expect(within(semester).getByText('Exemplo ilustrativo')).toBeTruthy()
+    expect(within(curriculum).queryByText('Exemplo ilustrativo')).toBeNull()
+    expect(within(semester).queryByText('Exemplo ilustrativo')).toBeNull()
+    expect(within(curriculum).getByText('1º semestre')).toBeTruthy()
+    expect(within(curriculum).getByText('2º semestre')).toBeTruthy()
+    expect(within(curriculum).getByText('3º semestre')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver currículos' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver horários' })).toBeTruthy()
   })

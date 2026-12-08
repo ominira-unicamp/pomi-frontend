@@ -26,6 +26,7 @@
   --muted-foreground: #665e58;
   --accent: #d9cbc0;
   --accent-foreground: #202020;
+  --warning: #85540d;
   --destructive: #a52f2f;
   --destructive-foreground: #ffffff;
   --border: #7e7269;
@@ -59,6 +60,7 @@
   --muted-foreground: #c5b8ad;
   --accent: #493b34;
   --accent-foreground: #ffffff;
+  --warning: #e5b45c;
   --destructive: #ef6d6d;
   --destructive-foreground: #161311;
   --border: #65574d;
@@ -101,6 +103,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -212,5 +215,20 @@
     border: 0.2rem solid var(--primary);
     content: '';
     transform: rotate(45deg);
+  }
+}
+
+@media print {
+  body:has([data-integralization-print]) * {
+    visibility: hidden;
+  }
+  body:has([data-integralization-print]) [data-integralization-print],
+  body:has([data-integralization-print]) [data-integralization-print] * {
+    visibility: visible;
+  }
+  [data-integralization-print] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
   }
 }

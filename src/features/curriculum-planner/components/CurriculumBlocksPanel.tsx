@@ -11,6 +11,7 @@ import type {
   CourseId,
   CurriculumPlannerSnapshot,
   CurriculumPlannerStaticData,
+  ElectiveCreditsBalance,
   ElectiveCreditsRequirement,
   PlanningPeriod,
 } from '@pomi/planner-domain/curriculum'
@@ -26,26 +27,27 @@ function roman(value: number) {
 
 function RequirementHeading({
   title,
-  subtitle,
   requiredCredits,
+  earnedCredits,
   remainingCredits,
+  complete,
 }: {
   title: string
-  subtitle?: string
   requiredCredits?: number
+  earnedCredits?: number
   remainingCredits?: number
+  complete?: boolean
 }) {
   return (
-    <div>
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
       <h4 className="text-base font-extrabold">{title}</h4>
-      {subtitle ? (
-        <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
-      ) : requiredCredits !== undefined ? (
-        <p className="text-xs text-muted-foreground">
-          Exigência: {requiredCredits} créditos · Faltam:{' '}
-          {remainingCredits ?? requiredCredits} créditos
+      {requiredCredits !== undefined && (
+        <p className="text-xs text-muted-foreground sm:text-right">
+          {earnedCredits !== undefined
+            ? `${earnedCredits}/${requiredCredits} créditos - ${complete ? 'Bloco completo' : `Faltam ${remainingCredits ?? requiredCredits} créditos`}`
+            : `Exigência: ${requiredCredits} créditos · Faltam: ${remainingCredits ?? requiredCredits} créditos`}
         </p>
-      ) : null}
+      )}
     </div>
   )
 }
@@ -55,7 +57,7 @@ function CurriculumGroupBlocks({
   view,
   periods,
   planningStart,
-  remainingCreditsByRequirement,
+  electiveBalancesByRequirement,
   disabled,
   onOpenCourseDetails,
   onOpenCourseSearch,
@@ -67,7 +69,10 @@ function CurriculumGroupBlocks({
   view: 'snip' | 'table'
   periods: ReadonlyArray<PlanningPeriod>
   planningStart: CurriculumPlannerSnapshot['plan']['planningStart']
-  remainingCreditsByRequirement: ReadonlyMap<ElectiveCreditsRequirement, number>
+  electiveBalancesByRequirement: ReadonlyMap<
+    ElectiveCreditsRequirement,
+    ElectiveCreditsBalance
+  >
   disabled: boolean
   onOpenCourseDetails: (courseId: CourseId) => void
   onOpenCourseSearch: (prefix?: string) => void
@@ -88,7 +93,8 @@ function CurriculumGroupBlocks({
             requiredCredits={group.mandatory.requiredCredits}
             remainingCredits={
               group.mandatory.requirement
-                ? remainingCreditsByRequirement.get(group.mandatory.requirement)
+                ? electiveBalancesByRequirement.get(group.mandatory.requirement)
+                    ?.remainingCredits
                 : undefined
             }
           />
@@ -115,16 +121,23 @@ function CurriculumGroupBlocks({
                 ? `Disciplinas eletivas ${roman(index + 1)}`
                 : block.title
             }
-            subtitle={
-              group.id === 'base'
-                ? `Obtenha ${block.requiredCredits} créditos dentre as opções abaixo.`
+            requiredCredits={block.requiredCredits}
+            earnedCredits={
+              block.requirement
+                ? electiveBalancesByRequirement.get(block.requirement)
+                    ?.earnedCredits
                 : undefined
             }
-            requiredCredits={block.requiredCredits}
             remainingCredits={
               block.requirement
-                ? remainingCreditsByRequirement.get(block.requirement)
+                ? electiveBalancesByRequirement.get(block.requirement)
+                    ?.remainingCredits
                 : undefined
+            }
+            complete={
+              block.requirement !== undefined &&
+              electiveBalancesByRequirement.get(block.requirement)
+                ?.remainingCredits === 0
             }
           />
           <CurriculumBlockCourses
@@ -202,11 +215,8 @@ export const CurriculumBlocksPanel = memo(function CurriculumBlocksPanel({
       ),
     })
   }, [groups, availableCourseIds, staticData.courses])
-  const remainingCreditsByRequirement = new Map(
-    electiveBalances.map((balance) => [
-      balance.requirement,
-      balance.remainingCredits,
-    ]),
+  const electiveBalancesByRequirement = new Map(
+    electiveBalances.map((balance) => [balance.requirement, balance]),
   )
   const count = groups.reduce(
     (total, group) =>
@@ -272,7 +282,7 @@ export const CurriculumBlocksPanel = memo(function CurriculumBlocksPanel({
                 view={group.id === 'base' ? baseView : 'snip'}
                 periods={emptyPeriods}
                 planningStart={undefined}
-                remainingCreditsByRequirement={remainingCreditsByRequirement}
+                electiveBalancesByRequirement={electiveBalancesByRequirement}
                 disabled={disabled}
                 onOpenCourseDetails={onOpenCourseDetails}
                 onOpenCourseSearch={openCourseSearch}

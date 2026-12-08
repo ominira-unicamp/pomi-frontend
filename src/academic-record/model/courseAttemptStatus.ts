@@ -16,6 +16,7 @@ export const statusesByEvaluationMode = {
     ['ENROLLED', 'Cursando'],
     ['DROPPED', 'Desistida'],
     ['APPROVED', 'Aprovada'],
+    ['APPROVED_BY_ATTENDANCE', 'Aprovada por frequência'],
     ['FAILED_BY_GRADE', 'Reprovada por nota'],
     ['FAILED_BY_ATTENDANCE', 'Reprovada por frequência'],
   ],

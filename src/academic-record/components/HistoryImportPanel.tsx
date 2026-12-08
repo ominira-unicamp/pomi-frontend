@@ -119,7 +119,7 @@ export function HistoryImportPanel({
           disabled={busy || !attempts.isSuccess}
           onClick={() => setLambdaOpen(true)}
         >
-          Consultar via DAC (experimental)
+          Importação automática (experimental)
         </Button>
       </div>
       {busy && <p role="status">Processando histórico…</p>}

@@ -34,16 +34,19 @@ MC050   Monitoria   ---   120   8   Suficiente
               workloadHours: 60,
               credits: 4,
               status: 'APPROVED',
+              origin: 'REGULAR',
             },
             {
               code: 'LA122',
               status: 'APPROVED_BY_PROFICIENCY',
               grade: null,
+              origin: 'PROFICIENCY',
             },
             {
               code: 'MC050',
               status: 'SUFFICIENT',
               grade: null,
+              origin: 'REGULAR',
             },
           ],
         },
@@ -66,6 +69,7 @@ MA141     7,7   60   4   Aprovado por Nota e Frequência
         code: 'MA141',
         name: 'Geometria Analítica e Vetores',
         grade: 7.7,
+        origin: 'REGULAR',
       },
     ])
   })

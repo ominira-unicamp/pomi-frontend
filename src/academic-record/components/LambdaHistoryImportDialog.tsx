@@ -123,6 +123,7 @@ function lambdaResponseToParseResult(
       workloadHours: null,
       credits: null,
       status: 'ENROLLED',
+      origin: 'REGULAR',
     })
 
     semesterMap.set(key, semester)
@@ -152,6 +153,8 @@ function lambdaResponseToParseResult(
         workloadHours: null,
         credits: null,
         status,
+        origin:
+          status === 'APPROVED_BY_PROFICIENCY' ? 'PROFICIENCY' : 'REGULAR',
       })
     }
 

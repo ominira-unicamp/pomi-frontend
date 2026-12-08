@@ -174,8 +174,10 @@ export function useSemesterPlanner({
       guideConfigurationOpen && configurationMode === 'custom_curriculum',
     needsSavedCurriculum: guideMode === 'custom_curriculum',
     needsPrograms: guideConfigurationOpen || guideMode === 'program',
-    programsCatalogId: numericId(programCatalogId) ?? undefined,
-    savedProgramId: documentProgramId(initialDocument.guide),
+    programsCatalogId: guideConfigurationOpen
+      ? (numericId(programCatalogId) ?? undefined)
+      : undefined,
+    savedProgramId: numericId(programCatalogProgramId) ?? undefined,
     beforeRefresh: async () => {
       if (flushPending.current && !(await flushPending.current()))
         throw new Error(
@@ -737,6 +739,8 @@ export function useSemesterPlanner({
     },
     resources: {
       auth,
+      studentProfileQuery,
+      courseAttemptsQuery,
       query,
       refreshOffers,
       offersEditable,
@@ -836,8 +840,4 @@ export function useSemesterPlanner({
       loadedView,
     },
   }
-}
-
-function documentProgramId(guide: SemesterPlanningGuide) {
-  return guide.program.catalogProgramId ?? undefined
 }

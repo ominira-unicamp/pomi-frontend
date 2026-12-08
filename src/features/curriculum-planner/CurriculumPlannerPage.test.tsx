@@ -166,6 +166,10 @@ describe('CurriculumPlannerPage', () => {
     )
 
     await screen.findByRole('heading', { name: 'Semestres' })
+    expect(
+      screen.queryByRole('heading', { name: 'Impacto na integralização' }),
+    ).toBeNull()
+    expect(screen.getByText(/CP projetado:/)).toBeTruthy()
     for (const course of ['CE738', 'CE739']) {
       fireEvent.click(
         screen.getByRole('button', {
@@ -191,6 +195,46 @@ describe('CurriculumPlannerPage', () => {
         screen.getAllByRole('button', { name: /planejada em/ }),
       ).toHaveLength(2),
     )
+  })
+
+  it('marks an elective block complete when its required credits are planned', async () => {
+    const planner = createInMemoryCurriculumPlanner({
+      staticDataSource: {
+        load: () => Promise.resolve({ ok: true, value: staticData }),
+      },
+      initialState: {
+        revision: 'revision' as PlannerRevision,
+        selection: { catalogProgramId: 'program' as CatalogProgramId },
+        plan: {
+          periods: [
+            {
+              id: 'period-1' as PlanningPeriodId,
+              items: [
+                { type: 'course', courseId: 'second-course' as CourseId },
+              ],
+            },
+          ],
+        },
+        academicRecord: { completedCourses: [] },
+      },
+    })
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CurriculumPlannerProvider planner={planner}>
+          <CurriculumPlannerPage />
+        </CurriculumPlannerProvider>
+      </QueryClientProvider>,
+    )
+
+    const blocks = await screen.findByRole('region', {
+      name: 'Blocos da grade',
+    })
+    expect(within(blocks).getByText(/Bloco completo/)).toBeTruthy()
+    expect(within(blocks).queryByText(/Faltam:/)).toBeNull()
   })
 
   it('selects courses with Shift and places them in a semester', async () => {

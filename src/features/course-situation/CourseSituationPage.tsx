@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpenCheck, Check, LogIn, Plus } from 'lucide-react'
+import { BookOpenCheck, Check, LogIn } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AcademicProfileSummary } from './components/AcademicProfileSummary'
@@ -56,6 +56,7 @@ import {
 import { useCourseSituationQueries } from '@/features/course-situation/hooks/useCourseSituationQueries'
 import {
   createStudentCourseAttempt,
+  createStudentProfile,
   deleteStudentCourseAttempt,
   listClassSchedulesByStudyPeriod,
   patchStudentCourseAttempt,
@@ -80,6 +81,7 @@ const emptyAttemptForm: CourseAttemptFormState = {
   evaluationMode: '',
   status: '',
   grade: '',
+  isFromOtherAdmission: false,
 }
 
 export function CourseSituationPage({
@@ -102,6 +104,12 @@ export function CourseSituationPage({
   const currentSearch = search ?? localSearch
   const changeSearch = onSearchChange ?? setLocalSearch
   const activeTab = currentSearch.tab ?? 'enrolled'
+  const [curriculumMounted, setCurriculumMounted] = useState(
+    activeTab === 'curriculum',
+  )
+  useEffect(() => {
+    if (activeTab === 'curriculum') setCurriculumMounted(true)
+  }, [activeTab])
   const setActiveTab = (tab: SituationTab) =>
     changeSearch({
       ...currentSearch,
@@ -284,6 +292,8 @@ export function CourseSituationPage({
       evaluationMode: attempt.evaluationMode,
       status: attempt.status,
       grade: attempt.grade === null ? '' : String(attempt.grade),
+      origin: attempt.origin ?? 'UNKNOWN',
+      isFromOtherAdmission: attempt.isFromOtherAdmission,
     })
     setAttemptDialogOpen(true)
   }
@@ -293,13 +303,20 @@ export function CourseSituationPage({
     const { editingAttemptId, courseId, studyPeriodId, classId } = attemptForm
     const evaluationMode = attemptForm.evaluationMode
     const status = attemptForm.status
-    if (!status || !evaluationMode) return
+    if (!studyPeriodId || !status || !evaluationMode) return
     const body = {
       studyPeriodId: studyPeriodId ? Number(studyPeriodId) : null,
       classId: classId ? Number(classId) : null,
-      evaluationMode,
       status,
       grade: evaluationMode === 'GRADE_AND_ATTENDANCE' ? numericGrade : null,
+      origin:
+        attemptForm.origin ??
+        (status === 'APPROVED_BY_PROFICIENCY'
+          ? ('PROFICIENCY' as const)
+          : editingAttemptId
+            ? ('UNKNOWN' as const)
+            : ('REGULAR' as const)),
+      isFromOtherAdmission: attemptForm.isFromOtherAdmission,
     }
     setAttemptError(undefined)
     setAttemptSaving(true)
@@ -359,7 +376,13 @@ export function CourseSituationPage({
 
   async function saveProfile(value: CourseProfileValues) {
     if (!userId) return
-    await patchStudentProfile(userId, value, auth.getAccessToken)
+    if (studentId) await patchStudentProfile(userId, value, auth.getAccessToken)
+    else {
+      await createStudentProfile(userId, value, auth.getAccessToken)
+      await queryClient.invalidateQueries({
+        queryKey: privateQueryKeys.currentUser(sessionSubject),
+      })
+    }
     await queryClient.invalidateQueries({
       queryKey: privateQueryKeys.studentAcademicProfile(sessionSubject, userId),
     })
@@ -442,6 +465,7 @@ export function CourseSituationPage({
   return (
     <PageContainer>
       <PageHeader
+        className="mb-0 border-b-0 pb-0"
         eyebrow="Vida acadêmica"
         title="Situação do curso"
         description={
@@ -450,20 +474,20 @@ export function CourseSituationPage({
             : undefined
         }
         actions={
-          activeTab !== 'curriculum' ? (
-            <Button
-              onClick={() =>
-                openNewAttempt(
-                  activeTab === 'enrolled' ? 'ENROLLED' : undefined,
-                )
-              }
-            >
-              <Plus />{' '}
-              {activeTab === 'enrolled'
-                ? 'Adicionar disciplina cursando'
-                : 'Adicionar tentativa ao histórico'}
-            </Button>
-          ) : undefined
+          <AcademicProfileSummary
+            profile={profileQuery.data}
+            data={staticQuery.data}
+            loading={staticQuery.isPending || profileQuery.isLoading}
+            editDisabled={
+              staticQuery.isError ||
+              (Boolean(studentId) &&
+                (!profileQuery.data || profileQuery.isError))
+            }
+            onEdit={() => {
+              setProfileSaved(false)
+              setProfileEditing(true)
+            }}
+          />
         }
       />
       {profileQuery.isError && (
@@ -482,21 +506,7 @@ export function CourseSituationPage({
           </Button>
         </InlineMessage>
       )}
-      <AcademicProfileSummary
-        profile={profileQuery.data}
-        data={staticQuery.data}
-        loading={staticQuery.isPending || profileQuery.isLoading}
-        editDisabled={
-          !studentId ||
-          !profileQuery.data ||
-          staticQuery.isError ||
-          profileQuery.isError
-        }
-        onEdit={() => {
-          setProfileSaved(false)
-          setProfileEditing(true)
-        }}
-      />
+
       {profileSaved && (
         <InlineMessage className="mb-5" variant="success">
           Informações do curso salvas.
@@ -621,26 +631,36 @@ export function CourseSituationPage({
           forceMount
           hidden={activeTab !== 'curriculum'}
         >
-          <StudentProgramCurriculum
-            navigationSearch={currentSearch}
-            onNavigationSearchChange={changeSearch}
-            key={`${profileQuery.data?.catalogId}-${profileQuery.data?.programId}-${profileQuery.data?.specializationId}-${profileQuery.data?.languageId}`}
-            profile={profileQuery.data}
-            data={staticQuery.data}
-            isLoading={staticQuery.isPending}
-            isError={staticQuery.isError}
-            onRetry={() => void staticQuery.refetch()}
-            attempts={attempts}
-            attemptsLoading={attemptsQuery.isPending}
-            attemptsError={attemptsQuery.isError}
-            onRetryAttempts={() => void attemptsQuery.refetch()}
-            onOpenHistory={() => {
-              setActiveTab('history')
-              requestAnimationFrame(() =>
-                document.getElementById('course-history-tab')?.focus(),
-              )
-            }}
-          />
+          {(activeTab === 'curriculum' || curriculumMounted) && (
+            <StudentProgramCurriculum
+              onChooseCourse={
+                studentId && profileQuery.data
+                  ? () => {
+                      setProfileSaved(false)
+                      setProfileEditing(true)
+                    }
+                  : undefined
+              }
+              navigationSearch={currentSearch}
+              onNavigationSearchChange={changeSearch}
+              key={`${profileQuery.data?.catalogId}-${profileQuery.data?.programId}-${profileQuery.data?.specializationId}-${profileQuery.data?.languageId}`}
+              profile={profileQuery.data}
+              data={staticQuery.data}
+              isLoading={staticQuery.isPending}
+              isError={staticQuery.isError}
+              onRetry={() => void staticQuery.refetch()}
+              attempts={attempts}
+              attemptsLoading={attemptsQuery.isPending}
+              attemptsError={attemptsQuery.isError}
+              onRetryAttempts={() => void attemptsQuery.refetch()}
+              onOpenHistory={() => {
+                setActiveTab('history')
+                requestAnimationFrame(() =>
+                  document.getElementById('course-history-tab')?.focus(),
+                )
+              }}
+            />
+          )}
         </TabsContent>
       </Tabs>
       <ResponsiveDialog

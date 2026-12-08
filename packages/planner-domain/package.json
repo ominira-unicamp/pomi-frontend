@@ -6,6 +6,7 @@
   "exports": {
     "./curriculum": "./src/curriculum/index.ts",
     "./semester": "./src/semester/index.ts",
+    "./integralization": "./src/integralization/index.ts",
     "./academic-coverage": "./src/academic-coverage/index.ts"
   },
   "scripts": {

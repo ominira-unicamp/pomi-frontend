@@ -140,6 +140,39 @@ export function evaluateSemesterPrerequisites({
   return { status, label: labels[status], alternatives }
 }
 
+export function prerequisiteDependsOnPriorEnrollment(
+  input: Parameters<typeof evaluateSemesterPrerequisites>[0],
+  result: PrerequisiteResult,
+) {
+  if (result.status !== 'pending' || !input.attempts || !input.period)
+    return false
+  const plannedPosition = periodPosition(input.period)
+  const previous = input.attempts.filter(
+    (item) =>
+      item.status === 'ENROLLED' &&
+      item.studyPeriod &&
+      periodPosition(item.studyPeriod) < plannedPosition,
+  )
+  if (!previous.length) return false
+  const previousIds = new Set(previous.map((item) => item.id))
+  const attempts = input.attempts.map((item) =>
+    previousIds.has(item.id)
+      ? {
+          ...item,
+          status:
+            item.evaluationMode === 'CONCEPT'
+              ? ('SUFFICIENT' as const)
+              : item.evaluationMode === 'ATTENDANCE'
+                ? ('APPROVED_BY_ATTENDANCE' as const)
+                : ('APPROVED' as const),
+        }
+      : item,
+  )
+  return (
+    evaluateSemesterPrerequisites({ ...input, attempts }).status === 'satisfied'
+  )
+}
+
 export function evaluateSemesterReservations(
   reservations: SemesterClass['reservationPrograms'],
   programId?: number | null,

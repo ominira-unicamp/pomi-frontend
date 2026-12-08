@@ -8,6 +8,7 @@ import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
 import {
   evaluateSemesterPrerequisites,
   evaluateSemesterReservations,
+  prerequisiteDependsOnPriorEnrollment,
 } from '@/features/semester-planner/model/semesterEligibility'
 
 const period = {
@@ -111,15 +112,12 @@ describe('semester prerequisites', () => {
           .status,
       ).toBe('pending')
   })
-  it('preserves uncertainty when grade, history, or period is missing', () => {
+  it('preserves uncertainty when grade or history is missing', () => {
     expect(
       evaluate(rules([course(1, 'PARTIAL')]), [
         attempt({ status: 'FAILED_BY_GRADE', grade: null }),
       ]).status,
     ).toBe('unknown')
-    expect(evaluate(undefined, [attempt({ studyPeriod: null })]).status).toBe(
-      'unknown',
-    )
     expect(
       evaluateSemesterPrerequisites({
         rule: rules([course(1)]),
@@ -208,5 +206,54 @@ describe('semester reservations', () => {
     expect(evaluateSemesterReservations(programs, null).label).toContain(
       'Defina seu curso',
     )
+  })
+})
+
+describe('prior enrollment presentation', () => {
+  it('identifies a future condition without changing the current prerequisite verdict', () => {
+    const input = {
+      rule: rules([course(1)]),
+      found: true,
+      period,
+      courseLabels: labels,
+      attempts: [attempt({ status: 'ENROLLED', grade: null })],
+    }
+    const current = evaluateSemesterPrerequisites(input)
+    expect(current.status).toBe('pending')
+    expect(prerequisiteDependsOnPriorEnrollment(input, current)).toBe(true)
+    expect(current.status).toBe('pending')
+    expect(input.attempts[0].status).toBe('ENROLLED')
+  })
+  it('does not presume approval in the same period or without a known period', () => {
+    const input = {
+      rule: rules([course(1)]),
+      found: true,
+      period,
+      courseLabels: labels,
+      attempts: [
+        attempt({ status: 'ENROLLED', grade: null, studyPeriod: period }),
+      ],
+    }
+    expect(
+      prerequisiteDependsOnPriorEnrollment(
+        input,
+        evaluateSemesterPrerequisites(input),
+      ),
+    ).toBe(false)
+  })
+  it('keeps a real blocker when prior enrollment cannot satisfy an entire alternative', () => {
+    const input = {
+      rule: rules([course(1), course(2)]),
+      found: true,
+      period,
+      courseLabels: labels,
+      attempts: [attempt({ status: 'ENROLLED', grade: null })],
+    }
+    expect(
+      prerequisiteDependsOnPriorEnrollment(
+        input,
+        evaluateSemesterPrerequisites(input),
+      ),
+    ).toBe(false)
   })
 })

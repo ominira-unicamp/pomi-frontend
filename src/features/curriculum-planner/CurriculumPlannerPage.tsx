@@ -40,6 +40,7 @@ import type {
   CurriculumCourseState,
   PlanningPeriodId,
 } from '@pomi/planner-domain/curriculum'
+import { useIntegralizationProjection } from '@/academic-record/integralization/useIntegralization'
 import {
   ErrorState,
   LoadingState,
@@ -106,6 +107,58 @@ export function CurriculumPlannerPage({
   curriculumId?: string
 } = {}) {
   const planner = useCurriculumPlanner()
+  const integralizationPeriods = useMemo(
+    () =>
+      planner.snapshot
+        ? planner.snapshot.plan.periods.map((period, index) => {
+            const start = planner.snapshot?.plan.planningStart
+            const absolute = start
+              ? start.year * 2 + start.semester - 1 + index
+              : undefined
+            return {
+              id: period.id,
+              academicSemester:
+                start?.semesterNumber == null
+                  ? undefined
+                  : start.semesterNumber + index,
+              label:
+                absolute == null
+                  ? `${index + 1}º semestre`
+                  : `${Math.floor(absolute / 2)} · ${(absolute % 2) + 1}º semestre`,
+              period:
+                absolute == null
+                  ? undefined
+                  : {
+                      year: Math.floor(absolute / 2),
+                      yearPeriod:
+                        absolute % 2 === 0
+                          ? ('FIRST_SEMESTER' as const)
+                          : ('SECOND_SEMESTER' as const),
+                    },
+              courses: period.items.map((item) => ({
+                courseId: item.courseId,
+              })),
+            }
+          })
+        : [],
+    [planner.snapshot],
+  )
+  const completedCourseIdsForProjection = useMemo(
+    () =>
+      planner.snapshot?.academicRecord.completedCourses.map(
+        (course) => course.courseId,
+      ) ?? [],
+    [planner.snapshot],
+  )
+  const { input: integralizationInput, computation: integralization } =
+    useIntegralizationProjection({
+      data: planner.staticData,
+      selection: planner.snapshot?.selection,
+      attempts: planner.studentCourseAttempts,
+      historyAvailable: planner.studentCourseAttemptsAvailable,
+      periods: integralizationPeriods,
+      completedCourseIds: completedCourseIdsForProjection,
+    })
   const auth = useOptionalAuth()
   const navigate = useNavigate()
   const viewModel = useMemo(
@@ -857,6 +910,14 @@ export function CurriculumPlannerPage({
                       <SemesterRow
                         key={semester.period.id}
                         semester={semester}
+                        projectedCp={
+                          integralization?.result?.periods.find(
+                            (period) => period.id === semester.period.id,
+                          )?.after.cp
+                        }
+                        projectedCpCalculating={Boolean(
+                          integralizationInput && !integralization,
+                        )}
                         title={periodTitle(index, snapshot.plan.planningStart)}
                         periods={periods}
                         availableCourses={staticData.courses}

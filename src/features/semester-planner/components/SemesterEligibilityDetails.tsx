@@ -30,7 +30,7 @@ export function SemesterPrerequisiteDetails({
     ) ?? satisfiedAlternatives[0]
   const alternatives =
     result.status === 'satisfied'
-      ? usedAlternative
+      ? satisfiedAlternatives.length
         ? [usedAlternative]
         : []
       : result.alternatives
@@ -97,12 +97,17 @@ export function SemesterEligibilityDetails({
   reservation,
   programs,
   showReservationDetails = false,
+  reservationLabel = 'Viola reserva de curso',
+  reservationTone = 'default',
 }: {
   prerequisite?: PrerequisiteResult
   reservation?: ReservationResult
   programs?: SemesterClass['reservationPrograms']
   showReservationDetails?: boolean
+  reservationLabel?: string
+  reservationTone?: 'default' | 'warning'
 }) {
+  const reservationClassName = `inline-flex items-center gap-1 font-semibold ${reservationTone === 'warning' ? 'text-warning' : 'text-chart-4'}`
   return (
     <div className="space-y-1">
       <SemesterPrerequisiteDetails result={prerequisite} />
@@ -112,12 +117,12 @@ export function SemesterEligibilityDetails({
             <div>
               {reservation.status === 'mismatch' ? (
                 <>
-                  <p className="inline-flex items-center gap-1 font-semibold text-chart-4">
+                  <p className={reservationClassName}>
                     <AlertTriangle
                       className="size-3.5 shrink-0"
                       aria-hidden="true"
                     />
-                    Viola reserva de curso
+                    {reservationLabel}
                   </p>
                   <p className="mt-2">
                     Seu curso não consta nas reservas informadas. A matrícula
@@ -141,12 +146,12 @@ export function SemesterEligibilityDetails({
             <details>
               <summary className="cursor-pointer">
                 {reservation.status === 'mismatch' ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-chart-4">
+                  <span className={reservationClassName}>
                     <AlertTriangle
                       className="size-3.5 shrink-0"
                       aria-hidden="true"
                     />
-                    Viola reserva de curso
+                    {reservationLabel}
                   </span>
                 ) : (
                   <span>{reservation.label}</span>
@@ -167,6 +172,12 @@ export function SemesterEligibilityDetails({
                 ))}
               </ul>
             </details>
+          ) : reservation.status === 'mismatch' &&
+            reservationTone === 'warning' ? (
+            <p className={reservationClassName}>
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              {reservationLabel}
+            </p>
           ) : (
             <p>{reservation.label}</p>
           )}

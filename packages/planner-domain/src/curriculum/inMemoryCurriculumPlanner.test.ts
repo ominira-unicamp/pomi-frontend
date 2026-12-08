@@ -660,7 +660,7 @@ it('shares certified static data across planners without sharing editable state 
     const current = await a.getSnapshot()
     if (!current.ok) throw new Error('Missing snapshot')
     await a.dispatch(
-      { type: 'markCourseCompleted', courseId },
+      { type: 'markCourseCompleted', courseId, studyPeriodId: 20 },
       { expectedRevision: current.value.revision },
     )
     expect(await b.getSnapshot()).toEqual(before)

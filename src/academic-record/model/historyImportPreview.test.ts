@@ -19,6 +19,7 @@ const value = {
           code: 'MC102',
           name: 'Algoritmos',
           credits: 6,
+          workloadHours: null,
           grade: 8,
           status: 'APPROVED',
         },
@@ -28,7 +29,7 @@ const value = {
 } as StudentHistoryImport
 const attempt = {
   id: 1,
-  course: { code: 'MC102' },
+  course: { code: 'MC102', credits: 6 },
   status: 'APPROVED',
   grade: 8,
   studyPeriod: { year: 2026, yearPeriod: 'FIRST_SEMESTER' },
@@ -42,6 +43,58 @@ describe('history import preview', () => {
     expect(
       historyImportPreview(value, [{ ...attempt, grade: 7 }])[0].kind,
     ).toBe('conflict')
+  })
+  it('selects enrichment as a complement rather than an identical record', () => {
+    const entry = historyImportPreview(value, [{ ...attempt, grade: null }])[0]
+    expect(entry.kind).toBe('complement')
+    expect(entry.changes).toEqual([
+      {
+        field: 'Nota',
+        current: 'Não informado',
+        incoming: '8',
+        effect: 'added',
+      },
+    ])
+  })
+  it('keeps imported credits informational instead of treating them as changes', () => {
+    const withoutCredits = {
+      ...value,
+      semesters: [
+        {
+          ...value.semesters[0],
+          courses: [{ ...value.semesters[0].courses[0], credits: null }],
+        },
+      ],
+    }
+    expect(historyImportPreview(withoutCredits, [attempt])[0].kind).toBe(
+      'unchanged',
+    )
+    expect(historyImportPreview(value, [attempt])[0].kind).toBe('unchanged')
+  })
+  it('explains missing data according to the actual update behavior', () => {
+    const missingGrade = {
+      ...value,
+      semesters: [
+        {
+          ...value.semesters[0],
+          courses: [{ ...value.semesters[0].courses[0], grade: null }],
+        },
+      ],
+    }
+    expect(
+      historyImportPreview(missingGrade, [attempt])[0].changes[0].effect,
+    ).toBe('removed')
+    const entry = historyImportPreview(value, [
+      {
+        ...attempt,
+        class: { code: 'A' } as NonNullable<StudentCourseAttempt['class']>,
+      },
+    ])[0]
+    expect(entry.kind).toBe('conflict')
+    expect(entry.changes[0]).toMatchObject({
+      field: 'Turma',
+      effect: 'preserved',
+    })
   })
   it('matches the course and period rather than another attempt of the same course', () => {
     expect(

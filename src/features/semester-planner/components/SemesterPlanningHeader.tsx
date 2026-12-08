@@ -22,6 +22,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
 
@@ -126,19 +133,25 @@ export function SemesterPlanningHeader({
               <Save className="size-4" /> Salvar
             </Button>
           )}
-          <select
-            aria-label="Modo do guia curricular"
-            disabled={!canEditOffers}
-            className="h-10 rounded-md border-2 border-border bg-background px-3 font-semibold sm:border-strong-border"
+          <Select
             value={guideMode}
-            onChange={(event) =>
-              onGuideModeChange(event.target.value as GuideMode)
-            }
+            onValueChange={(value) => onGuideModeChange(value as GuideMode)}
+            disabled={!canEditOffers}
           >
-            <option value="custom_curriculum">Currículo customizado</option>
-            <option value="program">Curso</option>
-            <option value="none">Nenhum</option>
-          </select>
+            <SelectTrigger
+              aria-label="Modo do guia curricular"
+              className="w-auto min-w-48 max-w-full border-border sm:border-strong-border"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="custom_curriculum">
+                Currículo customizado
+              </SelectItem>
+              <SelectItem value="program">Curso</SelectItem>
+              <SelectItem value="none">Nenhum</SelectItem>
+            </SelectContent>
+          </Select>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

@@ -44,6 +44,7 @@ import { ContextualSelect } from '@/components/patterns/ContextualSelect'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import { pomiSdk } from '@/api/client'
 import { useTheme } from '@/components/ThemeProvider'
+import { PlanningCreationCard } from '@/features/home/PlanningCreationCard'
 
 const visibilityLabels = {
   PRIVATE: 'Privado',
@@ -447,10 +448,9 @@ export function SemesterPlanningSelectionPage() {
           }}
         />
       ) : alternatives.length === 0 ? (
-        <EmptyState
-          title="Nenhum planejamento salvo"
-          description="Crie seu primeiro planejamento para escolher turmas e organizar suas alternativas de horário."
-        />
+        <div className="max-w-md">
+          <PlanningCreationCard kind="semester" />
+        </div>
       ) : (
         <>
           <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto]">

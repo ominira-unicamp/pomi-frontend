@@ -7,6 +7,7 @@ import { useAcademicCoverage } from '@/academic-record'
 import {
   evaluateSemesterPrerequisites,
   evaluateSemesterReservations,
+  prerequisiteDependsOnPriorEnrollment,
 } from '@/features/semester-planner/model/semesterEligibility'
 import {
   loadPublicCatalogCourses,
@@ -132,6 +133,28 @@ export function useSemesterEligibility({
         ] as const
       }),
     )
+    const conditionalPrerequisites = new Set<number>()
+    if (catalogData && coverage.ready && attempts && period) {
+      for (const [courseId, result] of prerequisites) {
+        const entry = entries.get(courseId)
+        if (
+          entry &&
+          prerequisiteDependsOnPriorEnrollment(
+            {
+              found: true,
+              rule: ruleFromApi(entry),
+              attempts,
+              period,
+              courseLabels: labels,
+              coverage: coverage.data,
+              coverageUnavailable: false,
+            },
+            result,
+          )
+        )
+          conditionalPrerequisites.add(courseId)
+      }
+    }
     const reservations = new Map(
       (data?.classes ?? []).map((item) => [
         item.id,
@@ -158,6 +181,7 @@ export function useSemesterEligibility({
       coverageEnabled: Boolean(userId && period),
       coverageError: coverage.error,
       prerequisites,
+      conditionalPrerequisites,
       reservations,
       prerequisitesReady,
       reservationsReady,

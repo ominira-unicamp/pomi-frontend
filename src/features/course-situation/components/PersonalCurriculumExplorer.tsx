@@ -127,8 +127,9 @@ export function PersonalCurriculumExplorer({
       <section aria-label="Registros desta disciplina" className="space-y-3">
         <h3 className="font-bold">Seus registros nesta disciplina</h3>
         <p className="text-sm text-muted-foreground">
-          Correspondência pelo identificador da disciplina. Equivalências e
-          pré-requisitos não são avaliados automaticamente nesta consulta.
+          Estas tentativas correspondem ao identificador da disciplina. O resumo
+          de integralização acima apresenta o aproveitamento curricular; os
+          pré-requisitos devem ser conferidos no planejamento.
         </p>
         {courseAttempts.length ? (
           <DataList>

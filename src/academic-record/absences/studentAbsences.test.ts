@@ -20,6 +20,8 @@ const attempt: StudentCourseAttempt = {
   evaluationMode: 'GRADE_AND_ATTENDANCE',
   status: 'ENROLLED',
   grade: null,
+  origin: 'UNKNOWN',
+  isFromOtherAdmission: false,
   course: {
     id: 20,
     code: 'MC102',

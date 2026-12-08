@@ -4,10 +4,15 @@
     "hooks/useStudentAcademicProfile",
     "components/CourseProfilePanel"
   ],
-  "features/semester-planner": ["data/semesterPlanningApi"],
+  "features/home": ["PlanningCreationCard"],
+  "features/semester-planner": [
+    "data/semesterPlanningApi",
+    "components/SemesterPlanningExample"
+  ],
   "features/curriculum-planner": [
     "data/curriculumPersistenceApi",
-    "data/curriculumPersistenceAdapter"
+    "data/curriculumPersistenceAdapter",
+    "components/CurriculumPlanningExample"
   ],
   "features/groups": ["data/groupApi", "groupNavigation"],
   "features/planning-shared": ["data/sharedPeriodPlanningApi"],

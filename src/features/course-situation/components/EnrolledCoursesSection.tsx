@@ -1,4 +1,4 @@
-import { AlertCircle, CalendarDays, LoaderCircle } from 'lucide-react'
+import { AlertCircle, CalendarDays, LoaderCircle, Plus } from 'lucide-react'
 
 import { CourseAttemptRow } from './CourseAttemptRow'
 import type { ProfessorEvaluationTarget } from '@/academic-record/components/ProfessorEvaluationDialog'
@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/patterns/Badge'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/PageLayout'
+import { Button } from '@/components/ui/button'
 import { StudentWeeklySchedule } from '@/academic-record/components/StudentWeeklySchedule'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
 
@@ -212,9 +213,14 @@ export function EnrolledCoursesSection({
         </SectionContent>
       </Section>
       <Section aria-labelledby="enrolled-courses-title">
-        <SectionTitle id="enrolled-courses-title" className="mb-3">
-          Disciplinas cursando
-        </SectionTitle>
+        <SectionHeader className="sm:items-center">
+          <SectionTitle id="enrolled-courses-title">
+            Disciplinas cursando
+          </SectionTitle>
+          <Button onClick={onNewAttempt} className="self-start sm:self-auto">
+            <Plus /> Adicionar disciplina cursando
+          </Button>
+        </SectionHeader>
         <SectionContent>
           <DataList>
             {displayedAttempts.map((attempt) => (

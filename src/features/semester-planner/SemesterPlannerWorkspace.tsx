@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { LayoutGrid, Table2, Trash2 } from 'lucide-react'
+import { Info, LayoutGrid, Table2, Trash2 } from 'lucide-react'
 import {
   scheduleDays as days,
   matchesGuideCourse,
@@ -10,6 +10,11 @@ import {
   catalogProgramVariantForSelection,
   suggestionLabel,
 } from '@pomi/planner-domain/curriculum'
+import {
+  SemesterElectiveBalance,
+  SemesterIntegralization,
+  useSemesterIntegralization,
+} from './components/SemesterIntegralization'
 
 import {
   SemesterEligibilityDetails,
@@ -130,9 +135,8 @@ function ScheduleWithCoursePreview({
       {...props}
       coursesById={coursesById}
       previewClass={
-        (guideTab === 'disciplines' && preview.classId
-          ? classById.get(preview.classId)
-          : undefined) ?? props.previewClass
+        (preview.classId ? classById.get(preview.classId) : undefined) ??
+        props.previewClass
       }
       coursePreview={
         course
@@ -223,6 +227,7 @@ export function SemesterPlannerWorkspace({
 }: {
   controller: ReturnType<typeof useSemesterPlanner>
 }) {
+  const impact = useSemesterIntegralization(controller)
   const desktopLayout = useDesktopLayout()
   const [previewStore] = useState(createPreviewStore)
   const [manualCoursePrefix, setManualCoursePrefix] = useState<string>()
@@ -771,14 +776,25 @@ export function SemesterPlannerWorkspace({
               {...coursePreviewHandlers(course.id)}
               className={`relative rounded-md border-2 border-border px-2 py-2 text-xs sm:rounded ${courseColor()}`}
             >
-              {manual && renderRemoveManualCourse(course)}
-              <button
-                type="button"
-                className="pomi-focus block rounded-sm font-black text-primary hover:text-primary/80"
-                onClick={() => showCourseDetails(course.id)}
-              >
-                {course.code}
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="pomi-focus mr-auto block rounded-sm font-black text-primary hover:text-primary/80"
+                  onClick={() => showCourseClasses(course.id)}
+                >
+                  {course.code}
+                </button>
+                <button
+                  type="button"
+                  className="pomi-focus grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={`Detalhes de ${course.code}`}
+                  title="Detalhes da disciplina"
+                  onClick={() => showCourseDetails(course.id)}
+                >
+                  <Info className="size-4" />
+                </button>
+                {manual && renderRemoveManualCourse(course)}
+              </div>
               <button
                 type="button"
                 className="block w-full text-left"
@@ -889,7 +905,7 @@ export function SemesterPlannerWorkspace({
                       >
                         Turmas
                       </Button>
-                      {manual && renderRemoveManualCourse(course, true)}
+                      {manual && renderRemoveManualCourse(course)}
                     </div>
                   </td>
                 </tr>
@@ -901,12 +917,12 @@ export function SemesterPlannerWorkspace({
       </div>
     )
   }
-  const renderRemoveManualCourse = (course: SemesterCourse, table = false) => (
+  const renderRemoveManualCourse = (course: SemesterCourse) => (
     <Button
       type="button"
       variant="ghost"
       size="icon"
-      className={`${table ? 'size-7 shrink-0' : 'absolute top-1 right-1 size-6'} text-destructive`}
+      className="size-7 shrink-0 text-destructive"
       aria-label={`Remover ${course.code} das disciplinas manuais`}
       title="Remover disciplina do guia"
       disabled={!offersEditable}
@@ -1667,8 +1683,23 @@ export function SemesterPlannerWorkspace({
                                 <h4 className="text-xs font-black tracking-wide text-muted-foreground uppercase">
                                   Eletiva: {requirement.requiredCredits}{' '}
                                   créditos
-                                  {broadSelectors.length
-                                    ? ` · ${broadSelectors.map((selector) => selectorLabel(selector)).join(', ')}`
+                                  <SemesterElectiveBalance
+                                    impact={impact}
+                                    requirement={requirement}
+                                    index={index}
+                                  />
+                                  {broadSelectors.some(
+                                    (selector) => selector.type !== 'anyCourse',
+                                  )
+                                    ? ` · ${broadSelectors
+                                        .filter(
+                                          (selector) =>
+                                            selector.type !== 'anyCourse',
+                                        )
+                                        .map((selector) =>
+                                          selectorLabel(selector),
+                                        )
+                                        .join(', ')}`
                                     : ''}
                                 </h4>
                                 {renderDisciplineCollection(
@@ -1853,6 +1884,20 @@ export function SemesterPlannerWorkspace({
           className={mobileView === 'selection' ? 'block' : 'hidden xl:block'}
         >
           <PlannerSelectionTray
+            integralization={(hasEnrollmentImpediments) => (
+              <SemesterIntegralization
+                hasEnrollmentImpediments={hasEnrollmentImpediments}
+                impact={impact}
+                onConfigure={() => {
+                  setConfigurationMode(
+                    guideMode === 'custom_curriculum'
+                      ? 'custom_curriculum'
+                      : 'program',
+                  )
+                  setGuideConfigurationOpen(true)
+                }}
+              />
+            )}
             summary={plannerSummary}
             conflicts={detailedConflicts}
             selectedClasses={snapshot.selectedClasses}

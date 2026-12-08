@@ -1,9 +1,9 @@
-import type { createStudentHistoryInput } from '@ominira/pomi-sdk/generated/app'
+import type { StudentHistoryImport as ImportBody } from '../data/studentApi'
 
 export const studentHistoryImportFormat = 'pomi-student-history'
 export const studentHistoryImportVersion = 1
 
-export type StudentHistoryImport = createStudentHistoryInput['body']
+export type StudentHistoryImport = ImportBody
 export type StudentHistoryImportSemester =
   StudentHistoryImport['semesters'][number]
 export type StudentHistoryImportCourse =
@@ -40,6 +40,8 @@ function statusFor(value: string) {
     return 'APPROVED_BY_ATTENDANCE' as const
   if (status.includes('Aprovado - Proficiência'))
     return 'APPROVED_BY_PROFICIENCY' as const
+  if (status.includes('Insuficiente')) return 'INSUFFICIENT' as const
+  if (status.includes('Reprovado por Nota')) return 'FAILED_BY_GRADE' as const
   if (status.includes('Suficiente')) return 'SUFFICIENT' as const
   if (status.includes('Reprovado por Frequência'))
     return 'FAILED_BY_ATTENDANCE' as const
@@ -142,6 +144,8 @@ function parseText(text: string): StudentHistoryParseResult {
       workloadHours: parseNumber(rowMatch.at(4) ?? '-'),
       credits: parseNumber(rowMatch.at(5) ?? '-'),
       status,
+      origin:
+        status === 'APPROVED_BY_PROFICIENCY' ? 'PROFICIENCY' : 'REGULAR',
     })
   }
   if (current) semesters.push(current)

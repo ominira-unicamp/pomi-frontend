@@ -11,6 +11,7 @@ import { Field, FieldError, FieldLabel } from '@/components/patterns/Field'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { mostRecentStudyPeriodsFirst } from '@/catalog/model/studyPeriodOrdering'
 import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
@@ -23,6 +24,8 @@ export type CourseAttemptFormState = Readonly<{
   evaluationMode: StudentCourseEvaluationMode | ''
   status: StudentCourseAttemptStatus | ''
   grade: string
+  origin?: 'UNKNOWN' | 'REGULAR' | 'PROFICIENCY' | 'CREDIT_TRANSFER'
+  isFromOtherAdmission: boolean
 }>
 
 export function CourseAttemptDialog({
@@ -72,7 +75,36 @@ export function CourseAttemptDialog({
     >
       <div className="space-y-4">
         <Field>
-          <FieldLabel>Período letivo</FieldLabel>
+          <FieldLabel>Origem do registro</FieldLabel>
+          <AutocompleteSelect
+            ariaLabel="Origem do registro"
+            value={
+              form.origin ?? (form.editingAttemptId ? 'UNKNOWN' : 'REGULAR')
+            }
+            options={[
+              { value: 'UNKNOWN', label: 'Não informada' },
+              { value: 'REGULAR', label: 'Disciplina cursada' },
+              { value: 'PROFICIENCY', label: 'Proficiência' },
+              { value: 'CREDIT_TRANSFER', label: 'Aproveitamento de estudos' },
+            ]}
+            onValueChange={(value) =>
+              update({ origin: value as CourseAttemptFormState['origin'] })
+            }
+          />
+        </Field>
+        <Field>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <Checkbox
+              checked={form.isFromOtherAdmission}
+              onCheckedChange={(checked) =>
+                update({ isFromOtherAdmission: checked === true })
+              }
+            />
+            Disciplina de outro ingresso
+          </label>
+        </Field>
+        <Field>
+          <FieldLabel>Período letivo (obrigatório)</FieldLabel>
           <AutocompleteSelect
             ariaLabel="Período letivo"
             value={form.studyPeriodId}
@@ -80,7 +112,7 @@ export function CourseAttemptDialog({
               value: String(period.id),
               label: studyPeriodLabel(period),
             }))}
-            placeholder="Escolha o período (opcional)"
+            placeholder="Escolha o período"
             onValueChange={(studyPeriodId) =>
               update({
                 studyPeriodId,
@@ -136,29 +168,16 @@ export function CourseAttemptDialog({
         </Field>
         <Field>
           <FieldLabel>Modalidade de avaliação</FieldLabel>
-          <AutocompleteSelect
-            ariaLabel="Modalidade de avaliação"
-            value={form.evaluationMode}
-            options={evaluationModes.map(([value, label]) => ({
-              value,
-              label,
-            }))}
-            placeholder={
-              evaluationModeLoading
-                ? 'Carregando modalidade do catálogo'
-                : form.studyPeriodId
+          <p className="min-h-10 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            {evaluationModeLoading
+              ? 'Carregando modalidade do catálogo'
+              : (evaluationModes.find(
+                  ([value]) => value === form.evaluationMode,
+                )?.[1] ??
+                (form.studyPeriodId
                   ? 'Modalidade não encontrada no catálogo'
-                  : 'Escolha a modalidade de avaliação'
-            }
-            disabled={Boolean(form.studyPeriodId) || evaluationModeLoading}
-            onValueChange={(value) =>
-              update({
-                evaluationMode: value as StudentCourseEvaluationMode,
-                status: '',
-                grade: '',
-              })
-            }
-          />
+                  : 'Definida pelo período letivo'))}
+          </p>
           {form.studyPeriodId &&
             !evaluationModeLoading &&
             !form.evaluationMode && (
@@ -214,6 +233,7 @@ export function CourseAttemptDialog({
         <Button
           className="w-full"
           disabled={
+            !form.studyPeriodId ||
             !form.status ||
             !form.evaluationMode ||
             Boolean(gradeError) ||

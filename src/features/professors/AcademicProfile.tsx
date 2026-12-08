@@ -154,6 +154,9 @@ function SourceCollection({
           ({items.length} {keywords ? 'termos' : 'registros'})
         </span>
       </h2>
+      <p className="mb-3 mt-1 text-xs text-muted-foreground">
+        Fonte: Currículo Lattes.
+      </p>
       {!hasCount && (
         <p className="my-2 text-xs text-muted-foreground">
           Contagens indisponíveis; ordem alfabética.
