@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CourseSituationPage } from './CourseSituationPage'
 import type { ReactNode } from 'react'
+import { currentStudyPeriod } from '@/catalog/model/studyPeriod'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -19,6 +20,7 @@ const {
   listStudentAbsences,
   createStudentProfile,
   patchStudentProfile,
+  createStudentCourseAttempt,
 } = vi.hoisted(() => ({
   listStudentCourseAttempts: vi.fn(),
   listClassesForStudentCourseAttempt: vi.fn(),
@@ -30,6 +32,15 @@ const {
   listStudentAbsences: vi.fn(),
   createStudentProfile: vi.fn(),
   patchStudentProfile: vi.fn(),
+  createStudentCourseAttempt: vi.fn(),
+}))
+const staticCourseState = vi.hoisted(() => ({
+  courses: [] as Array<{
+    id: string
+    code: string
+    name: string
+    credits: number
+  }>,
 }))
 const login = vi.fn()
 const authState = {
@@ -72,7 +83,7 @@ vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
     load: () =>
       Promise.resolve({
         ok: true,
-        value: { catalogPrograms: [], courses: [] },
+        value: { catalogPrograms: [], courses: staticCourseState.courses },
       }),
   }),
 }))
@@ -84,7 +95,7 @@ vi.mock('@/academic-record/data/studentApi', () => ({
   listStudyPeriods,
   getCourseEvaluationForStudyPeriod,
   getProfessorEvaluation,
-  createStudentCourseAttempt: vi.fn(),
+  createStudentCourseAttempt,
   deleteStudentCourseAttempt,
   patchStudentCourseAttempt: vi.fn(),
   createStudentProfile,
@@ -123,6 +134,8 @@ function renderPage() {
 
 describe('CourseSituationPage', () => {
   beforeEach(() => {
+    staticCourseState.courses = []
+    createStudentCourseAttempt.mockReset().mockResolvedValue(undefined)
     academicState.studentId = 17
     authState.isAuthenticated = true
     login.mockReset()
@@ -305,14 +318,57 @@ describe('CourseSituationPage', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog.className).toContain('bottom-0')
     expect(dialog.className).toContain('slide-in-from-bottom')
-    expect(screen.getByText('Definida pelo período letivo')).toBeTruthy()
+    expect(screen.queryByText('Definida pelo período letivo')).toBeNull()
     expect(
       screen.queryByRole('combobox', { name: 'Modalidade de avaliação' }),
     ).toBeNull()
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' })
-        .disabled,
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Adicionar disciplina',
+      }).disabled,
     ).toBe(true)
+  })
+
+  it('submits an enrolled course without assessment in the period catalog', async () => {
+    staticCourseState.courses = [
+      {
+        id: '42',
+        code: 'MO401',
+        name: 'Arquitetura de Computadores',
+        credits: 4,
+      },
+    ]
+    const period = currentStudyPeriod()
+    listStudyPeriods.mockResolvedValue([
+      { id: 99, ...period, startDate: '2026-01-01T00:00:00.000Z' },
+    ])
+    getCourseEvaluationForStudyPeriod.mockResolvedValue(null)
+    renderPage()
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Adicionar disciplina cursando',
+      }),
+    )
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Disciplina' }))
+    fireEvent.click(await screen.findByRole('option', { name: /^MO401/ }))
+    const save = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Adicionar disciplina',
+    })
+    await waitFor(() => expect(save.disabled).toBe(false))
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(createStudentCourseAttempt).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          courseId: 42,
+          studyPeriodId: 99,
+          classId: null,
+          status: 'ENROLLED',
+          grade: null,
+        }),
+        authState.getAccessToken,
+      ),
+    )
   })
 
   it('opens an existing attempt without focusing a selector', async () => {
@@ -405,9 +461,7 @@ describe('CourseSituationPage', () => {
     const period = await screen.findByRole('combobox', {
       name: 'Período letivo',
     })
-    const classSelect = screen.getByRole('combobox', {
-      name: 'Turma (opcional)',
-    })
+    const classSelect = await screen.findByText(/Nenhuma turma disponível/)
     const evaluationMode = await screen.findByText('Nota e frequência')
     const result = screen.getByRole('combobox', {
       name: 'Resultado da tentativa',
@@ -623,8 +677,9 @@ describe('CourseSituationPage', () => {
       'Informe uma nota entre 0 e 10.',
     )
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' })
-        .disabled,
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Salvar alterações',
+      }).disabled,
     ).toBe(true)
   })
 

@@ -5,6 +5,7 @@ import { SemesterPlanCreationPage } from './SemesterPlanCreationPage'
 import { ApiError } from '@/api/errors'
 
 const mocks = vi.hoisted(() => ({
+  loadProgramOptions: vi.fn(),
   create: vi.fn(),
   navigate: vi.fn(),
   ensure: vi.fn().mockResolvedValue(1),
@@ -46,8 +47,9 @@ vi.mock('@/features/curriculum-planner/data/curriculumPersistenceApi', () => ({
   listCurricula: () => Promise.resolve([{ id: 12, name: 'Meu currículo' }]),
 }))
 vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
-  loadProgramOptions: () =>
-    Promise.resolve({
+  loadProgramOptions: (...args: Array<unknown>) => {
+    mocks.loadProgramOptions(...args)
+    return Promise.resolve({
       ok: true,
       value: {
         courses: [],
@@ -68,7 +70,8 @@ vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
           },
         ],
       },
-    }),
+    })
+  },
 }))
 vi.mock('./data/semesterPlanningApi', () => ({
   createSemesterPlanning: mocks.create,
@@ -362,4 +365,10 @@ it('does not repeat a creation whose response was lost', async () => {
   } finally {
     log.mockRestore()
   }
+})
+
+it('loads all courses before a catalog is selected', async () => {
+  open()
+  await waitFor(() => expect(mocks.loadProgramOptions).toHaveBeenCalledWith())
+  expect((await screen.findByTestId('selected-program')).textContent).toBe('')
 })

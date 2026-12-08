@@ -1,7 +1,9 @@
 import type { StudentClassSchedule } from '@/academic-record/data/studentApi'
-import type { StudyPeriodReference } from '@/catalog/model/studyPeriod'
-
-export const academicTimeZone = 'America/Sao_Paulo'
+import {
+  academicTimeZone,
+  currentStudyPeriod,
+  studyPeriodCode,
+} from '@/catalog/model/studyPeriod'
 
 type ScheduleDay = StudentClassSchedule['dayOfWeek']
 
@@ -28,16 +30,7 @@ function dateParts(date: Date) {
 }
 
 export function currentStudyPeriodCode(date = new Date()) {
-  const { year, month } = dateParts(date)
-  return `${year}s${month <= 6 ? 1 : 2}`
-}
-
-export function currentStudyPeriod(date = new Date()): StudyPeriodReference {
-  const { year, month } = dateParts(date)
-  return {
-    year,
-    yearPeriod: month <= 6 ? 'FIRST_SEMESTER' : 'SECOND_SEMESTER',
-  }
+  return studyPeriodCode(currentStudyPeriod(date))
 }
 
 export function currentScheduleDay(date = new Date()) {

@@ -45,6 +45,7 @@ import {
   stateFromDocument,
 } from '@/features/curriculum-planner/data/curriculumPersistenceApi'
 import { persistCurriculumState } from '@/features/curriculum-planner/data/curriculumPersistenceAdapter'
+import { useRetainedPlanningDraft } from '@/planning-drafts/hooks/useRetainedPlanningDraft'
 import { curriculumDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { setCourseCompleted } from '@/academic-record/data/studentApi'
 import { useCurriculumRemoteData } from '@/features/curriculum-planner/hooks/useCurriculumRemoteData'
@@ -126,9 +127,12 @@ export function CurriculumPlannerProvider({
   const sessionSubject = auth.sessionSubject ?? 'anonymous-session'
   const queryClient = useQueryClient()
   const [draftBootstrap] = useState(() =>
-    queryClient.getQueryData<CurriculumDraftBootstrap>(
-      curriculumDraftBootstrapKey,
-    ),
+    !auth.isAuthenticated &&
+    (!routeCurriculumId || routeCurriculumId === 'rascunho')
+      ? queryClient.getQueryData<CurriculumDraftBootstrap>(
+          curriculumDraftBootstrapKey,
+        )
+      : undefined,
   )
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<number>()
   const [entryState, setEntryState] = useState<'selection' | 'editing'>(
@@ -203,10 +207,6 @@ export function CurriculumPlannerProvider({
     }
     remoteDocument.current ??= remoteQuery.data?.document
   }, [documentIdentity, remoteQuery.data?.document])
-  useEffect(() => {
-    if (draftBootstrap)
-      queryClient.removeQueries({ queryKey: curriculumDraftBootstrapKey })
-  }, [draftBootstrap, queryClient])
 
   const planningSession = useMemo(
     () => createCurriculumPlanningSession(planner),
@@ -216,6 +216,35 @@ export function CurriculumPlannerProvider({
     planningSession.subscribe,
     planningSession.getState,
   )
+
+  const retainedDraft = useMemo<CurriculumDraftBootstrap | undefined>(() => {
+    const snapshot = sessionState.snapshot
+    if (
+      auth.isAuthenticated ||
+      injectedPlanner ||
+      activeCurriculumId ||
+      effectiveEntryState !== 'editing' ||
+      !snapshot
+    )
+      return undefined
+    return {
+      name: draftName ?? 'Meu planejamento',
+      state: {
+        revision: snapshot.revision,
+        selection: snapshot.selection,
+        plan: snapshot.plan,
+        academicRecord: snapshot.academicRecord,
+      },
+    }
+  }, [
+    auth.isAuthenticated,
+    injectedPlanner,
+    activeCurriculumId,
+    effectiveEntryState,
+    sessionState.snapshot,
+    draftName,
+  ])
+  useRetainedPlanningDraft(curriculumDraftBootstrapKey, retainedDraft)
 
   const staticDataQuery = useQuery({
     queryKey: publicQueryKeys.curriculumCatalog(),

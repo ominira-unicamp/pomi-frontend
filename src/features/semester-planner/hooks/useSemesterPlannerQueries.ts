@@ -34,8 +34,6 @@ export function useSemesterPlannerQueries({
   needsPrograms = false,
   needsCurricula = false,
   needsSavedCurriculum = false,
-  programsCatalogId,
-  savedProgramId,
   beforeRefresh,
 }: {
   getAccessToken: () => Promise<string>
@@ -47,8 +45,6 @@ export function useSemesterPlannerQueries({
   needsCurricula?: boolean
   needsSavedCurriculum?: boolean
   needsPrograms?: boolean
-  programsCatalogId?: number
-  savedProgramId?: number
   beforeRefresh?: () => Promise<void>
 }) {
   const auth = useOptionalAuth()
@@ -161,26 +157,14 @@ export function useSemesterPlannerQueries({
     meta: { publicResources: ['catalogs'] },
   })
   const anonymousCurriculumDataQuery = useQuery({
-    queryKey: [
-      'public',
-      'program-options',
-      programsCatalogId ?? 'all',
-      savedProgramId ?? 'none',
-    ],
+    queryKey: ['public', 'program-options', 'all'],
     meta: { publicResources: ['catalog-programs', 'catalog-program'] },
     queryFn: async () => {
-      const result = await loadProgramOptions(
-        programsCatalogId ? { catalogId: programsCatalogId } : undefined,
-        undefined,
-        programsCatalogId ? undefined : savedProgramId,
-      )
+      const result = await loadProgramOptions()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    enabled:
-      authInitialized &&
-      needsPrograms &&
-      Boolean(programsCatalogId || savedProgramId),
+    enabled: authInitialized && needsPrograms,
     staleTime: 0,
   })
   const anonymousSuggestionsQuery = useQuery({

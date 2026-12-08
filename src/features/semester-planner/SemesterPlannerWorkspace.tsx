@@ -287,7 +287,9 @@ export function SemesterPlannerWorkspace({
     setProgramLanguageId,
     anonymousCatalogPrograms,
     anonymousCatalogs,
-    programCatalogPrograms,
+    programOptions,
+    programId,
+    setProgramId,
     selectedProgramCatalog,
     anonymousSuggestions,
   } = controller.guide
@@ -533,6 +535,17 @@ export function SemesterPlannerWorkspace({
       )}
     </div>
   )
+  const selectedProgramId =
+    programId || selectedProgramCatalog?.program.id || ''
+  const courseCatalogMismatch = Boolean(
+    programCatalogId &&
+    selectedProgramId &&
+    !anonymousCatalogPrograms.some(
+      (item) =>
+        item.catalog.id === programCatalogId &&
+        item.program.id === selectedProgramId,
+    ),
+  )
   const programGuideConfiguration = (
     <div className="space-y-3">
       <label className="block text-xs font-extrabold">
@@ -545,13 +558,12 @@ export function SemesterPlannerWorkspace({
           onValueChange={(value) => {
             setProgramCatalogTouched(true)
             setProgramCatalogId(value)
-            const currentProgram = selectedProgramCatalog?.program
-            const nextCatalogProgram = currentProgram
+            setProgramId(selectedProgramId)
+            const nextCatalogProgram = selectedProgramId
               ? anonymousCatalogPrograms.find(
                   (item) =>
                     item.catalog.id === value &&
-                    (item.program.id === currentProgram.id ||
-                      item.program.code === currentProgram.code),
+                    item.program.id === selectedProgramId,
                 )
               : undefined
             const nextVariant = nextCatalogProgram
@@ -568,32 +580,36 @@ export function SemesterPlannerWorkspace({
         Curso
         <AutocompleteSelect
           ariaLabel="Curso do guia"
-          value={programCatalogProgramId}
-          disabled={!programCatalogId}
-          options={programCatalogPrograms.map((catalogProgram) => ({
-            value: catalogProgram.id,
-            label: `${catalogProgram.program.code} — ${catalogProgram.program.name}`,
+          value={selectedProgramId}
+          options={programOptions.map((program) => ({
+            value: program.id,
+            label: `${program.code} — ${program.name}`,
           }))}
-          placeholder={
-            programCatalogId
-              ? 'Escolha o curso'
-              : 'Escolha um catálogo primeiro'
-          }
+          placeholder="Escolha o curso"
           onValueChange={(value) => {
             const catalogProgram = anonymousCatalogPrograms.find(
-              (item) => item.id === value,
+              (item) =>
+                item.program.id === value &&
+                item.catalog.id === programCatalogId,
             )
+            setProgramId(value)
             const variant = catalogProgram
               ? catalogProgramVariantForSelection(catalogProgram)
               : undefined
             setProgramCatalogTouched(true)
-            setProgramCatalogProgramId(value)
+            setProgramCatalogProgramId(catalogProgram?.id ?? '')
             setProgramCatalogProgramVariantId(variant?.id ?? '')
             setProgramLanguageId('')
             setAnonymousSuggestionId('')
           }}
         />
       </label>
+      {courseCatalogMismatch && (
+        <p role="status" className="text-sm text-muted-foreground">
+          O curso escolhido não está disponível no catálogo selecionado. Escolha
+          outro curso ou catálogo.
+        </p>
+      )}
       {selectedProgramCatalog && selectedProgramCatalog.variants.length > 1 ? (
         <label className="block text-xs font-extrabold">
           Modalidade
@@ -638,31 +654,33 @@ export function SemesterPlannerWorkspace({
           />
         </label>
       )}
-      <label className="block text-xs font-extrabold">
-        Sugestão curricular
-        <AutocompleteSelect
-          ariaLabel="Sugestão do curso"
-          value={anonymousSuggestionId}
-          disabled={
-            !programCatalogProgramVariantId ||
-            anonymousSuggestionsQuery.isLoading ||
-            anonymousSuggestions.length === 1
-          }
-          emptyLabel="Sem sugestão"
-          options={anonymousSuggestions.map((item) => ({
-            value: item.id,
-            label: suggestionLabel(item),
-          }))}
-          placeholder={
-            anonymousSuggestionsQuery.isLoading
-              ? 'Carregando sugestões'
-              : anonymousSuggestions.length
-                ? 'Escolha a sugestão'
-                : 'Sem sugestão para esta modalidade'
-          }
-          onValueChange={setAnonymousSuggestionId}
-        />
-      </label>
+      {anonymousSuggestions.length > 0 && (
+        <label className="block text-xs font-extrabold">
+          Sugestão curricular
+          <AutocompleteSelect
+            ariaLabel="Sugestão do curso"
+            value={anonymousSuggestionId}
+            disabled={
+              !programCatalogProgramVariantId ||
+              anonymousSuggestionsQuery.isLoading ||
+              anonymousSuggestions.length === 1
+            }
+            emptyLabel="Sem sugestão"
+            options={anonymousSuggestions.map((item) => ({
+              value: item.id,
+              label: suggestionLabel(item),
+            }))}
+            placeholder={
+              anonymousSuggestionsQuery.isLoading
+                ? 'Carregando sugestões'
+                : anonymousSuggestions.length
+                  ? 'Escolha a sugestão'
+                  : 'Sem sugestão para esta modalidade'
+            }
+            onValueChange={setAnonymousSuggestionId}
+          />
+        </label>
+      )}
       {anonymousSuggestionsQuery.isError && (
         <p role="alert" className="text-xs text-destructive">
           Não foi possível carregar as sugestões.{' '}
@@ -711,17 +729,23 @@ export function SemesterPlannerWorkspace({
           ? 'Escolha um currículo salvo para preencher este guia.'
           : 'Preencha o curso para mostrar os semestres sugeridos e os blocos de disciplinas.'}
       </p>
-      <Button
-        variant="outline"
-        onClick={() => {
-          setConfigurationMode(
-            guideMode === 'custom_curriculum' ? 'custom_curriculum' : 'program',
-          )
-          setGuideConfigurationOpen(true)
-        }}
-      >
-        Configurar guia
-      </Button>
+      {guideMode === 'program' ? (
+        !guideConfigurationOpen && programGuideConfiguration
+      ) : (
+        <Button
+          variant="outline"
+          onClick={() => {
+            setConfigurationMode(
+              guideMode === 'custom_curriculum'
+                ? 'custom_curriculum'
+                : 'program',
+            )
+            setGuideConfigurationOpen(true)
+          }}
+        >
+          Configurar guia
+        </Button>
+      )}
     </section>
   )
   const classAvailabilityStatus = (courseId: number) => {
@@ -1111,7 +1135,7 @@ export function SemesterPlannerWorkspace({
             />
           </div>
           <div
-            className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 flex-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
+            className={`${mobileView === 'selection' ? 'hidden xl:grid' : 'grid'} min-h-0 min-w-0 flex-1 grid-cols-1 gap-5 xl:gap-0 xl:grid-cols-[minmax(37rem,6fr)_minmax(28rem,5fr)]`}
           >
             <div
               className={`${mobileView === 'schedule' ? 'block' : 'hidden'} min-h-0 min-w-0 xl:block`}
@@ -1159,7 +1183,7 @@ export function SemesterPlannerWorkspace({
               )}
             </div>
             <aside
-              className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 flex-col lg:h-full xl:flex xl:border-l xl:border-border xl:bg-card`}
+              className={`${mobileView === 'builder' ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col lg:h-full xl:flex xl:border-l xl:border-border xl:bg-card`}
             >
               <div className="flex items-center gap-2 border-b border-border pb-3 xl:p-3">
                 <div className="grid min-w-0 flex-1 grid-cols-2 [&_button]:shadow-none [&_button:hover]:translate-x-0 [&_button:hover]:translate-y-0 [&_button:hover]:shadow-none">

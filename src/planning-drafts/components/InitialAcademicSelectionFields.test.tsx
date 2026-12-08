@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -155,4 +156,54 @@ describe('InitialAcademicSelectionFields', () => {
       languageId: '',
     })
   })
+})
+
+it('selects a course before a catalog and preserves it across incompatible catalogs', async () => {
+  function Selection() {
+    const [value, setValue] = useState({
+      catalogId: '',
+      programId: '',
+      catalogProgramId: '',
+      catalogProgramVariantId: '',
+      languageId: '',
+    })
+    return (
+      <InitialAcademicSelectionFields
+        staticData={staticData}
+        value={value}
+        onChange={setValue}
+        showCourseCatalogMismatch
+        catalogOptions={[
+          { value: 'catalog', label: 'Catálogo 2025' },
+          { value: 'other', label: 'Catálogo 2024' },
+        ]}
+      />
+    )
+  }
+  render(<Selection />)
+  const course = screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Programa inicial',
+  })
+  const catalog = screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Catálogo inicial',
+  })
+  fireEvent.focus(course)
+  fireEvent.click(await screen.findByText('20 — Com opções'))
+  expect(course.value).toBe('20 — Com opções')
+  expect(screen.queryByRole('status')).toBeNull()
+
+  fireEvent.focus(catalog)
+  fireEvent.click(await screen.findByText('Catálogo 2024'))
+  expect(course.value).toBe('20 — Com opções')
+  expect(screen.getByRole('status').textContent).toContain(
+    'O curso escolhido não está disponível no catálogo selecionado',
+  )
+
+  fireEvent.focus(catalog)
+  fireEvent.click(await screen.findByText('Catálogo 2025'))
+  expect(course.value).toBe('20 — Com opções')
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(
+    screen.getByRole('combobox', { name: 'Modalidade inicial' }),
+  ).toBeTruthy()
 })

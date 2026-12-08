@@ -1,3 +1,5 @@
+export const academicTimeZone = 'America/Sao_Paulo'
+
 export type StudyPeriodYearPeriod =
   | 'FIRST_SEMESTER'
   | 'SECOND_SEMESTER'
@@ -8,6 +10,20 @@ export type StudyPeriodReference = Readonly<{
   year: number
   yearPeriod: StudyPeriodYearPeriod
 }>
+
+export function currentStudyPeriod(date = new Date()): StudyPeriodReference {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: academicTimeZone,
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(date)
+  const year = Number(parts.find((part) => part.type === 'year')?.value)
+  const month = Number(parts.find((part) => part.type === 'month')?.value)
+  return {
+    year,
+    yearPeriod: month <= 6 ? 'FIRST_SEMESTER' : 'SECOND_SEMESTER',
+  }
+}
 
 export function studyPeriodCode(period: StudyPeriodReference) {
   const suffix: Record<StudyPeriodYearPeriod, string> = {

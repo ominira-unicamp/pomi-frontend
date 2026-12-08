@@ -23,7 +23,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { InlineMessage } from '@/components/patterns/InlineMessage'
-import { studyPeriodLabel } from '@/catalog/model/studyPeriod'
+import {
+  currentStudyPeriod,
+  studyPeriodLabel,
+} from '@/catalog/model/studyPeriod'
 import { Card } from '@/components/ui/card'
 import {
   Dialog,
@@ -115,9 +118,14 @@ export function CourseSituationPage({
       ...currentSearch,
       tab: tab === 'enrolled' ? undefined : tab,
     })
-  const [attemptDialogOpen, setAttemptDialogOpen] = useState(false)
-  const [attemptForm, setAttemptFormState] =
-    useState<CourseAttemptFormState>(emptyAttemptForm)
+  const [attemptDialogOpen, setAttemptDialogOpen] = useState(
+    search?.action === 'attempt',
+  )
+  const [attemptForm, setAttemptFormState] = useState<CourseAttemptFormState>(
+    search?.action === 'attempt'
+      ? { ...emptyAttemptForm, status: 'ENROLLED' }
+      : emptyAttemptForm,
+  )
   const [attemptFeedback, setAttemptFeedback] = useState<string>()
   const [attemptError, setAttemptError] = useState<string>()
   const [attemptSaving, setAttemptSaving] = useState(false)
@@ -163,16 +171,48 @@ export function CourseSituationPage({
 
   useEffect(() => {
     if (!attemptForm.studyPeriodId || !evaluationModeQuery.isSuccess) return
-    setAttemptFormState((current) => ({
-      ...current,
-      evaluationMode: evaluationModeQuery.data ?? '',
-      status: '',
-      grade: '',
-    }))
+    setAttemptFormState((current) => {
+      const evaluationMode = evaluationModeQuery.data ?? ''
+      if (current.evaluationMode === evaluationMode) return current
+      return {
+        ...current,
+        evaluationMode,
+        status: current.status === 'ENROLLED' ? 'ENROLLED' : '',
+        grade: '',
+      }
+    })
   }, [
+    attemptForm.courseId,
     attemptForm.studyPeriodId,
     evaluationModeQuery.data,
     evaluationModeQuery.isSuccess,
+  ])
+
+  useEffect(() => {
+    if (
+      !attemptDialogOpen ||
+      attemptForm.status !== 'ENROLLED' ||
+      attemptForm.studyPeriodId ||
+      !periodsQuery.isSuccess
+    )
+      return
+    const current = currentStudyPeriod()
+    const period = periodsQuery.data.find(
+      (item) =>
+        item.year === current.year && item.yearPeriod === current.yearPeriod,
+    )
+    if (period)
+      setAttemptFormState((value) =>
+        value.status === 'ENROLLED' && !value.studyPeriodId
+          ? { ...value, studyPeriodId: String(period.id) }
+          : value,
+      )
+  }, [
+    attemptDialogOpen,
+    attemptForm.status,
+    attemptForm.studyPeriodId,
+    periodsQuery.data,
+    periodsQuery.isSuccess,
   ])
 
   const attempts = attemptsQuery.data ?? []
@@ -303,12 +343,15 @@ export function CourseSituationPage({
     const { editingAttemptId, courseId, studyPeriodId, classId } = attemptForm
     const evaluationMode = attemptForm.evaluationMode
     const status = attemptForm.status
-    if (!studyPeriodId || !status || !evaluationMode) return
+    if (!studyPeriodId || !status) return
     const body = {
       studyPeriodId: studyPeriodId ? Number(studyPeriodId) : null,
       classId: classId ? Number(classId) : null,
       status,
-      grade: evaluationMode === 'GRADE_AND_ATTENDANCE' ? numericGrade : null,
+      grade:
+        evaluationMode === 'GRADE_AND_ATTENDANCE' || !evaluationMode
+          ? numericGrade
+          : null,
       origin:
         attemptForm.origin ??
         (status === 'APPROVED_BY_PROFICIENCY'
@@ -760,14 +803,33 @@ export function CourseSituationPage({
         open={attemptDialogOpen}
         form={attemptForm}
         periods={periodsQuery.data ?? []}
+        periodsLoading={periodsQuery.isLoading}
+        periodsError={periodsQuery.isError}
         courses={staticQuery.data?.courses ?? []}
         classes={classesQuery.data ?? []}
         classesLoading={classesQuery.isLoading}
         evaluationModeLoading={evaluationModeQuery.isLoading}
+        classesError={classesQuery.isError}
+        evaluationModeError={evaluationModeQuery.isError}
+        coursesError={staticQuery.isError}
+        coursesLoading={staticQuery.isLoading}
+        onRetry={() => {
+          if (periodsQuery.isError) void periodsQuery.refetch()
+          if (staticQuery.isError) void staticQuery.refetch()
+          if (classesQuery.isError) void classesQuery.refetch()
+          if (evaluationModeQuery.isError) void evaluationModeQuery.refetch()
+        }}
         gradeError={gradeError}
         operationError={attemptError}
         saving={attemptSaving}
-        onOpenChange={setAttemptDialogOpen}
+        onOpenChange={(open) => {
+          setAttemptDialogOpen(open)
+          if (!open && currentSearch.action === 'attempt')
+            changeSearch(
+              { ...currentSearch, action: undefined },
+              { replace: true },
+            )
+        }}
         onFormChange={setAttemptForm}
         onSave={() => void saveAttempt()}
       />

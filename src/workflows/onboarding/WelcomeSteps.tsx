@@ -187,6 +187,8 @@ export function ProfileWelcomeStep({
   const auth = useOptionalAuth()
   const client = useQueryClient()
   const profile = useWelcomeProfile(userId)
+  const accountName =
+    typeof auth.profile?.name === 'string' ? auth.profile.name.trim() : ''
   const [identity, setIdentity] = useState<{
     displayName: string
     bio: string
@@ -198,13 +200,13 @@ export function ProfileWelcomeStep({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const value = identity ?? {
-    displayName: profile.data?.displayName ?? '',
+    displayName: profile.data?.displayName || accountName,
     bio: profile.data?.bio ?? '',
   }
   const visibility = privacy ?? profile.data
   const identityDirty = Boolean(
-    identity &&
-    (value.displayName !== profile.data?.displayName ||
+    profile.data &&
+    (value.displayName !== profile.data.displayName ||
       value.bio !== (profile.data.bio ?? '')),
   )
   const privacyDirty = Boolean(
@@ -381,7 +383,7 @@ export function ProfileWelcomeStep({
               [
                 ['PRIVATE', 'Somente eu'],
                 ['FRIENDS', 'Meus amigos'],
-                ['PUBLIC', 'Usuários conectados ao POMI'],
+                ['PUBLIC', 'Todos usuários'],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="flex min-h-11 items-center gap-3">

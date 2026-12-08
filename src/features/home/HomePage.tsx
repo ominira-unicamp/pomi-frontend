@@ -21,6 +21,7 @@ import type { StudentClassSchedule } from '@/academic-record/data/studentApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { PageContainer, PageHeader } from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { SectionHeader, SectionTitle } from '@/components/patterns/Section'
 import { cn } from '@/lib/utils'
 import { ResponsiveColumns } from '@/components/patterns/ResponsiveColumns'
@@ -486,6 +487,7 @@ function StudentHome({
   const client = useQueryClient()
   const { selectedDate } = daily
   const attemptsQuery = useAttempts(userId)
+  const { studentId, userQuery, profileQuery } = useStudentAcademicProfile()
   const period = studyPeriodFromCode(
     currentStudyPeriodCode(dateFromAcademicDateKey(selectedDate)),
   )!
@@ -572,30 +574,83 @@ function StudentHome({
     friendships.isError ||
     evaluations.isError
   const classIds = new Set(periodAttempts.map((attempt) => attempt.classId))
+  const hasDefinedLink = Boolean(
+    studentId && profileQuery.data?.programId && profileQuery.data?.catalogId,
+  )
+  const noAcademicLink =
+    userQuery.isSuccess &&
+    (!studentId || (profileQuery.isSuccess && !hasDefinedLink))
+  const hasNoAttempts =
+    attemptsQuery.isSuccess && (attemptsQuery.data?.length ?? 0) === 0
   const agenda = (
-    <HomeResource query={attemptsQuery} label="sua agenda">
-      <AgendaPanel
-        key={selectedDate}
-        currentPeriodId={periodId}
-        currentPeriodCode={studyPeriodLabel(period)}
-        attempts={enrolled}
-        meetings={(schedules.data ?? []).filter((meeting) =>
-          classIds.has(meeting.classId),
-        )}
-        isLoading={schedules.isLoading}
-        isError={schedules.isError && schedules.data === undefined}
-        scheduleLoaded={schedules.isSuccess || schedules.data !== undefined}
-        absenceController={absenceController}
-        selectedDate={selectedDate}
-        now={now}
-        onRetry={() => void schedules.refetch()}
-      />
-      {schedules.isError && schedules.data !== undefined && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Não foi possível atualizar os horários. Exibindo dados anteriores.
-        </p>
+    <div className="space-y-3">
+      {(hasNoAttempts || noAcademicLink) && (
+        <Card variant="flat" className="space-y-3 border-primary/40 p-4">
+          <div>
+            <h2 className="font-bold">
+              {hasNoAttempts && noAcademicLink
+                ? 'Complete seu histórico e vínculo acadêmico'
+                : hasNoAttempts
+                  ? 'Adicione seu histórico acadêmico'
+                  : 'Defina seu vínculo acadêmico'}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {hasNoAttempts && noAcademicLink
+                ? 'Importe ou adicione disciplinas e informe seu curso e catálogo para personalizar sua agenda.'
+                : hasNoAttempts
+                  ? 'Importe seu histórico ou adicione disciplinas para preencher sua agenda.'
+                  : 'Informe seu curso e catálogo para contextualizar sua trajetória acadêmica.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hasNoAttempts && (
+              <Link
+                to="/situacao-do-curso"
+                search={{ action: 'import' }}
+                className={buttonVariants({ variant: 'default', size: 'sm' })}
+              >
+                Importar histórico
+              </Link>
+            )}
+            {noAcademicLink && (
+              <Link
+                to="/situacao-do-curso"
+                search={{ action: 'profile' }}
+                className={buttonVariants({
+                  variant: hasNoAttempts ? 'outline' : 'default',
+                  size: 'sm',
+                })}
+              >
+                Adicionar vínculo
+              </Link>
+            )}
+          </div>
+        </Card>
       )}
-    </HomeResource>
+      <HomeResource query={attemptsQuery} label="sua agenda">
+        <AgendaPanel
+          key={selectedDate}
+          currentPeriodId={periodId}
+          currentPeriodCode={studyPeriodLabel(period)}
+          attempts={enrolled}
+          meetings={(schedules.data ?? []).filter((meeting) =>
+            classIds.has(meeting.classId),
+          )}
+          isLoading={schedules.isLoading}
+          isError={schedules.isError && schedules.data === undefined}
+          scheduleLoaded={schedules.isSuccess || schedules.data !== undefined}
+          absenceController={absenceController}
+          selectedDate={selectedDate}
+          now={now}
+          onRetry={() => void schedules.refetch()}
+        />
+        {schedules.isError && schedules.data !== undefined && (
+          <p role="status" className="text-xs text-muted-foreground">
+            Não foi possível atualizar os horários. Exibindo dados anteriores.
+          </p>
+        )}
+      </HomeResource>
+    </div>
   )
   return (
     <>

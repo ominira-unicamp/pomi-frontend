@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, waitFor } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import {
   CurriculumPlannerProvider,
   useCurriculumPlanner,
@@ -8,8 +8,13 @@ import {
 import type { CurriculumPlannerContextValue } from './CurriculumPlannerProvider'
 import type { CurriculumDocument } from './data/curriculumPersistenceApi'
 
+afterEach(() => {
+  mocks.authenticated = true
+})
+
 const mocks = vi.hoisted(() => ({
   subject: 'account-a',
+  authenticated: true,
   patch: vi.fn(),
   token: vi.fn(() => Promise.resolve('token')),
 }))
@@ -48,14 +53,18 @@ const remoteB = remoteFor(8, documentB)
 vi.mock('@/auth/AuthProvider', () => ({
   useOptionalAuth: () => ({
     initialized: true,
-    isAuthenticated: true,
+    isAuthenticated: mocks.authenticated,
     sessionSubject: mocks.subject,
     getAccessToken: mocks.token,
   }),
 }))
 vi.mock('./hooks/useCurriculumRemoteData', () => ({
   useCurriculumRemoteData: () =>
-    mocks.subject === 'account-a' ? remoteA : remoteB,
+    !mocks.authenticated
+      ? { ...remoteA, remoteQuery: { ...remoteA.remoteQuery, data: undefined } }
+      : mocks.subject === 'account-a'
+        ? remoteA
+        : remoteB,
 }))
 vi.mock('@/catalog/data/curriculumCatalogApi', () => ({
   createCurriculumCatalogDataSource: () => ({
@@ -122,4 +131,43 @@ it('does not reuse an old account document after a delayed rename confirmation',
   expect(
     client.getQueryData(['private', 'account-b', 'user', 8, 'curricula', 1]),
   ).toBeUndefined()
+})
+
+it('restores an anonymous curriculum after leaving and reopening the draft', async () => {
+  mocks.authenticated = false
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  let current!: CurriculumPlannerContextValue
+  function Probe() {
+    current = useCurriculumPlanner()
+    return null
+  }
+  const tree = (
+    <QueryClientProvider client={client}>
+      <CurriculumPlannerProvider routeCurriculumId="rascunho">
+        <Probe />
+      </CurriculumPlannerProvider>
+    </QueryClientProvider>
+  )
+  const view = render(tree)
+  await waitFor(() => expect(current.snapshot).toBeDefined())
+  await act(async () => {
+    current.setDraftName('Meu currículo temporário')
+    expect(
+      await current.dispatch({
+        type: 'addPlanningPeriod',
+        position: { type: 'end' },
+      }),
+    ).toBe(true)
+  })
+  const expected = current.snapshot!.plan
+  expect(expected.periods).toHaveLength(1)
+  vi.useFakeTimers()
+  view.unmount()
+  vi.advanceTimersByTime(10 * 60_000)
+  vi.useRealTimers()
+  render(tree)
+  await waitFor(() => expect(current.snapshot?.plan).toEqual(expected))
+  expect(current.draftName).toBe('Meu currículo temporário')
 })

@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { ContextualSelect } from '@/components/patterns/ContextualSelect'
+import { semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import { pomiSdk } from '@/api/client'
 import { useTheme } from '@/components/ThemeProvider'
@@ -151,9 +152,15 @@ export function SemesterPlanningSelectionPage() {
     )
     .filter(([, items]) => items.length)
   useEffect(() => {
-    if (auth.initialized && !auth.isAuthenticated)
-      void navigate({ to: '/planejamentos-de-semestre/novo', replace: true })
-  }, [auth.initialized, auth.isAuthenticated, navigate])
+    if (!auth.initialized || auth.isAuthenticated) return
+    if (client.getQueryData(semesterDraftBootstrapKey))
+      void navigate({
+        to: '/planejamentos-de-semestre/$planejamentoId',
+        params: { planejamentoId: 'rascunho' },
+        replace: true,
+      })
+    else void navigate({ to: '/planejamentos-de-semestre/novo', replace: true })
+  }, [auth.initialized, auth.isAuthenticated, navigate, client])
   function closeAction() {
     if (saving) return
     setAction(undefined)

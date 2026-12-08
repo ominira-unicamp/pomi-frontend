@@ -1,11 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { emptyGuide } from '@pomi/planner-domain/semester'
 import { SemesterPlanningSelectionPage } from './SemesterPlanningSelectionPage'
 import type { ReactNode } from 'react'
 import type { PersistedSemesterPlanning } from './data/semesterPlanningApi'
+import { semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), navigate: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  navigate: vi.fn(),
+  authenticated: true,
+}))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
   Link: ({
@@ -29,7 +41,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/auth/AuthProvider', () => ({
   useOptionalAuth: () => ({
     initialized: true,
-    isAuthenticated: true,
+    isAuthenticated: mocks.authenticated,
     sessionSubject: 'test-session',
     getAccessToken: () => Promise.resolve('token'),
   }),
@@ -95,6 +107,8 @@ function mount(plans: Array<PersistedSemesterPlanning>) {
   )
 }
 beforeEach(() => {
+  mocks.authenticated = true
+  mocks.navigate.mockClear()
   vi.clearAllMocks()
 })
 
@@ -244,3 +258,35 @@ it('abre por padrão o período mais recente mesmo quando há planejamento no se
   fireEvent.click(older)
   expect(screen.getByRole('link', { name: 'Semestre atual' })).toBeDefined()
 })
+
+it.each([false, true])(
+  'reopens an anonymous draft from the planner menu when retained=%s',
+  async (hasDraft) => {
+    mocks.authenticated = false
+    const client = new QueryClient()
+    if (hasDraft)
+      client.setQueryData(semesterDraftBootstrapKey, {
+        name: 'Rascunho',
+        studyPeriodId: 1,
+        curriculumId: null,
+        classIds: [],
+        guide: emptyGuide(),
+      })
+    render(
+      <QueryClientProvider client={client}>
+        <SemesterPlanningSelectionPage />
+      </QueryClientProvider>,
+    )
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith(
+        hasDraft
+          ? {
+              to: '/planejamentos-de-semestre/$planejamentoId',
+              params: { planejamentoId: 'rascunho' },
+              replace: true,
+            }
+          : { to: '/planejamentos-de-semestre/novo', replace: true },
+      ),
+    )
+  },
+)

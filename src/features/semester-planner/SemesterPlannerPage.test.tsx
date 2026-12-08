@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   Outlet,
@@ -8,6 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -15,16 +17,23 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { emptyGuide } from '@pomi/planner-domain/semester'
 import { SemesterPlannerPage } from './SemesterPlannerPage'
+import { useSemesterPlanner } from './useSemesterPlanner'
+import { useSemesterPlannerPreferences } from './hooks/useSemesterPlannerPreferences'
+import { createSemesterSessionRegistry } from './application/semesterSessionRegistry'
 import type {
   ClassMeeting,
   SemesterClass,
   SemesterCourse,
   guideFromApi,
 } from '@pomi/planner-domain/semester'
+import { PlanningDraftGate } from '@/workflows/planning-draft-handoff'
+import { semesterDraftBootstrapKey } from '@/planning-drafts/data/planningDraftBootstrap'
 import { ThemeProvider } from '@/components/ThemeProvider'
 
 const mocks = vi.hoisted(() => ({
+  authenticated: true,
   guideOverride: undefined as Parameters<typeof guideFromApi>[0] | undefined,
   catalogData: undefined as object | undefined,
   catalogs: [] as Array<object>,
@@ -90,7 +99,7 @@ vi.mock('@/lib/publicDataRevisions', async (original) => ({
 vi.mock('@/auth/AuthProvider', () => ({
   useOptionalAuth: () => ({
     initialized: true,
-    isAuthenticated: true,
+    isAuthenticated: mocks.authenticated,
     sessionSubject: 'account-a',
     getAccessToken: mocks.token,
   }),
@@ -159,6 +168,7 @@ vi.mock('./data/semesterPlanningApi', async (original) => ({
   createSemesterPlanning: mocks.create,
 }))
 beforeEach(() => {
+  mocks.authenticated = true
   mocks.persistedPlans = []
   mocks.create.mockReset()
   mocks.guideOverride = undefined
@@ -229,9 +239,7 @@ it('previews a class on hover and keyboard focus in the classes tab without sele
         </ThemeProvider>
       </QueryClientProvider>,
     )
-    fireEvent.click(
-      await screen.findByRole('button', { name: /^Turmas$/ }),
-    )
+    fireEvent.click(await screen.findByRole('button', { name: /^Turmas$/ }))
     const heading = await screen.findByRole('heading', {
       name: 'MC102 · Turma A',
     })
@@ -604,8 +612,12 @@ for (const desktop of [true, false]) {
       manualCourseIds: [],
     }
     renderSavedPlanner()
+    await screen.findByRole('heading', { name: 'Meu semestre' })
+    fireEvent.keyDown(screen.getByRole('button', { name: /Opções/ }), {
+      key: 'ArrowDown',
+    })
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Configurar guia' }),
+      await screen.findByRole('menuitem', { name: 'Configurar guia' }),
     )
     const dialog = await screen.findByRole('dialog', {
       name: 'Configurar guia',
@@ -1159,4 +1171,197 @@ it('duplicates the confirmed current document into an independent alternative an
     mocks.token,
   )
   expect(router.state.location.pathname).toBe('/planejamentos-de-semestre/12')
+})
+
+it.each([false, true])(
+  'configures a missing course directly in the guide with single suggestion=%s',
+  async (hasSuggestion) => {
+    mocks.guideOverride = {
+      mode: 'PROGRAM',
+      customCurriculumId: null,
+      program: null,
+      manualCourseIds: [],
+    }
+    mocks.catalogs = [
+      { id: 1, year: 2026 },
+      { id: 2, year: 2025 },
+    ]
+    mocks.catalogData = {
+      courses: [],
+      catalogPrograms: [
+        {
+          id: '4',
+          catalog: { id: '1', year: 2026 },
+          program: { id: '1', code: '1', name: 'Curso' },
+          baseBlocks: { mandatory: [], electives: [] },
+          variants: [
+            {
+              id: '5',
+              code: '1',
+              name: 'Curso',
+              specializationId: null,
+              blocks: { mandatory: [], electives: [] },
+            },
+          ],
+          languages: [],
+        },
+      ],
+    }
+    if (hasSuggestion)
+      mocks.suggestions = [
+        {
+          id: '6',
+          catalogProgramId: '4',
+          catalogProgramVariantId: '5',
+          programName: 'Sugestão de Curso',
+          specialization: null,
+          semesters: [],
+        },
+      ]
+    renderSavedPlanner()
+    const catalog = await screen.findByRole('combobox', {
+      name: 'Catálogo do curso',
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Configurar guia' })).toBeNull()
+    const course = screen.getByRole<HTMLInputElement>('combobox', {
+      name: 'Curso do guia',
+    })
+    fireEvent.focus(course)
+    fireEvent.click(await screen.findByText('1 — Curso'))
+    expect(course.value).toBe('1 — Curso')
+    expect((catalog as HTMLInputElement).value).toBe('')
+    fireEvent.focus(catalog)
+    fireEvent.click(await screen.findByText('Catálogo 2025'))
+    expect(course.value).toBe('1 — Curso')
+    expect(
+      await screen.findByText(/O curso escolhido não está disponível/),
+    ).toBeTruthy()
+    fireEvent.focus(catalog)
+    fireEvent.click(await screen.findByText('Catálogo 2026'))
+    expect(course.value).toBe('1 — Curso')
+    expect(
+      screen.queryByText(/O curso escolhido não está disponível/),
+    ).toBeNull()
+    if (hasSuggestion) {
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLInputElement>('combobox', {
+            name: 'Sugestão do curso',
+          }).value,
+        ).toBe('Sugestão de Curso'),
+      )
+    } else {
+      expect(
+        screen.queryByRole('combobox', { name: 'Sugestão do curso' }),
+      ).toBeNull()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar curso' }))
+    await waitFor(() =>
+      expect(mocks.patch).toHaveBeenCalledWith(
+        7,
+        9,
+        expect.objectContaining({
+          guide: expect.objectContaining({
+            mode: 'program',
+            program: expect.objectContaining({
+              catalogProgramId: 4,
+              catalogProgramVariantId: 5,
+              suggestionId: hasSuggestion ? 6 : null,
+            }),
+          }),
+        }),
+        expect.any(Function),
+      ),
+    )
+    expect(
+      screen.queryByRole('combobox', { name: 'Catálogo do curso' }),
+    ).toBeNull()
+  },
+)
+
+it('retains an anonymous semester draft when navigating to a shared page and back', async () => {
+  mocks.authenticated = false
+  mocks.patch.mockClear()
+  const client = new QueryClient()
+  client.setQueryData(semesterDraftBootstrapKey, {
+    name: 'Rascunho inicial',
+    studyPeriodId: 1,
+    curriculumId: null,
+    classIds: [],
+    guide: emptyGuide(),
+  })
+  let current!: ReturnType<typeof useSemesterPlanner>
+  function Draft() {
+    const preferences = useSemesterPlannerPreferences()
+    const [registry] = useState(createSemesterSessionRegistry)
+    current = useSemesterPlanner({
+      planningId: 'rascunho',
+      preferences,
+      registry,
+    })
+    return null
+  }
+  const root = createRootRoute({ component: Outlet })
+  const draft = createRoute({
+    getParentRoute: () => root,
+    path: '/planejamentos-de-semestre/$planejamentoId',
+    component: () => (
+      <PlanningDraftGate kind="semester">
+        <Draft />
+      </PlanningDraftGate>
+    ),
+  })
+  const shared = createRoute({
+    getParentRoute: () => root,
+    path: '/planejamentos-de-semestre/compartilhado/$shareId',
+    component: () => <p>Compartilhamento</p>,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([draft, shared]),
+    history: createMemoryHistory({
+      initialEntries: ['/planejamentos-de-semestre/rascunho'],
+    }),
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(current.session.snapshot).toBeDefined())
+  await act(async () => {
+    await current.actions.dispatch({
+      type: 'rename',
+      name: 'Rascunho atualizado',
+    })
+    current.actions.updateGuide(
+      current.actions.guideWith({ mode: 'program', manualCourseIds: [1] }),
+    )
+  })
+  await waitFor(() =>
+    expect(current.session.document.guide.manualCourseIds).toEqual([1]),
+  )
+  const expected = current.session.document
+  await act(async () => {
+    await router.navigate({
+      to: '/planejamentos-de-semestre/compartilhado/$shareId',
+      params: { shareId: 'exemplo' },
+    })
+  })
+  expect(await screen.findByText('Compartilhamento')).toBeTruthy()
+  await act(async () => {
+    await router.navigate({
+      to: '/planejamentos-de-semestre/$planejamentoId',
+      params: { planejamentoId: 'rascunho' },
+    })
+  })
+  await waitFor(() =>
+    expect(current.session.snapshot?.document).toEqual(expected),
+  )
+  expect(router.state.location.pathname).toBe(
+    '/planejamentos-de-semestre/rascunho',
+  )
+  expect(mocks.patch).not.toHaveBeenCalled()
 })

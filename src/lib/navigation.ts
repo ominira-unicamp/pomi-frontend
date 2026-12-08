@@ -19,7 +19,7 @@ function choice<T extends string>(value: unknown, options: ReadonlyArray<T>) {
 }
 
 export type SituationSearch = {
-  action?: 'profile' | 'import'
+  action?: 'profile' | 'import' | 'attempt'
   tab?: 'history' | 'curriculum'
   attemptId?: number
   studyPeriodId?: number
@@ -30,7 +30,7 @@ export type SituationSearch = {
 
 export function readSituationSearch(search: NavigationSearch): SituationSearch {
   return {
-    action: choice(search.action, ['profile', 'import']),
+    action: choice(search.action, ['profile', 'import', 'attempt']),
     tab: choice(search.tab, ['history', 'curriculum']),
     attemptId: readPositiveInteger(search.attemptId),
     studyPeriodId: readPositiveInteger(search.studyPeriodId),

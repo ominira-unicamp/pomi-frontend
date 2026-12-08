@@ -349,12 +349,20 @@ export function AgendaPanel({
               </AlertDescription>
             </Alert>
           ) : periodAttempts.length === 0 ? (
-            <div className="flex min-h-24 items-center gap-3 p-4">
-              <CalendarClock className="size-5 shrink-0 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                Você não possui disciplinas cursando em {currentPeriodCode}.
-              </p>
-            </div>
+            <Link
+              to="/situacao-do-curso"
+              search={{ action: 'attempt' }}
+              className="flex min-h-24 items-center gap-3 p-4 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            >
+              <CalendarClock className="size-5 shrink-0 text-primary" />
+              <div className="min-w-0">
+                <p className="font-bold">Adicionar disciplina cursando</p>
+                <p className="text-sm text-muted-foreground">
+                  Você não possui disciplinas cursando em {currentPeriodCode}.
+                </p>
+              </div>
+              <ChevronRight className="ml-auto size-5 shrink-0 text-muted-foreground" />
+            </Link>
           ) : agendaMeetings.length === 0 ? (
             <div className="flex min-h-24 items-center gap-3 p-4">
               <CalendarClock className="size-5 shrink-0 text-muted-foreground" />

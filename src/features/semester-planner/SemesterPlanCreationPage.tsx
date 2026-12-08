@@ -84,15 +84,13 @@ export function SemesterPlanCreationPage() {
     meta: { publicResources: ['catalogs'] },
   })
   const catalogQuery = useQuery({
-    queryKey: ['public', 'program-options', selection.catalogId],
+    queryKey: ['public', 'program-options', 'all'],
     queryFn: async () => {
-      const result = await loadProgramOptions({
-        catalogId: Number(selection.catalogId),
-      })
+      const result = await loadProgramOptions()
       if (!result.ok) throw new Error(result.error.code)
       return result.value
     },
-    enabled: guideMode === 'program' && Boolean(selection.catalogId),
+    enabled: guideMode === 'program',
     staleTime: 0,
   })
   const curriculaQuery = useQuery({
@@ -382,6 +380,7 @@ export function SemesterPlanCreationPage() {
               <div className="space-y-4">
                 <InitialAcademicSelectionFields
                   programLabel="Curso"
+                  showCourseCatalogMismatch={catalogQuery.isSuccess}
                   staticData={
                     catalogQuery.data ?? { catalogPrograms: [], courses: [] }
                   }

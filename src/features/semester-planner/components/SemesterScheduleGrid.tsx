@@ -128,6 +128,12 @@ export function SemesterScheduleGrid({
   const selectedMeetings = selectedClasses.flatMap(
     (classItem) => meetingsByClassId.get(classItem.id) ?? [],
   )
+  const mobileLaneLayout = layoutScheduleBlocks(
+    selectedMeetings.map((meeting) => ({
+      ...meeting,
+      key: `selected-${meeting.id}`,
+    })),
+  )
   const previewMeetings = previewClass
     ? (meetingsByClassId.get(previewClass.id) ?? [])
     : (coursePreview?.meetings ?? [])
@@ -238,18 +244,26 @@ export function SemesterScheduleGrid({
                   {selectedClasses.flatMap((classItem) =>
                     (meetingsByClassId.get(classItem.id) ?? [])
                       .filter((meeting) => meeting.dayOfWeek === day)
-                      .map((meeting) => (
-                        <span
-                          key={meeting.id}
-                          className={`absolute inset-x-0.5 overflow-hidden rounded border bg-primary/20 px-0.5 text-[10px] font-bold ${conflictingClassIds.has(classItem.id) ? 'border-destructive' : 'border-primary'}`}
-                          style={{
-                            top: `${((minutes(meeting.start) - weekStart * 60) / (weekHours * 60)) * 100}%`,
-                            height: `${((minutes(meeting.end) - minutes(meeting.start)) / (weekHours * 60)) * 100}%`,
-                          }}
-                        >
-                          {classItem.courseCode}
-                        </span>
-                      )),
+                      .map((meeting) => {
+                        const { lane, count } = mobileLaneLayout.get(
+                          `selected-${meeting.id}`,
+                        )!
+                        return (
+                          <span
+                            key={meeting.id}
+                            title={`${classItem.courseCode} · Turma ${classItem.code} · ${meeting.start}–${meeting.end}`}
+                            className={`absolute truncate rounded border bg-primary/20 px-0.5 text-[10px] font-bold ${conflictingClassIds.has(classItem.id) ? 'border-destructive' : 'border-primary'}`}
+                            style={{
+                              left: `calc(${(lane / count) * 100}% + 2px)`,
+                              width: `calc(${100 / count}% - 4px)`,
+                              top: `${((minutes(meeting.start) - weekStart * 60) / (weekHours * 60)) * 100}%`,
+                              height: `${((minutes(meeting.end) - minutes(meeting.start)) / (weekHours * 60)) * 100}%`,
+                            }}
+                          >
+                            {classItem.courseCode}
+                          </span>
+                        )
+                      }),
                   )}
                 </button>
               ))}

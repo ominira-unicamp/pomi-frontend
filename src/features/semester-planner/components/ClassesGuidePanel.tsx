@@ -91,14 +91,14 @@ export function ClassesGuidePanel({
         return (
           <article
             key={classItem.id}
-            className={`space-y-2 px-3 py-3 hover:bg-muted/40 ${view === 'cards' ? 'rounded-md border-2 border-border sm:rounded sm:border' : ''} ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
+            className={`min-w-0 space-y-2 px-3 py-3 hover:bg-muted/40 ${view === 'cards' ? 'rounded-md border-2 border-border sm:rounded sm:border' : ''} ${hasConflict ? 'border-l-4 border-chart-4 bg-chart-4/5' : selected ? 'border-l-4 border-primary bg-primary/5' : ''}`}
             onMouseEnter={() => onPreview(classItem.id)}
             onMouseLeave={() => onPreview(undefined)}
             onFocus={() => onPreview(classItem.id)}
             onBlur={() => onPreview(undefined)}
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-extrabold">
                   {course?.code ?? classItem.courseCode} · Turma{' '}
                   {classItem.code}
@@ -143,6 +143,7 @@ export function ClassesGuidePanel({
                 )}
               </div>
               <Button
+                className="shrink-0"
                 size="sm"
                 disabled={!canEdit && !selected}
                 variant={

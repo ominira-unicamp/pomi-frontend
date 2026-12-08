@@ -1,10 +1,19 @@
 import { Command } from 'cmdk'
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 export type AutocompleteOption = Readonly<{ value: string; label: string }>
 
 type AutocompleteSelectProps = Readonly<{
   ariaLabel: string
+  ariaRequired?: boolean
   ariaDescribedBy?: string
   alwaysOpen?: boolean
   disabled?: boolean
@@ -31,6 +40,7 @@ function normalizeSearchText(value: string) {
 
 export const AutocompleteSelect = memo(function AutocompleteSelect({
   ariaLabel,
+  ariaRequired,
   ariaDescribedBy,
   alwaysOpen = false,
   disabled,
@@ -48,12 +58,15 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
   const [open, setOpen] = useState(alwaysOpen)
   const [scrollTop, setScrollTop] = useState(0)
   const [openAbove, setOpenAbove] = useState(false)
+  const [inlineList, setInlineList] = useState(false)
   const [availableListHeight, setAvailableListHeight] = useState(
     viewportHeight + listChromeHeight,
   )
   const anchorRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const insideDialog = Boolean(anchorRef.current?.closest('[role="dialog"]'))
+  const constrainWidth =
+    fitContainer ||
+    (!alwaysOpen && Boolean(anchorRef.current?.closest('[role="dialog"]')))
   const indexedOptions = useMemo(
     () =>
       options.map((option) => ({
@@ -104,6 +117,67 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
     firstOptionIndex,
     lastOptionIndex,
   )
+  const updateOverlayPosition = useCallback(() => {
+    const element = anchorRef.current
+    if (!element) return
+    const anchor = element.getBoundingClientRect()
+    const viewport = window.visualViewport
+    let top = viewport?.offsetTop ?? 0
+    let bottom = top + (viewport?.height ?? window.innerHeight)
+    for (
+      let parent = element.parentElement;
+      parent;
+      parent = parent.parentElement
+    ) {
+      const style = window.getComputedStyle(parent)
+      if (!/(auto|scroll|hidden|clip)/.test(style.overflowY)) continue
+      const bounds = parent.getBoundingClientRect()
+      if (!bounds.height) continue
+      top = Math.max(top, bounds.top)
+      bottom = Math.min(bottom, bounds.bottom)
+    }
+    const below = Math.max(0, bottom - anchor.bottom - 8)
+    const above = Math.max(0, anchor.top - top - 8)
+    const placeAbove =
+      below < viewportHeight + listChromeHeight && above > below
+    const availableHeight = placeAbove ? above : below
+    if (availableHeight < optionHeight * 3 + listChromeHeight)
+      setInlineList(true)
+    setOpenAbove(placeAbove)
+    setAvailableListHeight(availableHeight)
+  }, [])
+
+  useEffect(() => {
+    if (!open) setInlineList(false)
+  }, [open])
+
+  useEffect(() => {
+    if (
+      !open ||
+      alwaysOpen ||
+      (listPlacement !== 'overlay' &&
+        !anchorRef.current?.closest('[role="dialog"]'))
+    )
+      return
+    updateOverlayPosition()
+    window.addEventListener('resize', updateOverlayPosition)
+    window.addEventListener('scroll', updateOverlayPosition, true)
+    window.visualViewport?.addEventListener('resize', updateOverlayPosition)
+    window.visualViewport?.addEventListener('scroll', updateOverlayPosition)
+    return () => {
+      window.removeEventListener('resize', updateOverlayPosition)
+      window.removeEventListener('scroll', updateOverlayPosition, true)
+      window.visualViewport?.removeEventListener(
+        'resize',
+        updateOverlayPosition,
+      )
+      window.visualViewport?.removeEventListener(
+        'scroll',
+        updateOverlayPosition,
+      )
+    }
+  }, [alwaysOpen, listPlacement, open, updateOverlayPosition])
+
   useEffect(() => {
     setScrollTop(0)
     if (listRef.current) listRef.current.scrollTop = 0
@@ -122,38 +196,34 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
         aria-autocomplete="list"
         aria-controls={listId}
         aria-expanded={open}
+        data-autocomplete-overlay-open={open && !alwaysOpen}
         value={query}
         disabled={disabled}
         placeholder={placeholder ?? emptyLabel}
+        aria-required={ariaRequired}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         className="pomi-focus h-10 w-full rounded-md border-2 border-input bg-background px-3 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
         onFocus={() => {
-          if (listPlacement === 'overlay' && anchorRef.current) {
-            const anchor = anchorRef.current.getBoundingClientRect()
-            const dialog = anchorRef.current
-              .closest('[role="dialog"]')
-              ?.getBoundingClientRect()
-            const below =
-              Math.min(
-                window.innerHeight,
-                dialog?.bottom ?? window.innerHeight,
-              ) -
-              anchor.bottom -
-              8
-            const above = anchor.top - Math.max(0, dialog?.top ?? 0) - 8
-            const placeAbove =
-              below < viewportHeight + listChromeHeight && above > below
-            setOpenAbove(placeAbove)
-            setAvailableListHeight(
-              Math.max(
-                optionHeight + listChromeHeight,
-                placeAbove ? above : below,
-              ),
-            )
-          }
+          if (
+            !alwaysOpen &&
+            (listPlacement === 'overlay' ||
+              anchorRef.current?.closest('[role="dialog"]'))
+          )
+            updateOverlayPosition()
           setQuery('')
           setOpen(true)
+        }}
+        onClick={() => {
+          if (!open && !alwaysOpen) {
+            if (
+              listPlacement === 'overlay' ||
+              anchorRef.current?.closest('[role="dialog"]')
+            )
+              updateOverlayPosition()
+            setQuery('')
+            setOpen(true)
+          }
         }}
         onValueChange={(nextQuery) => {
           setQuery(nextQuery)
@@ -161,7 +231,14 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
           if (!nextQuery && !alwaysOpen) onValueChange('')
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && !alwaysOpen) setOpen(false)
+          if (event.key === 'ArrowDown' && !open && !alwaysOpen) {
+            setOpen(true)
+          }
+          if (event.key === 'Escape' && !alwaysOpen && open) {
+            event.preventDefault()
+            event.stopPropagation()
+            setOpen(false)
+          }
           if (event.key === 'Enter' && visibleOptions.length === 1) {
             event.preventDefault()
             select(visibleOptions[0])
@@ -179,17 +256,20 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
           ref={listRef}
           id={listId}
           label={`Opções de ${ariaLabel}`}
-          className={`${alwaysOpen || (insideDialog && listPlacement === 'auto') ? 'relative w-full' : fitContainer ? 'absolute w-full' : 'absolute w-max min-w-full'} ${listPlacement === 'overlay' && openAbove ? 'bottom-full mb-1' : 'mt-1'} z-50 overflow-y-auto rounded-md border-2 border-strong-border bg-popover p-1 text-popover-foreground shadow-lg`}
+          className={`${alwaysOpen || inlineList ? 'relative w-full' : constrainWidth ? 'absolute w-full' : 'absolute w-max min-w-full'} ${!alwaysOpen && !inlineList && openAbove ? 'bottom-full mb-1' : 'mt-1'} z-50 overflow-y-auto rounded-md border-2 border-strong-border bg-popover p-1 text-popover-foreground shadow-lg`}
           style={{
             height: Math.min(
               viewportHeight + listChromeHeight,
-              availableListHeight,
+              inlineList
+                ? viewportHeight + listChromeHeight
+                : availableListHeight,
               listChromeHeight +
                 optionListOffset +
                 Math.max(visibleOptions.length, 1) * optionHeight,
             ),
           }}
           onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          onClick={(event) => event.preventDefault()}
         >
           {emptyLabel && (
             <Command.Item
@@ -211,8 +291,8 @@ export const AutocompleteSelect = memo(function AutocompleteSelect({
               <Command.Item
                 key={option.value}
                 value={option.value}
-                title={fitContainer ? option.label : undefined}
-                className={`${fitContainer ? 'truncate' : ''} pomi-focus absolute h-10 w-full whitespace-nowrap rounded-sm px-3 py-2 text-left text-sm font-semibold hover:bg-accent data-[selected=true]:bg-accent`}
+                title={constrainWidth ? option.label : undefined}
+                className={`${constrainWidth ? 'truncate' : ''} pomi-focus absolute h-10 w-full whitespace-nowrap rounded-sm px-3 py-2 text-left text-sm font-semibold hover:bg-accent data-[selected=true]:bg-accent`}
                 style={{ top: (firstOptionIndex + index) * optionHeight }}
                 onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => select(option)}

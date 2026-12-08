@@ -39,7 +39,7 @@ vi.mock('@/auth/AuthProvider', () => ({
     initialized: true,
     isAuthenticated: true,
     sessionSubject: 'new-user',
-    profile: { email: mocks.email },
+    profile: { email: mocks.email, name: 'Pessoa' },
     getAccessToken: () => Promise.resolve('token'),
     logout: vi.fn(),
   }),
@@ -198,6 +198,28 @@ it('saves public identity without enabling publication', async () => {
     expect.objectContaining({ getAccessToken: expect.any(Function) }),
   )
   expect(mocks.completeWelcome).not.toHaveBeenCalled()
+})
+it('prefills and saves the account name when no display name is set', async () => {
+  mocks.getProfile.mockResolvedValueOnce({
+    displayName: '',
+    bio: null,
+    enabled: false,
+    currentCoursesVisibility: 'PRIVATE',
+    avatarMediaId: null,
+  })
+  show()
+  skip()
+  skip()
+  const input = await screen.findByLabelText<HTMLInputElement>('Nome de exibição')
+  expect(input.value).toBe('Pessoa')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
+  await screen.findByRole('heading', { name: 'Tudo pronto' })
+  expect(mocks.updateProfile).toHaveBeenCalledWith(
+    1,
+    { displayName: 'Pessoa', bio: null },
+    expect.objectContaining({ getAccessToken: expect.any(Function) }),
+  )
 })
 it('preserves public profile drafts when saving fails', async () => {
   mocks.updateProfile.mockRejectedValueOnce(new Error('offline'))

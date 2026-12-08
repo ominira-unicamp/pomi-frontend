@@ -30,6 +30,7 @@ export function SheetContent({
   side = 'left',
   closeButtonClassName,
   closeButtonLabel = 'Fechar menu',
+  onEscapeKeyDown,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
@@ -54,6 +55,17 @@ export function SheetContent({
           position,
           className,
         )}
+        onEscapeKeyDown={(event) => {
+          if (
+            document.activeElement?.matches(
+              '[data-autocomplete-overlay-open="true"]',
+            )
+          ) {
+            event.preventDefault()
+            return
+          }
+          onEscapeKeyDown?.(event)
+        }}
         {...props}
       >
         {children}

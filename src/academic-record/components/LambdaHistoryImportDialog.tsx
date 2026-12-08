@@ -217,6 +217,11 @@ export function LambdaHistoryImportDialog({
         body: JSON.stringify({ username: username.trim(), password }),
       })
       if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error(
+            'A DAC não aceitou o RA e a senha. Confira os dados e tente novamente.',
+          )
+        }
         throw new Error(`Erro ${response.status}: ${response.statusText}`)
       }
       const data = (await response.json()) as LambdaResponse
@@ -233,9 +238,11 @@ export function LambdaHistoryImportDialog({
       onResult(result)
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível buscar o histórico. Verifique os dados e tente novamente.',
+        err instanceof TypeError
+          ? 'Não foi possível conectar ao serviço de consulta. Verifique sua conexão e tente novamente.'
+          : err instanceof Error
+            ? err.message
+            : 'Não foi possível buscar o histórico. Tente novamente.',
       )
     } finally {
       setLoading(false)
@@ -248,6 +255,7 @@ export function LambdaHistoryImportDialog({
       onOpenChange={handleClose}
       title="Importar via DAC"
       description="Consulta experimental: seu usuário e senha da DAC são enviados ao serviço de consulta para obter o histórico. As credenciais ficam nesta sessão até concluir ou fechar. Revise os registros antes de confirmar a importação."
+      onOpenAutoFocus={(event) => event.preventDefault()}
     >
       <div className="space-y-4 pt-2">
         <div className="space-y-2">
