@@ -52,7 +52,6 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <Analytics />
         <Scripts />
       </body>
     </html>
@@ -81,6 +80,7 @@ function RootComponent() {
   })
   return (
     <NavigationContextProvider>
+      <RouteAnalytics />
       <WelcomeGate />
       {standalone ? (
         <Outlet />
@@ -91,6 +91,23 @@ function RootComponent() {
       )}
     </NavigationContextProvider>
   )
+}
+
+function RouteAnalytics() {
+  const { path, route } = useRouterState({
+    select: (state) => {
+      const currentMatch = state.matches[state.matches.length - 1]
+      return {
+        path: state.location.pathname,
+        route:
+          currentMatch.routeId === '__root__'
+            ? state.location.pathname
+            : currentMatch.fullPath,
+      }
+    },
+  })
+
+  return <Analytics route={route} path={path} />
 }
 
 function NotFoundPage() {
