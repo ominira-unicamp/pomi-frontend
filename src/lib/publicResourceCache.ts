@@ -1,4 +1,5 @@
 import { QueryClient, hashKey } from '@tanstack/react-query'
+import type { createPublicDataRevisions } from '@/lib/publicDataRevisions'
 import type { QueryKey } from '@tanstack/react-query'
 import { publicStaticDataCache } from '@/lib/publicStaticDataCache'
 
@@ -34,6 +35,7 @@ type Resource<T> = Readonly<{
   )
 
 export type PublicLoadOptions = Readonly<{
+  context?: PublicResourceContext
   force?: boolean
   staleWhileRevalidate?: boolean
   signal?: AbortSignal
@@ -291,3 +293,9 @@ export async function invalidatePublicResources(
     refetchType: 'none',
   })
 }
+
+export type PublicResourceContext = Readonly<{
+  client: QueryClient
+  resources: ReturnType<typeof createPublicResourceCache>
+  revisions: ReturnType<typeof createPublicDataRevisions>
+}>

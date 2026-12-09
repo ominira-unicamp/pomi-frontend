@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export function useHomeClock() {
-  const [now, setNow] = useState(() => new Date())
+export function useHomeClock(initialTime?: string) {
+  const [now, setNow] = useState(() => new Date(initialTime ?? Date.now()))
   useEffect(() => {
     const update = () => setNow(new Date())
     const timer = window.setInterval(update, 30_000)

@@ -15,20 +15,21 @@ const sidebarPreferenceKey = 'pomi.sidebar.collapsed'
 const SidebarContext = createContext<SidebarContextValue | undefined>(undefined)
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === 'undefined') return false
+  const [collapsed, setCollapsed] = useState(false)
+  const [preferenceLoaded, setPreferenceLoaded] = useState(false)
+  useEffect(() => {
     try {
-      return window.localStorage.getItem(sidebarPreferenceKey) === 'true'
-    } catch {
-      return false
-    }
-  })
+      setCollapsed(window.localStorage.getItem(sidebarPreferenceKey) === 'true')
+    } catch {}
+    setPreferenceLoaded(true)
+  }, [])
   const [mobileOpen, setMobileOpen] = useState(false)
   useEffect(() => {
+    if (!preferenceLoaded) return
     try {
       window.localStorage.setItem(sidebarPreferenceKey, String(collapsed))
     } catch {}
-  }, [collapsed])
+  }, [collapsed, preferenceLoaded])
   const value = useMemo(
     () => ({
       collapsed,

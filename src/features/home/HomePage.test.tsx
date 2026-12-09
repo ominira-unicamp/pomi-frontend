@@ -399,12 +399,14 @@ describe('HomePage', () => {
     expect(listCurricula).not.toHaveBeenCalled()
   })
 
-  it('does not flash the visitor introduction while authentication initializes', async () => {
+  it('renders public discovery while authentication initializes', async () => {
     authState.initialized = false
     renderHome()
-    expect(await screen.findByText('Inicializando sua sessão…')).toBeTruthy()
-    expect(screen.queryByText('Explore a Unicamp com o POMI')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Criar currículo' })).toBeNull()
+    expect(await screen.findByText('Explore a Unicamp com o POMI')).toBeTruthy()
+    expect(screen.queryByText('Inicializando sua sessão…')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Criar currículo' })).toBeTruthy()
+    expect(listStudentCourseAttempts).not.toHaveBeenCalled()
+    expect(listCurricula).not.toHaveBeenCalled()
   })
 
   it('shows the authenticated home without the next-step panel', async () => {

@@ -1,4 +1,3 @@
-import Keycloak from 'keycloak-js'
 import {
   createContext,
   useCallback,
@@ -7,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import Keycloak from 'keycloak-js'
 import type { KeycloakTokenParsed } from 'keycloak-js'
 import type { ReactNode } from 'react'
 
@@ -23,17 +23,23 @@ if (
   )
 }
 
-const keycloak = new Keycloak({
-  url: configuredKeycloakUrl || 'http://localhost:8080',
-  realm: configuredRealm || 'pomi',
-  clientId: configuredClientId || 'pomi-frontend',
-})
-
+let keycloak: Keycloak | undefined
 let initialization: Promise<boolean> | undefined
 const initializationTimeoutMs = 5_000
 
+function getKeycloak() {
+  if (typeof window === 'undefined')
+    throw new Error('A autenticação exige um navegador.')
+  keycloak ??= new Keycloak({
+    url: configuredKeycloakUrl || 'http://localhost:8080',
+    realm: configuredRealm || 'pomi',
+    clientId: configuredClientId || 'pomi-frontend',
+  })
+  return keycloak
+}
+
 function initializeKeycloak() {
-  initialization ??= keycloak.init({
+  initialization ??= getKeycloak().init({
     onLoad: 'check-sso',
     pkceMethod: 'S256',
     checkLoginIframe: false,
@@ -68,13 +74,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useState(false)
 
   const synchronizeSession = useCallback(() => {
-    setIsAuthenticated(Boolean(keycloak.authenticated))
-    setProfile(keycloak.tokenParsed)
+    const client = getKeycloak()
+    setIsAuthenticated(Boolean(client.authenticated))
+    setProfile(client.tokenParsed)
     setEmailVerificationRequired(
       Boolean(
-        keycloak.authenticated &&
-        keycloak.tokenParsed &&
-        keycloak.tokenParsed.email_verified !== true &&
+        client.authenticated &&
+        client.tokenParsed &&
+        client.tokenParsed.email_verified !== true &&
         false, // desativado verificacao de email temporariamente
       ),
     )
@@ -86,20 +93,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) setInitialized(true)
     }, initializationTimeoutMs)
 
-    keycloak.onAuthSuccess = synchronizeSession
-    keycloak.onAuthRefreshSuccess = synchronizeSession
-    keycloak.onAuthLogout = synchronizeSession
-    keycloak.onAuthRefreshError = () => {
-      keycloak.clearToken()
+    getKeycloak().onAuthSuccess = synchronizeSession
+    getKeycloak().onAuthRefreshSuccess = synchronizeSession
+    getKeycloak().onAuthLogout = synchronizeSession
+    getKeycloak().onAuthRefreshError = () => {
+      getKeycloak().clearToken()
     }
-    keycloak.onTokenExpired = () => {
-      void keycloak.updateToken(30).catch(() => keycloak.clearToken())
+    getKeycloak().onTokenExpired = () => {
+      void getKeycloak()
+        .updateToken(30)
+        .catch(() => getKeycloak().clearToken())
     }
 
     void initializeKeycloak()
       .then(() => {
         if (!active) return
         window.clearTimeout(timeout)
+
         synchronizeSession()
         setInitialized(true)
       })
@@ -125,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (target.origin !== window.location.origin) {
       throw new Error('A URL de retorno do login não é permitida.')
     }
-    await keycloak.login({ redirectUri: target.href })
+    await getKeycloak().login({ redirectUri: target.href })
   }, [])
 
   const register = useCallback(async (redirectUri?: string) => {
@@ -135,24 +145,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     )
     if (target.origin !== window.location.origin)
       throw new Error('A URL de retorno do cadastro não é permitida.')
-    await keycloak.register({ redirectUri: target.href })
+    await getKeycloak().register({ redirectUri: target.href })
   }, [])
 
   const logout = useCallback(async () => {
-    await keycloak.logout({ redirectUri: window.location.origin })
+    await getKeycloak().logout({ redirectUri: window.location.origin })
   }, [])
 
   const getAccessToken = useCallback(async () => {
-    if (!keycloak.authenticated) {
+    const client = getKeycloak()
+    if (!client.authenticated) {
       throw new Error('Authentication is required.')
     }
 
-    await keycloak.updateToken(30)
-    if (!keycloak.token) {
+    await client.updateToken(30)
+    if (!client.token) {
       throw new Error('Keycloak did not provide an access token.')
     }
 
-    return keycloak.token
+    return client.token
   }, [])
 
   const value = useMemo(

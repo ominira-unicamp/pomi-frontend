@@ -869,9 +869,9 @@ function StudentHome({
   )
 }
 
-export function HomePage() {
+export function HomePage({ initialTime }: { initialTime?: string } = {}) {
   const auth = useOptionalAuth()
-  const now = useHomeClock()
+  const now = useHomeClock(initialTime)
   const today = academicDateKey(now)
   const [selectedDate, setSelectedDate] = useState(today)
   const previousToday = useRef(today)
@@ -883,19 +883,7 @@ export function HomePage() {
     }
   }, [today])
   const daily = { selectedDate, onDateChange: setSelectedDate }
-  if (!auth.initialized)
-    return (
-      <HomeFrame
-        now={now}
-        daily={daily}
-        agenda={
-          <p role="status" className="py-4 text-sm text-muted-foreground">
-            Inicializando sua sessão…
-          </p>
-        }
-      />
-    )
-  if (auth.isAuthenticated)
+  if (auth.initialized && auth.isAuthenticated)
     return (
       <PersonalHome
         key={auth.sessionSubject ?? 'unknown-session'}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 
@@ -9,17 +9,26 @@ type ColumnItem = {
   content: ReactNode
 }
 
+const subscribeToClient = () => () => {}
+const clientSnapshot = () => true
+const serverSnapshot = () => false
+
 export function ResponsiveColumns({
   items,
 }: {
   items: ReadonlyArray<ColumnItem>
 }) {
+  const clientReady = useSyncExternalStore(
+    subscribeToClient,
+    clientSnapshot,
+    serverSnapshot,
+  )
   const root = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
   const secondary = useRef<HTMLDivElement>(null)
   const containers = useRef(new Map<string, HTMLDivElement>())
   const [wide, setWide] = useState(false)
-  for (const item of items) {
+  for (const item of clientReady ? items : []) {
     if (!containers.current.has(item.id)) {
       const container = document.createElement('div')
       container.className = 'min-w-0 empty:hidden'
@@ -27,15 +36,16 @@ export function ResponsiveColumns({
     }
   }
   useLayoutEffect(() => {
-    if (!root.current) return
+    if (!clientReady || !root.current) return
     const measure = () =>
       setWide(root.current!.getBoundingClientRect().width >= 960)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root.current)
     return () => observer.disconnect()
-  }, [])
+  }, [clientReady])
   useLayoutEffect(() => {
+    if (!clientReady) return
     const focused = document.activeElement
     for (const column of ['main', 'secondary'] as const) {
       const target = column === 'main' ? main.current : secondary.current
@@ -63,6 +73,21 @@ export function ResponsiveColumns({
     )
       focused.focus({ preventScroll: true })
   })
+  if (!clientReady)
+    return (
+      <div ref={root}>
+        <div className="block">
+          <div ref={main} className="flex min-w-0 flex-col gap-6">
+            {items.map((item) => (
+              <div key={item.id} className="min-w-0 empty:hidden">
+                {item.content}
+              </div>
+            ))}
+          </div>
+          <div ref={secondary} className="hidden" />
+        </div>
+      </div>
+    )
   return (
     <div ref={root}>
       <div

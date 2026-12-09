@@ -1,0 +1,44 @@
+import { QueryClient } from '@tanstack/react-query'
+import { expect, it, vi } from 'vitest'
+import { loadPublicPage } from './publicLoader'
+
+vi.mock('@tanstack/react-start', () => ({
+  createIsomorphicFn: () => ({
+    server: () => ({ client: (handler: () => void) => handler }),
+  }),
+}))
+vi.mock('@tanstack/react-start/server', () => ({ setResponseStatus: vi.fn() }))
+
+it('cancels failed public loading without interrupting private queries', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  let finishPrivate!: (value: string) => void
+  const privateRequest = client.fetchQuery({
+    queryKey: ['private', 'session', 'profile'],
+    queryFn: () =>
+      new Promise<string>((resolve) => {
+        finishPrivate = resolve
+      }),
+  })
+  const publicRequest = client
+    .fetchQuery({
+      queryKey: ['public', 'pending'],
+      queryFn: () => new Promise<string>(() => {}),
+    })
+    .catch(() => undefined)
+  await expect(
+    loadPublicPage(client, new AbortController().signal, () =>
+      Promise.reject(new Error('Detalhes internos da API')),
+    ),
+  ).rejects.toThrow(
+    'Não foi possível carregar os dados públicos. Tente novamente.',
+  )
+  expect(
+    client.getQueryState(['private', 'session', 'profile'])?.fetchStatus,
+  ).toBe('fetching')
+  finishPrivate('preservado')
+  await expect(privateRequest).resolves.toBe('preservado')
+  await publicRequest
+  client.clear()
+})

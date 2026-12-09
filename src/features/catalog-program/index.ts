@@ -11,3 +11,5 @@ export type {
 } from './CatalogProgramPage'
 export { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 export { CatalogProgramSearchPage } from './CatalogProgramSearchPage'
+
+export { loadProgramPage } from './publicPageLoader'

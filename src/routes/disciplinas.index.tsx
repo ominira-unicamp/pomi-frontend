@@ -1,7 +1,15 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  stripSearchParams,
+  useNavigate,
+} from '@tanstack/react-router'
 
 import type { CourseSearch } from '@/features/course-catalog'
-import { CourseSearchPage } from '@/features/course-catalog'
+import { publicHead } from '@/app/ssr/seo'
+import {
+  CourseSearchPage,
+  loadDisciplineSearch,
+} from '@/features/course-catalog'
 
 export const Route = createFileRoute('/disciplinas/')({
   validateSearch: (search: Record<string, unknown>): CourseSearch => ({
@@ -11,6 +19,17 @@ export const Route = createFileRoute('/disciplinas/')({
     tagId: readPositiveInteger(search.tagId),
     page: readPositiveInteger(search.page) ?? 1,
   }),
+  search: { middlewares: [stripSearchParams({ page: 1 })] },
+  ssr: true,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, abortController, deps }) =>
+    loadDisciplineSearch(context.queryClient, abortController.signal, deps),
+  head: () =>
+    publicHead(
+      'Disciplinas da Unicamp',
+      'Consulte ementas, créditos, pré-requisitos e oferecimentos das disciplinas da Unicamp.',
+      '/disciplinas',
+    ),
   component: DisciplinasIndexRoute,
 })
 

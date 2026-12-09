@@ -16,13 +16,16 @@ const periods = publicDataLifetime.periods
 const offers = publicDataLifetime.offers
 
 export const loadPublicCourses = (options?: PublicLoadOptions) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'courses',
       ...{
         revision: (force: boolean) =>
-          readPublicDataRevision('courses', undefined, force),
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )('courses', undefined, force),
       },
       load: (signal) =>
         pomiSdk.data.courses.listAll({ page: 1, pageSize: 1000 }, { signal }),
@@ -31,7 +34,7 @@ export const loadPublicCourses = (options?: PublicLoadOptions) =>
   )
 
 export const loadPublicStudyPeriods = (options?: PublicLoadOptions) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'study-periods',
@@ -42,7 +45,7 @@ export const loadPublicStudyPeriods = (options?: PublicLoadOptions) =>
   )
 
 export const loadPublicCatalogs = (options?: PublicLoadOptions) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'catalogs',
@@ -53,7 +56,7 @@ export const loadPublicCatalogs = (options?: PublicLoadOptions) =>
   )
 
 export const loadPublicUnits = (options?: PublicLoadOptions) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'units',
@@ -67,13 +70,16 @@ export const loadPublicPrograms = (
   filter: listCatalogProgramsInput['filter'] = {},
   options?: PublicLoadOptions,
 ) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'catalog-programs',
       ...{
         revision: () =>
-          readPublicDataRevision(
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )(
             'catalog-programs',
             typeof filter.catalogId === 'number' ? filter.catalogId : undefined,
             true,
@@ -95,7 +101,7 @@ export const loadPublicClasses = (
   courseId?: number,
   includeInactive = false,
 ) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'classes',
@@ -106,7 +112,10 @@ export const loadPublicClasses = (
       },
       ...{
         revision: (force: boolean) =>
-          readPublicDataRevision('classes', studyPeriodId, force),
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )('classes', studyPeriodId, force),
       },
       load: (signal) =>
         pomiSdk.data.classes.listAll(
@@ -129,13 +138,16 @@ export const loadPublicMeetings = (
   studyPeriodId: number,
   options?: PublicLoadOptions,
 ) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'class-schedules',
       ...{
         revision: (force: boolean) =>
-          readPublicDataRevision('class-schedules', studyPeriodId, force),
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )('class-schedules', studyPeriodId, force),
       },
       parameters: { studyPeriodId },
       load: (signal) =>
@@ -152,7 +164,7 @@ export const loadPublicMeetings = (
   )
 
 export const loadPublicProfessorSummaries = (options?: PublicLoadOptions) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: appApiUrl,
       name: 'professor-summaries',
@@ -186,7 +198,7 @@ export async function loadPublicCatalogCourses(
     }
     return result
   }
-  if (ids && !options?.force) {
+  if (ids && !options?.force && !options?.context) {
     await readPersistedPublicResource<Array<CatalogCourse>>('catalog-courses', {
       catalogId,
     })
@@ -214,7 +226,10 @@ export async function loadPublicCatalogCourses(
       name: 'catalog-courses',
       ...{
         revision: () =>
-          readPublicDataRevision('catalog-courses', catalogId, true),
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )('catalog-courses', catalogId, true),
       },
       parameters: { catalogId, ...(ids ? { courseIds: ids } : {}) },
       load: (signal) =>
@@ -235,7 +250,7 @@ export const loadPublicSuggestions = (
   catalogProgramId: number,
   options?: PublicLoadOptions,
 ) =>
-  publicResources.load(
+  (options?.context?.resources ?? publicResources).load(
     {
       origin: dataApiUrl,
       name: 'suggestions',
@@ -284,7 +299,10 @@ export const loadPublicProgram = async (
       name: 'catalog-program',
       ...{
         revision: () =>
-          readPublicDataRevision('catalog-programs', undefined, true),
+          (
+            options?.context?.revisions.readPublicDataRevision ??
+            readPublicDataRevision
+          )('catalog-programs', undefined, true),
       },
       parameters: { id },
       load: (signal) => pomiSdk.data.catalogPrograms.get(id, { signal }),

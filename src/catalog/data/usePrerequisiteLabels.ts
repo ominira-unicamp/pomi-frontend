@@ -42,6 +42,6 @@ export function usePrerequisiteLabels(catalog?: CatalogCourse, enabled = true) {
       return labels
     },
     enabled: enabled && Boolean(catalog && ids.length),
-    staleTime: 0,
+    staleTime: 60_000,
   })
 }

@@ -5,6 +5,9 @@ import { globalIgnores } from 'eslint/config'
 
 export default [
   globalIgnores([
+    '.output/**',
+    '.tanstack/**',
+    '.vercel/**',
     'packages/pomi-ts-sdk/src/generated/**',
     'packages/pomi-ts-sdk/src/generated*.test.ts',
     'packages/pomi-ts-sdk/src/generatedClient.ts',

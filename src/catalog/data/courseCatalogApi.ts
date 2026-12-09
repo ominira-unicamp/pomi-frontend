@@ -14,6 +14,7 @@ import type {
   Unit,
   listCoursesInput,
 } from '@ominira/pomi-sdk/generated/data'
+import type { PublicLoadOptions } from '@/lib/publicResourceCache'
 import {
   loadPublicCatalogs,
   loadPublicClasses,
@@ -72,8 +73,10 @@ export const listCoursesInCatalog = (
     { page: 1, pageSize: 1000, filter: { catalogYear } },
     { signal },
   )
-export const getCourse = (courseId: number) =>
-  pomiSdk.data.courses.get(courseId)
+export const getCourse = (courseId: number, signal?: AbortSignal) =>
+  signal
+    ? pomiSdk.data.courses.get(courseId, { signal })
+    : pomiSdk.data.courses.get(courseId)
 export async function getCourseByCode(code: string, signal?: AbortSignal) {
   const normalized = code.trim().toUpperCase()
   const courses = await pomiSdk.data.courses.listAll(
@@ -90,18 +93,28 @@ export const listCategories = () => pomiSdk.app.categories.listAll({})
 export const listTags = () => pomiSdk.app.tags.listAll({})
 export const listCourseTags = (courseId: number) =>
   pomiSdk.app.courseTags.listForCourseAll(courseId, {})
-export const listCatalogCourses = (courseId: number) =>
-  publicResources.load({
-    origin: dataApiUrl,
-    name: 'catalog-courses',
-    parameters: { courseId },
-    revision: () => readPublicDataRevision('catalog-courses', undefined, true),
-    load: (signal) =>
-      pomiSdk.data.catalogCourses.listAll(
-        { page: 1, pageSize: 100, filter: { courseId } },
-        { signal },
-      ),
-  })
+export const listCatalogCourses = (
+  courseId: number,
+  options?: PublicLoadOptions,
+) =>
+  (options?.context?.resources ?? publicResources).load(
+    {
+      origin: dataApiUrl,
+      name: 'catalog-courses',
+      parameters: { courseId },
+      revision: () =>
+        (
+          options?.context?.revisions.readPublicDataRevision ??
+          readPublicDataRevision
+        )('catalog-courses', undefined, true),
+      load: (signal) =>
+        pomiSdk.data.catalogCourses.listAll(
+          { page: 1, pageSize: 100, filter: { courseId } },
+          { signal },
+        ),
+    },
+    options,
+  )
 export const listStudyPeriods = loadPublicStudyPeriods
 export const listCourseClasses = (courseId: number, studyPeriodId: number) =>
   loadPublicClasses(studyPeriodId, undefined, courseId)

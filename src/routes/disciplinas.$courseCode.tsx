@@ -5,10 +5,16 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router'
-
 import type { CourseDetailsSearch } from '@/features/course-catalog'
+import { loadPublicPage } from '@/app/ssr/publicLoader'
+import { publicHead } from '@/app/ssr/seo'
+
 import { readReturnTo } from '@/lib/navigation'
-import { CourseDetailsPage, resolveCourseCode } from '@/features/course-catalog'
+import {
+  CourseDetailsPage,
+  loadDisciplinePage,
+  resolveCourseCode,
+} from '@/features/course-catalog'
 
 type CourseDetailsRouteSearch = CourseDetailsSearch
 
@@ -20,8 +26,18 @@ export const Route = createFileRoute('/disciplinas/$courseCode')({
     periodId: readPositiveInteger(search.periodId),
     returnTo: readReturnTo(search.returnTo),
   }),
-  beforeLoad: async ({ params, search, location }) => {
-    const courseCode = await resolveCourseCode(params.courseCode)
+  beforeLoad: async ({
+    params,
+    search,
+    location,
+    context,
+    abortController,
+  }) => {
+    const courseCode = await loadPublicPage(
+      context.queryClient,
+      abortController.signal,
+      ({ signal }) => resolveCourseCode(params.courseCode, signal),
+    )
     if (courseCode !== params.courseCode) {
       throw redirect({
         to: location.pathname.endsWith('/oferecimentos')
@@ -30,8 +46,37 @@ export const Route = createFileRoute('/disciplinas/$courseCode')({
         params: { courseCode },
         search,
         replace: true,
+        statusCode: 301,
       })
     }
+  },
+  ssr: true,
+  loaderDeps: ({ search }) => ({
+    catalogYear: search.catalogYear,
+    periodId: search.periodId,
+  }),
+  loader: ({ context, abortController, params, deps, location }) =>
+    loadDisciplinePage(
+      context.queryClient,
+      abortController.signal,
+      params.courseCode,
+      deps.catalogYear,
+      location.pathname.endsWith('/oferecimentos'),
+    ),
+  head: ({ loaderData, match, matches }) => {
+    const offerings = matches.some((item) =>
+      String(item.routeId).endsWith('/oferecimentos'),
+    )
+    const path = `/disciplinas/${loaderData?.code ?? match.params.courseCode}${offerings ? '/oferecimentos' : ''}`
+    return publicHead(
+      loaderData
+        ? `${loaderData.code} — ${loaderData.name}${offerings ? ' — Oferecimentos' : ''}`
+        : 'Disciplina',
+      loaderData
+        ? `${loaderData.name} na Unicamp: ${loaderData.credits} créditos. Consulte ementa, pré-requisitos, turmas e horários.`
+        : 'Consulte disciplinas da Unicamp.',
+      path,
+    )
   },
   component: DisciplinasDetailsRoute,
 })

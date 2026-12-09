@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, Search } from 'lucide-react'
 import { useEffect } from 'react'
+import { curriculumCatalogQuery } from './publicPageQueries'
 import type { CatalogProgramSearch } from './CatalogProgramPage'
-import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
 import {
   EmptyState,
   ErrorState,
@@ -13,7 +13,6 @@ import {
 } from '@/components/PageLayout'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 export function CatalogProgramSearchPage({
   search,
@@ -23,18 +22,9 @@ export function CatalogProgramSearchPage({
   onSearchChange: (search: CatalogProgramSearch & { q?: string }) => void
 }) {
   const navigate = useNavigate()
-  const catalogQuery = useQuery({
-    queryKey: publicQueryKeys.curriculumCatalog(),
-    meta: {
-      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
-    },
-    queryFn: async () => {
-      const result = await loadCurriculumCatalog()
-      if (!result.ok) throw new Error(result.error.code)
-      return result.value
-    },
-    staleTime: 0,
-  })
+  const catalogQuery = useQuery(
+    curriculumCatalogQuery(undefined, undefined, true),
+  )
   const legacyProgramId =
     search.programId ??
     Number(

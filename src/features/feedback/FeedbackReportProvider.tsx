@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import type { FeedbackReportInput } from '@/features/feedback/feedbackReportApi'
@@ -46,10 +46,13 @@ export function FeedbackReportProvider({ children }: { children: ReactNode }) {
   const auth = useOptionalAuth()
   const currentUser = useCurrentUser()
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<FeedbackDraft | undefined>(() =>
-    readDraft(),
-  )
-  const [open, setOpen] = useState(() => Boolean(readDraft()))
+  const [draft, setDraft] = useState<FeedbackDraft>()
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const saved = readDraft()
+    setDraft(saved)
+    setOpen(Boolean(saved))
+  }, [])
   const mutation = useMutation({
     mutationFn: async (submission: FeedbackDraft) => {
       if (submission.identified) {

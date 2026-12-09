@@ -12,8 +12,12 @@ export function createCurriculumCatalogDataSource(): CurriculumPlannerStaticData
   return source
 }
 
-export function loadCurriculumCatalog(options?: PublicLoadOptions) {
-  return loadStaticData(options)
+export function loadCurriculumCatalog(
+  options?: PublicLoadOptions,
+  filter?: listCatalogProgramsInput['filter'],
+  includeCourses = true,
+) {
+  return loadStaticData(options, filter, includeCourses)
 }
 
 export function loadProgramOptions(

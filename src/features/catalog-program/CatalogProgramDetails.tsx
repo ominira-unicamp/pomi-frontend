@@ -116,7 +116,7 @@ export function CatalogProgramDetails({
     ),
     queryFn: () => loadCatalogPrerequisites(selectedProgram.catalog.year),
     meta: { publicResources: ['catalog-courses'] },
-    staleTime: 0,
+    staleTime: 60_000,
   })
   const connectedCourseIds = useMemo(() => {
     const courseIds = new Set<string>()

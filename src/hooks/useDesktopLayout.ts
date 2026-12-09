@@ -1,24 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 const desktopLayoutQuery = '(min-width: 640px)'
 
+function subscribe(listener: () => void) {
+  const media = window.matchMedia(desktopLayoutQuery)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+
 function matchesDesktopLayout() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia(desktopLayoutQuery).matches
-  )
+  return window.matchMedia(desktopLayoutQuery).matches
 }
 
 export function useDesktopLayout() {
-  const [desktop, setDesktop] = useState(matchesDesktopLayout)
-
-  useEffect(() => {
-    const media = window.matchMedia(desktopLayoutQuery)
-    const update = () => setDesktop(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-
-  return desktop
+  return useSyncExternalStore(subscribe, matchesDesktopLayout, () => false)
 }

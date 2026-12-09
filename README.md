@@ -1,6 +1,8 @@
 # POMI Frontend
 
-SPA do POMI, o Planejador Ominira, com React, TanStack Router, Tailwind CSS e autenticação OpenID Connect pelo Keycloak.
+Frontend do POMI, o Planejador Ominira, com React, TanStack Start, Tailwind CSS e autenticação OpenID Connect pelo Keycloak. As páginas públicas do catálogo e institucionais usam SSR seletivo.
+
+Configuração, publicação e rollback estão no [guia de SSR](../docs/implementacoes/ssr-catalogo-institucional-pomi.md).
 
 ## Desenvolvimento
 

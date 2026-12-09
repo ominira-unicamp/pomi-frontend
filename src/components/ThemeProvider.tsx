@@ -33,13 +33,15 @@ export function ThemeProvider({
   defaultTheme?: Theme
   storageKey?: string
 }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    const stored = window.localStorage.getItem(storageKey)
-    return isTheme(stored) ? stored : defaultTheme
-  })
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    theme === 'system' ? systemTheme() : theme,
-  )
+  const [theme, setThemeState] = useState<Theme>(defaultTheme)
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light')
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(storageKey)
+      if (isTheme(stored)) setThemeState(stored)
+    } catch {}
+  }, [storageKey])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')

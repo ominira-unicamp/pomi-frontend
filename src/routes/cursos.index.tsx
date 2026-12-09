@@ -1,7 +1,14 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-
+import {
+  createFileRoute,
+  stripSearchParams,
+  useNavigate,
+} from '@tanstack/react-router'
 import type { CatalogProgramSearch } from '@/features/catalog-program'
-import { CatalogProgramSearchPage } from '@/features/catalog-program'
+import { publicHead } from '@/app/ssr/seo'
+import {
+  CatalogProgramSearchPage,
+  loadProgramPage,
+} from '@/features/catalog-program'
 
 export const Route = createFileRoute('/cursos/')({
   validateSearch: (
@@ -22,6 +29,17 @@ export const Route = createFileRoute('/cursos/')({
         ? search.tab
         : 'full',
   }),
+  search: { middlewares: [stripSearchParams({ tab: 'full' })] },
+  ssr: true,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, abortController, deps }) =>
+    loadProgramPage(context.queryClient, abortController.signal, deps),
+  head: () =>
+    publicHead(
+      'Cursos da Unicamp',
+      'Consulte cursos da Unicamp, currículos, disciplinas obrigatórias e eletivas por catálogo e modalidade.',
+      '/cursos',
+    ),
   component: CursosIndexRoute,
 })
 

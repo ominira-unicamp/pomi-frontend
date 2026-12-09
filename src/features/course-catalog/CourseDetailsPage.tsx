@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogIn, MessageSquareWarning, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import {
+  disciplineCatalogsQuery,
+  disciplineQuery,
+} from './data/publicPageQueries'
 import { CourseOfferings } from './CourseOfferings'
 import { CourseDetailsTabs } from './CourseDetailsTabs'
 import { CoursePastProfessors } from './CoursePastProfessors'
@@ -49,8 +53,6 @@ import { loadCatalogPrerequisites } from '@/catalog/data/curriculumPrerequisiteA
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 import {
   deleteCourseTag,
-  getCourseByCode,
-  listCatalogCourses,
   listCourseTags,
   listRelatedCourses,
   listTags,
@@ -84,22 +86,10 @@ export function CourseDetailsPage({
   const auth = useOptionalAuth()
   const queryClient = useQueryClient()
   const feedback = useFeedbackReport()
-  const courseQuery = useQuery({
-    queryKey: [
-      'public',
-      'course-catalog',
-      'course-code',
-      courseCode.toUpperCase(),
-    ],
-    queryFn: ({ signal }) => getCourseByCode(courseCode, signal),
-    meta: { publicResources: ['courses'] },
-  })
+  const courseQuery = useQuery(disciplineQuery(courseCode))
   const courseId = courseQuery.data?.id ?? 0
   const catalogQuery = useQuery({
-    queryKey: ['public', 'course-catalog', 'catalogs', courseId],
-    queryFn: () => listCatalogCourses(courseId),
-    meta: { publicResources: ['catalog-courses'] },
-    ...{ staleTime: 0 },
+    ...disciplineCatalogsQuery(courseId),
     enabled: Boolean(courseQuery.data),
   })
   const tagsQuery = useQuery({
@@ -133,7 +123,7 @@ export function CourseDetailsPage({
     },
     enabled: dependenciesOpen,
     meta: { publicResources: ['courses'] },
-    staleTime: 0,
+    staleTime: 60_000,
   })
   const prerequisitesQuery = useQuery({
     queryKey: publicQueryKeys.curriculumPrerequisites(
@@ -143,7 +133,7 @@ export function CourseDetailsPage({
       loadCatalogPrerequisites(selectedCatalog!.catalogYear, { signal }),
     meta: { publicResources: ['catalog-courses'] },
     enabled: dependenciesOpen && Boolean(selectedCatalog),
-    staleTime: 0,
+    staleTime: 60_000,
   })
   const courseTags = tagsQuery.data ?? []
   const relatedQuery = useQuery({
@@ -180,15 +170,6 @@ export function CourseDetailsPage({
     },
     enabled: relatedOpen && tagsQuery.isSuccess,
   })
-
-  useEffect(() => {
-    if (selectedCatalog && search.catalogYear !== selectedCatalog.catalogYear) {
-      onSearchChange({
-        ...search,
-        catalogYear: selectedCatalog.catalogYear,
-      })
-    }
-  }, [onSearchChange, search, selectedCatalog])
 
   const tagMutation = useMutation({
     mutationFn: async (input: { tagId: number; action: 'add' | 'remove' }) => {

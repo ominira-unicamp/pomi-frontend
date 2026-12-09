@@ -25,3 +25,7 @@ docs
 /playwright-report/
 /test-results/
 /blob-report/
+
+.output/
+.tanstack/
+.vercel/

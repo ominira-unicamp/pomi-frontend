@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { catalogProgramVariantForSelection } from '@pomi/planner-domain/curriculum'
+import { curriculumCatalogQuery } from './publicPageQueries'
 import type { CurriculumPlannerStaticData } from '@pomi/planner-domain/curriculum'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { useOptionalAuth } from '@/auth/AuthProvider'
@@ -15,16 +16,12 @@ import {
 import { AutocompleteSelect } from '@/components/AutocompleteSelect'
 import { Field, FieldLabel } from '@/components/patterns/Field'
 import { Card, CardContent } from '@/components/ui/card'
-import { loadCurriculumCatalog } from '@/catalog/data/curriculumCatalogApi'
 import {
   isApprovedStudentCourseAttempt,
   listStudentCourseAttempts,
 } from '@/academic-record/data/studentApi'
 import { useStudentAcademicProfile } from '@/features/student/hooks/useStudentAcademicProfile'
-import {
-  privateQueryKeys,
-  publicQueryKeys,
-} from '@/integrations/tanstack-query/queryKeys'
+import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 import {
   CatalogProgramDetails,
@@ -79,18 +76,12 @@ export function CatalogProgramPage({
       ),
     [attemptsQuery.data],
   )
-  const catalogQuery = useQuery({
-    queryKey: publicQueryKeys.curriculumCatalog(),
-    meta: {
-      publicResources: ['courses', 'catalog-programs', 'catalog-program'],
-    },
-    queryFn: async () => {
-      const result = await loadCurriculumCatalog()
-      if (!result.ok) throw new Error(result.error.code)
-      return result.value
-    },
-    staleTime: 0,
-  })
+  const catalogQuery = useQuery(
+    curriculumCatalogQuery(
+      undefined,
+      fixedProgram ? search.programId : undefined,
+    ),
+  )
   const staticData = catalogQuery.data
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { disciplinesQuery } from './data/publicPageQueries'
 import type { NavigationOptions } from '@/lib/navigation'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 
@@ -24,7 +25,6 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
-  listAllCourses,
   listCatalogs,
   listCategories,
   listCoursesInCatalog,
@@ -87,11 +87,7 @@ export function CourseSearchPage({
     enabled: true,
     staleTime: 30 * 60 * 1000,
   })
-  const coursesQuery = useQuery({
-    queryKey: ['public', 'course-catalog', 'all-courses'],
-    queryFn: () => listAllCourses(),
-    staleTime: 30 * 60 * 1000,
-  })
+  const coursesQuery = useQuery(disciplinesQuery())
   const catalogCoursesQuery = useQuery({
     queryKey: [
       'public',
