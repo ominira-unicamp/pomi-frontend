@@ -74,6 +74,7 @@ export function CourseAttemptRow({
           {attempt.course.credits} créditos
           {attempt.grade !== null ? ` · Nota ${attempt.grade}` : ''}
           {attempt.class ? ` · Turma ${attempt.class.code}` : ''}
+          {attempt.class?.isActive === false ? ' · Turma inativa' : ''}
           {attempt.class?.professors.length
             ? ` · ${attempt.class.professors.map((professor) => professor.name).join(', ')}`
             : ''}

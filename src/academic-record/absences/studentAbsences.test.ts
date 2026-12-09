@@ -30,7 +30,12 @@ const attempt: StudentCourseAttempt = {
     unit: { id: 3, code: 'IC' },
   },
   studyPeriod: { id: 30, year: 2026, yearPeriod: 'SECOND_SEMESTER' },
-  class: { id: 40, code: 'A', professors: [] },
+  class: {
+    isActive: true,
+    id: 40,
+    code: 'A',
+    professors: [],
+  },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

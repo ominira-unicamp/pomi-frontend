@@ -21,6 +21,7 @@ vi.mock('@/app/navigation/NavigationContext', () => ({
   ContextLink: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }))
 const items: Array<Class> = [2026, 2027].map((year, index) => ({
+  isActive: true,
   id: index + 1,
   code: year === 2026 ? 'B' : 'A',
   courseId: 42,

@@ -194,7 +194,12 @@ function normalizeSearch(value: string) {
 function countClassesByCourse(classes: ReadonlyArray<SemesterClass>) {
   return classes.reduce(
     (counts, classItem) =>
-      counts.set(classItem.courseId, (counts.get(classItem.courseId) ?? 0) + 1),
+      classItem.isActive === false
+        ? counts
+        : counts.set(
+            classItem.courseId,
+            (counts.get(classItem.courseId) ?? 0) + 1,
+          ),
     new Map<number, number>(),
   )
 }

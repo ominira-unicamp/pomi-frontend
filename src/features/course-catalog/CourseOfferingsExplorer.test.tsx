@@ -16,6 +16,7 @@ vi.mock('./OfferingCard', async (importOriginal) => {
   return { ...actual, OfferingCard: vi.fn(actual.OfferingCard) }
 })
 const items: Array<Class> = ['A', 'B'].map((code, index) => ({
+  isActive: true,
   id: index + 1,
   code,
   courseId: 42,
@@ -35,6 +36,7 @@ const items: Array<Class> = ['A', 'B'].map((code, index) => ({
 }))
 const meetings: Array<ClassSchedule> = items.flatMap((item) =>
   ['MONDAY', 'WEDNESDAY'].map((dayOfWeek, index) => ({
+    isActive: true,
     id: item.id * 10 + index,
     classId: item.id,
     classCode: item.code,

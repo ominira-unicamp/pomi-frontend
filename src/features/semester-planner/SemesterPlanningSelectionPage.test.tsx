@@ -77,6 +77,7 @@ const base: PersistedSemesterPlanning = {
   classes: [],
 }
 const selectedClass: PersistedSemesterPlanning['classes'][number] = {
+  isActive: true,
   id: 1,
   courseId: 1,
   courseCode: 'MC102',

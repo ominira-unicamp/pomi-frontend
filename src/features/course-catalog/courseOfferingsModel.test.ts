@@ -3,6 +3,7 @@ import { emptyOfferingFilters, filterOfferings } from './courseOfferingsModel'
 import type { Class, ClassSchedule } from '@ominira/pomi-sdk/generated/data'
 
 export const offeringFixture = (id: number, code = String(id)): Class => ({
+  isActive: true,
   id,
   code,
   courseId: 42,
@@ -23,6 +24,7 @@ export const meetingFixture = (
   start: string,
   end: string,
 ): ClassSchedule => ({
+  isActive: true,
   id,
   classId,
   classCode: String(classId),

@@ -81,3 +81,32 @@ describe('InMemorySemesterPlanner', () => {
     })
   })
 })
+
+it('preserva seleção inativa e impede novas inclusões da mesma turma', async () => {
+  const inactiveData = {
+    ...data,
+    classes: data.classes.map((item) => ({
+      ...item,
+      isActive: item.id !== 100,
+    })),
+    meetings: data.meetings.filter((item) => item.classId !== 100),
+  }
+  const planner = createInMemorySemesterPlanner({ staticData: inactiveData })
+  await planner.dispatch({ type: 'selectStudyPeriod', studyPeriodId: 1 })
+  expect(
+    await planner.dispatch({ type: 'addClass', classId: 100 }),
+  ).toMatchObject({ ok: false })
+  const document = await planner.getSnapshot()
+  if (!document.ok) throw new Error('Snapshot ausente')
+  const restored = createInMemorySemesterPlanner({
+    staticData: inactiveData,
+    initialDocument: { ...document.value.document, classIds: [100] },
+  })
+  expect(await restored.getSnapshot()).toMatchObject({
+    ok: true,
+    value: {
+      selectedClasses: [{ id: 100, isActive: false }],
+      document: { classIds: [100] },
+    },
+  })
+})

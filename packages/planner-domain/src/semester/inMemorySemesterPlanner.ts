@@ -69,7 +69,7 @@ export function createInMemorySemesterPlanner({
       return Promise.resolve(
         fail({ code: 'notFound', entity: 'studyPeriod', id: '' }),
       )
-    const offered = index.classById.has(classId)
+    const offered = classItem.isActive !== false
     if (!offered)
       return Promise.resolve(fail({ code: 'classOutsideStudyPeriod', classId }))
     const replacesClassId = document.classIds.find(

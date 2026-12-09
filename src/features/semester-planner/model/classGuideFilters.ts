@@ -99,6 +99,7 @@ export function filterClassesGuide({
     return [minutes(start), minutes(end)] as const
   })
   return classes.filter((classItem) => {
+    if (classItem.isActive === false) return false
     if (!matchesGuideClass(classItem, guideClassContext)) return false
     if (
       filters.prerequisitesSatisfied &&

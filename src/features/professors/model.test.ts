@@ -8,6 +8,7 @@ import {
 import type { Class, StudyPeriod } from '@ominira/pomi-sdk/generated/data'
 
 const item = (id: number, courseId: number, studyPeriodId: number): Class => ({
+  isActive: true,
   id,
   courseId,
   studyPeriodId,

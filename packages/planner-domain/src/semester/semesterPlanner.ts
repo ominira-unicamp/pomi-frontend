@@ -40,6 +40,7 @@ export type ClassMeeting = Readonly<{
 }>
 
 export type SemesterClass = Readonly<{
+  isActive?: boolean
   reservationPrograms?: ReadonlyArray<
     Readonly<{ id: number; code: number; name: string }>
   >

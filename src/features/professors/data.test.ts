@@ -36,6 +36,7 @@ vi.mock('@/lib/publicResourceCache', async (importOriginal) => ({
   },
 }))
 const item: Class = {
+  isActive: true,
   id: 9,
   courseId: 3,
   courseCode: 'XX003',

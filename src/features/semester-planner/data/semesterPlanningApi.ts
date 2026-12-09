@@ -31,7 +31,7 @@ export async function loadSemesterPlannerStaticData(
     loadPublicStudyPeriods(options),
     studyPeriodId ? loadPublicCourses(options) : Promise.resolve([]),
     studyPeriodId
-      ? loadPublicClasses(studyPeriodId, options)
+      ? loadPublicClasses(studyPeriodId, options, undefined, true)
       : Promise.resolve([]),
     studyPeriodId
       ? loadPublicMeetings(studyPeriodId, options)
@@ -39,16 +39,15 @@ export async function loadSemesterPlannerStaticData(
   ])
   let mappedClasses = semesterClasses.get(classes)
   if (!mappedClasses) {
-    mappedClasses = classes.map(
-      (item): SemesterClass => ({
-        id: item.id,
-        code: item.code,
-        courseId: item.courseId,
-        courseCode: item.courseCode,
-        professors: item.professors,
-        reservationPrograms: item.reservationPrograms,
-      }),
-    )
+    mappedClasses = classes.map((item): SemesterClass => ({
+      id: item.id,
+      isActive: item.isActive,
+      code: item.code,
+      courseId: item.courseId,
+      courseCode: item.courseCode,
+      professors: item.professors,
+      reservationPrograms: item.reservationPrograms,
+    }))
     semesterClasses.set(classes, mappedClasses)
   }
   const cached = await readCachedSemesterPlannerData(studyPeriodId)
@@ -192,7 +191,7 @@ export async function readCachedSemesterPlannerData(studyPeriodId?: number) {
     studyPeriodId
       ? readPersistedPublicResource<SemesterPlannerStaticData['classes']>(
           'classes',
-          { studyPeriodId },
+          { studyPeriodId, includeInactive: true },
         )
       : undefined,
     studyPeriodId

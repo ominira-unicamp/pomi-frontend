@@ -93,12 +93,14 @@ export const loadPublicClasses = (
   studyPeriodId: number,
   options?: PublicLoadOptions,
   courseId?: number,
+  includeInactive = false,
 ) =>
   publicResources.load(
     {
       origin: dataApiUrl,
       name: 'classes',
       parameters: {
+        ...(includeInactive ? { includeInactive } : {}),
         studyPeriodId,
         ...(courseId === undefined ? {} : { courseId }),
       },
@@ -109,6 +111,7 @@ export const loadPublicClasses = (
       load: (signal) =>
         pomiSdk.data.classes.listAll(
           {
+            ...(includeInactive ? { includeInactive } : {}),
             page: 1,
             pageSize: 1000,
             filter: {

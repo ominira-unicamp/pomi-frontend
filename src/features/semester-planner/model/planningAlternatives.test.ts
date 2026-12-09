@@ -34,6 +34,7 @@ function classItem(
   end: string,
 ): PersistedSemesterPlanning['classes'][number] {
   return {
+    isActive: true,
     id,
     code: 'A',
     courseId: id,

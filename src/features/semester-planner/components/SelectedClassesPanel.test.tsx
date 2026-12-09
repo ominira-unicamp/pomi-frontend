@@ -197,3 +197,29 @@ it('lists effective blockers before reservation restrictions and identifies conf
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 })
+
+it('sinaliza turma inativa preservada e permite sua remoção', () => {
+  const onRemove = vi.fn()
+  render(
+    <SelectedClassesPanel
+      selectedClasses={[
+        {
+          id: 77,
+          courseId: 2,
+          courseCode: 'MC102',
+          code: 'X',
+          isActive: false,
+          professors: [],
+        },
+      ]}
+      coursesById={new Map()}
+      meetings={[]}
+      onOpen={vi.fn()}
+      onShowAlternatives={vi.fn()}
+      onRemove={onRemove}
+    />,
+  )
+  expect(screen.getByText('Turma inativa')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /remover/i }))
+  expect(onRemove).toHaveBeenCalledWith(77)
+})

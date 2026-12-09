@@ -53,6 +53,11 @@ export function SelectedClassDialog({
             <DialogHeader>
               <DialogTitle>
                 {classItem.courseCode} · Turma {classItem.code}
+                {classItem.isActive === false && (
+                  <span className="ml-2 text-sm font-semibold text-muted-foreground">
+                    Turma inativa
+                  </span>
+                )}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4">

@@ -102,6 +102,11 @@ export function SelectedClassesPanel({
                           onClick={() => onOpen(classItem.id)}
                         >
                           {classItem.courseCode} · Turma {classItem.code}
+                          {classItem.isActive === false && (
+                            <span className="ml-2 text-sm font-semibold text-muted-foreground">
+                              Turma inativa
+                            </span>
+                          )}
                         </button>
                       </h3>
                       <span className="shrink-0 text-xs font-semibold tabular-nums">

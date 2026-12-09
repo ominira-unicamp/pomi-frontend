@@ -127,3 +127,12 @@ describe('semester planner view', () => {
     ).toBe(false)
   })
 })
+
+it('não conta turmas inativas na disponibilidade da disciplina', () => {
+  const availability = buildCourseClassAvailability({
+    classes: classes.map((item) => ({ ...item, isActive: item.id !== 10 })),
+    matchingClasses: [],
+  })
+  expect(availability.has(1)).toBe(false)
+  expect(availability.get(2)?.total).toBe(1)
+})

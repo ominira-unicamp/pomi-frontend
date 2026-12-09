@@ -1396,7 +1396,9 @@ export function SemesterPlannerWorkspace({
                     const selectedCourseId = openedCourseId ?? 0
                     const course = courseById.get(selectedCourseId)
                     const classes = query.data.classes.filter(
-                      (classItem) => classItem.courseId === selectedCourseId,
+                      (classItem) =>
+                        classItem.isActive !== false &&
+                        classItem.courseId === selectedCourseId,
                     )
                     return (
                       <section className="space-y-3">

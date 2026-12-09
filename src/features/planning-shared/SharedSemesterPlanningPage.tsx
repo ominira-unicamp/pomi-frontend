@@ -251,6 +251,11 @@ export function SharedSemesterPlanningPage({ shareId }: { shareId: string }) {
                       <div>
                         <h3 className="font-extrabold">
                           {classItem.courseCode} · Turma {classItem.code}
+                          {classItem.isActive === false && (
+                            <span className="ml-2 text-sm font-semibold text-muted-foreground">
+                              Turma inativa
+                            </span>
+                          )}
                         </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {classItem.courseCredits} crédito

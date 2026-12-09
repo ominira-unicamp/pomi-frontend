@@ -15,6 +15,7 @@ export type SharedPeriodPlanning = Readonly<{
     Readonly<{
       id: GeneratedSharedClass['id']
       code: GeneratedSharedClass['code']
+      isActive?: GeneratedSharedClass['isActive']
       courseCode: GeneratedSharedClass['courseCode']
       courseCredits: GeneratedSharedClass['courseCredits']
       professors: GeneratedSharedClass['professors']
@@ -75,7 +76,9 @@ export const copySharedPeriodPlanning = (
     {
       name: `Cópia de ${planning.name}`,
       studyPeriodId: planning.studyPeriodId,
-      classes: planning.classes.map((item) => item.id),
+      classes: planning.classes
+        .filter((item) => item.isActive !== false)
+        .map((item) => item.id),
     },
     { getAccessToken },
   )

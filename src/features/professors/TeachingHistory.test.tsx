@@ -20,6 +20,7 @@ vi.mock('@/app/navigation/NavigationContext', () => ({
   ),
 }))
 const items: Array<Class> = Array.from({ length: 12 }, (_, index) => ({
+  isActive: true,
   id: index + 1,
   courseId: index + 1,
   studyPeriodId: 1,

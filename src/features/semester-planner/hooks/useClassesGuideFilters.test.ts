@@ -186,3 +186,15 @@ it('applies academic filters independently and ignores them without context', ()
     }),
   ).toHaveLength(2)
 })
+
+it('exclui turmas inativas das alternativas mesmo se estiverem selecionadas', () => {
+  const result = filterClassesGuide({
+    filters: emptyFilters,
+    courses,
+    classes: classes.map((item) => ({ ...item, isActive: item.id !== 10 })),
+    meetings,
+    selectedClassIds: new Set([10]),
+    guideClassContext: { courseIds: new Set([1, 2]), prefixes: [] },
+  })
+  expect(result.map((item) => item.id)).toEqual([20])
+})

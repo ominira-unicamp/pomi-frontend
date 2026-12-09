@@ -202,14 +202,18 @@ export function ClassesGuidePanel({
           <p>
             {selectedCourseId &&
             !allClasses.some(
-              (classItem) => classItem.courseId === selectedCourseId,
+              (classItem) =>
+                classItem.isActive !== false &&
+                classItem.courseId === selectedCourseId,
             )
               ? 'Não há turmas cadastradas para esta disciplina nas ofertas carregadas deste semestre.'
               : 'Nenhuma turma atende aos filtros atuais.'}
           </p>
           {selectedCourseId &&
             allClasses.some(
-              (classItem) => classItem.courseId === selectedCourseId,
+              (classItem) =>
+                classItem.isActive !== false &&
+                classItem.courseId === selectedCourseId,
             ) && (
               <p>
                 Há turmas oferecidas para esta disciplina. Ajuste ou desative os
