@@ -13,6 +13,14 @@ const requests = new Map<
   { identity: symbol; promise: Promise<string> }
 >()
 
+const expectedRepresentationVersions: Record<RevisionResource, string> = {
+  'catalog-courses': '1',
+  'catalog-programs': '1',
+  'class-schedules': '2',
+  'courses': '1',
+  'classes': '2',
+}
+
 export function beginPublicDataSession() {
   session += 1
   tokens.clear()
@@ -50,6 +58,13 @@ export async function readPublicDataRevision(
           ? { studyPeriodIds: [scopeId] }
           : { catalogIds: [scopeId] }),
     })
+    console.log('[DataRevision]', {
+      resource,
+      scopeId,
+      result,
+      generation,
+      session,
+    });
     if (Number(result.schemaVersion) !== 2 || generation !== session)
       throw new Error(
         'A verificação dos dados foi interrompida. Tente novamente.',
@@ -68,7 +83,7 @@ export async function readPublicDataRevision(
         )) ||
       (resource === 'courses' &&
         (entry.scopes.length !== 1 || entry.scopes[0].type !== 'global')) ||
-      entry.representationVersion !== '1' ||
+      entry.representationVersion !== expectedRepresentationVersions[resource] ||
       entry.scopes.some(
         (scope) =>
           !scope.exists ||
@@ -91,6 +106,11 @@ export async function readPublicDataRevision(
     return token
   })()
     .catch((error) => {
+          console.error('[DataRevision failed]', {
+        resource,
+        scopeId,
+        error,
+      });
       if (
         generation === session &&
         requests.get(requestKey)?.identity === identity
