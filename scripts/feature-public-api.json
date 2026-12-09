@@ -1,0 +1,22 @@
+{
+  "features/identity": ["identityApi", "UserIdentityState"],
+  "features/student": [
+    "hooks/useStudentAcademicProfile",
+    "components/CourseProfilePanel"
+  ],
+  "features/home": ["PlanningCreationCard"],
+  "features/semester-planner": [
+    "data/semesterPlanningApi",
+    "components/SemesterPlanningExample"
+  ],
+  "features/curriculum-planner": [
+    "data/curriculumPersistenceApi",
+    "data/curriculumPersistenceAdapter",
+    "components/CurriculumPlanningExample"
+  ],
+  "features/groups": ["data/groupApi", "groupNavigation"],
+  "features/planning-shared": ["data/sharedPeriodPlanningApi"],
+  "features/tag-taxonomy": ["data/tagTaxonomyApi", "data/tagTaxonomyQueries"],
+  "features/student-interests": ["data/studentTagInterestApi"],
+  "features/feedback": ["feedbackReportApi", "FeedbackReportProvider"]
+}
