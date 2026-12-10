@@ -50,12 +50,12 @@ export const searchPeople = (
   getAccessToken: GetAccessToken,
 ) =>
   pomiSdk.app.userPeople
-    .list(
+    .listAll(
       userId,
-      { page: 1, pageSize: 20, query: query?.trim() || undefined },
+      { query: query?.trim() || undefined },
       { getAccessToken },
     )
-    .then((page) => ({ items: page.data, total: page.total }))
+    .then((items) => ({ items, total: items.length }))
 export const getPerson = (
   userId: number,
   publicId: string,
