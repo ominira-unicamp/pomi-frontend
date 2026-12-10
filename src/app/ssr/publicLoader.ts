@@ -11,6 +11,14 @@ const unavailable = createIsomorphicFn()
   .server(() => setResponseStatus(503))
   .client(() => undefined)
 
+const createSharedCourseStorage = createIsomorphicFn()
+  .server(async () => {
+    const { createServerPublicStaticDataCache } =
+      await import('@/lib/serverPublicStaticDataCache')
+    return createServerPublicStaticDataCache()
+  })
+  .client(() => undefined)
+
 export async function loadPublicPage<T>(
   client: QueryClient,
   navigationSignal: AbortSignal,
@@ -26,6 +34,7 @@ export async function loadPublicPage<T>(
         resources: createPublicResourceCache(
           client,
           createPublicStaticDataCache(),
+          await createSharedCourseStorage(),
         ),
         revisions: createPublicDataRevisions(signal),
       }

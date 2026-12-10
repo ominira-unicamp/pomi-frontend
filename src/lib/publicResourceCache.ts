@@ -1,6 +1,7 @@
 import { QueryClient, hashKey } from '@tanstack/react-query'
 import type { createPublicDataRevisions } from '@/lib/publicDataRevisions'
 import type { QueryKey } from '@tanstack/react-query'
+import type { PublicStaticDataCache } from '@/lib/publicStaticDataCache'
 import { publicStaticDataCache } from '@/lib/publicStaticDataCache'
 
 export const publicDataLifetime = {
@@ -44,6 +45,7 @@ export type PublicLoadOptions = Readonly<{
 export function createPublicResourceCache(
   client = publicResourceClient,
   storage = publicStaticDataCache,
+  sharedCourseStorage?: PublicStaticDataCache,
 ) {
   const published = new WeakMap<object, unknown>()
   const acquiredTimes = new WeakMap<object, number>()
@@ -75,6 +77,12 @@ export function createPublicResourceCache(
 
   const hydration = new Map<string, Promise<void>>()
   const consumers = new Map<string, number>()
+
+  function storageFor<T>(resource: Resource<T>) {
+    return resource.name === 'courses'
+      ? (sharedCourseStorage ?? storage)
+      : storage
+  }
 
   function key<T>(resource: Resource<T>): QueryKey {
     return [
@@ -121,6 +129,7 @@ export function createPublicResourceCache(
     resource: Resource<T>,
     options: PublicLoadOptions = {},
   ): Promise<T> {
+    const resourceStorage = storageFor(resource)
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     await restore(resource)
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -150,18 +159,18 @@ export function createPublicResourceCache(
             const value = await resource.load(signal)
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
             acquiredTimes.set(query, Date.now())
-            await storage.write(id, value)
+            await resourceStorage.write(id, value)
             return { value, acquired: true }
           }
           let revision = await resource.revision(false)
           signal.throwIfAborted()
-          const cached = confirmedData.get(query)
-          if (!options.force && cached?.revision === revision)
-            return { value: cached.value as T, acquired: false }
-          const existing = await storage.readRecord(id)
+          const cachedRevision = confirmedData.get(query)
+          if (!options.force && cachedRevision?.revision === revision)
+            return { value: cachedRevision.value as T, acquired: false }
+          const existing = await resourceStorage.readRecord(id)
           if (!options.force && existing?.revision === revision) {
             if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-            await storage.write(id, existing.value, {
+            await resourceStorage.write(id, existing.value, {
               revision,
               acquiredAt: existing.savedAt,
               validatedAt: Date.now(),
@@ -178,7 +187,7 @@ export function createPublicResourceCache(
             signal.throwIfAborted()
             if (confirmed === revision) {
               const acquiredAt = Date.now()
-              await storage.write(id, value, {
+              await resourceStorage.write(id, value, {
                 revision,
                 acquiredAt,
                 validatedAt: Date.now(),
