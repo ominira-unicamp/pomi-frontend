@@ -56,8 +56,9 @@ type ImportCourse = StudentHistoryImportSemester['courses'][number]
 
 function parseNotaYearPeriod(
   periodo: string,
-): 'FIRST_SEMESTER' | 'SECOND_SEMESTER' | null {
+): StudentHistoryImportSemester['yearPeriod'] | null {
   const normalized = periodo.trim()
+  if (/^Ver[ãa]o de$/i.test(normalized)) return 'SUMMER'
   if (normalized.startsWith('1')) return 'FIRST_SEMESTER'
   if (normalized.startsWith('2')) return 'SECOND_SEMESTER'
   return null
@@ -74,6 +75,8 @@ function parseGradeHorariaYearPeriod(
 function parseSituacao(situacao: string): ImportCourse['status'] | null {
   const normalized = situacao.trim()
   if (normalized.includes('Aprovado por Nota')) return 'APPROVED'
+  if (normalized.startsWith('Aprovado por Conceito e Frequência'))
+    return 'APPROVED'
   if (
     normalized.includes('Proeficiência') ||
     normalized.includes('Proficiência')
@@ -98,7 +101,7 @@ function lambdaResponseToParseResult(
     string,
     {
       year: number
-      yearPeriod: 'FIRST_SEMESTER' | 'SECOND_SEMESTER'
+      yearPeriod: StudentHistoryImportSemester['yearPeriod']
       courses: Array<ImportCourse>
     }
   >()

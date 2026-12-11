@@ -20,7 +20,7 @@ export type StudentHistoryParseResult = Readonly<{
   warnings: ReadonlyArray<StudentHistoryParseWarning>
 }>
 
-const semesterPattern = /^(1|2)º Semestre de (\d{4})\b/
+const semesterPattern = /^(?:([12])º\s+Semestre|Ver[ãa]o)\s+de\s+(\d{4})\b/i
 const raPattern = /Registro Acadêmico[\s\S]{0,120}?\b(\d{6})\b/
 const codePattern = /^[A-Z]{1,3}(?:\s+\d{3,4}|\d{3,4})$/
 const courseLinePattern = /^[A-Z]{1,3}(?:\s+\d{3,4}|\d{3,4})(?:\s|$)/
@@ -36,6 +36,8 @@ function parseNumber(value: string) {
 function statusFor(value: string) {
   const status = value.replace(/ﬁ/g, 'fi').replace(/\s+/g, ' ').trim()
   if (status.includes('Aprovado por Nota')) return 'APPROVED' as const
+  if (status.startsWith('Aprovado por Conceito e Frequência'))
+    return 'APPROVED' as const
   if (status.includes('Aprovado por Frequência'))
     return 'APPROVED_BY_ATTENDANCE' as const
   if (status.includes('Aprovado - Proficiência'))
@@ -114,7 +116,11 @@ function parseText(text: string): StudentHistoryParseResult {
       current = {
         year: Number(semesterMatch[2]),
         yearPeriod:
-          semesterMatch[1] === '1' ? 'FIRST_SEMESTER' : 'SECOND_SEMESTER',
+          semesterMatch[1] === '1'
+            ? 'FIRST_SEMESTER'
+            : semesterMatch[1] === '2'
+              ? 'SECOND_SEMESTER'
+              : 'SUMMER',
         courses: [],
       }
       continue

@@ -54,6 +54,33 @@ MC050   Monitoria   ---   120   8   Suficiente
     })
   })
 
+  it.each(['Verão', 'Verao'])(
+    'imports %s courses approved by concept and attendance',
+    (label) => {
+      const result = parseStudentHistoryText(`
+Registro Acadêmico 245511
+1º Semestre de 2025
+MA111   Geometria Analítica   9,2   90   6   Aprovado por Nota e Frequência
+${label} de 2026
+MC019   Atividades Acadêmicas   ---   30   2   Aprovado por Conceito e Frequência / Graduação
+`)
+
+      expect(result.warnings).toEqual([])
+      expect(result.value.semesters).toMatchObject([
+        {
+          year: 2025,
+          yearPeriod: 'FIRST_SEMESTER',
+          courses: [{ code: 'MA111' }],
+        },
+        {
+          year: 2026,
+          yearPeriod: 'SUMMER',
+          courses: [{ code: 'MC019', grade: null, status: 'APPROVED' }],
+        },
+      ])
+    },
+  )
+
   it('does not attach a previous professor or course to the next course', () => {
     const result = parseStudentHistoryText(`
 Registro Acadêmico 245511
