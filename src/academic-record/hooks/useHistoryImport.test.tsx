@@ -61,6 +61,86 @@ it('retains the preview after failure and allows retry', async () => {
   await act(() => result.current.confirm(value))
   expect(result.current.summary).toEqual(summary)
 })
+it('retries only missing classes and reports the fallback without counting it as skipped', async () => {
+  const course = {
+    code: 'MC019',
+    classCode: 'A',
+    status: 'APPROVED',
+    grade: null,
+  }
+  const semester = {
+    year: 2026,
+    yearPeriod: 'SUMMER',
+    courses: [
+      course,
+      { ...course, code: 'EX074' },
+      { ...course, code: 'MC001' },
+    ],
+  }
+  const input = {
+    ...parsed,
+    value: {
+      format: 'pomi-student-history',
+      version: 1,
+      student: { ra: '123456' },
+      semesters: [semester],
+    },
+  }
+  const missingClass = {
+    year: 2026,
+    yearPeriod: 'SUMMER',
+    code: 'MC019',
+    message: 'Turma não encontrada.',
+  }
+  const missingCourse = {
+    ...missingClass,
+    code: 'EX074',
+    message: 'Disciplina não encontrada no catálogo local.',
+  }
+  mocks.save
+    .mockResolvedValueOnce({
+      created: 1,
+      updated: 0,
+      skipped: 2,
+      warnings: [missingClass, missingCourse],
+    })
+    .mockResolvedValueOnce({ created: 1, updated: 0, skipped: 0, warnings: [] })
+  const { result } = setup()
+  await act(() => result.current.parse(new File([], 'history.pdf')))
+  await act(() => result.current.confirm(input.value as never))
+  expect(mocks.save).toHaveBeenNthCalledWith(
+    1,
+    7,
+    input.value,
+    expect.any(Function),
+  )
+  expect(mocks.save).toHaveBeenNthCalledWith(
+    2,
+    7,
+    {
+      ...input.value,
+      semesters: [
+        {
+          ...semester,
+          courses: [{ code: 'MC019', status: 'APPROVED', grade: null }],
+        },
+      ],
+    },
+    expect.any(Function),
+  )
+  expect(result.current.summary).toEqual({
+    created: 2,
+    updated: 0,
+    skipped: 1,
+    warnings: [
+      {
+        ...missingClass,
+        message: 'Turma não encontrada. Nova tentativa sem turma.',
+      },
+      missingCourse,
+    ],
+  })
+})
 it('blocks concurrent submissions and does not resend after success', async () => {
   let resolve!: (value: typeof summary) => void
   mocks.save.mockImplementationOnce(
