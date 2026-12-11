@@ -10,6 +10,89 @@ import { importStudentHistory } from '@/academic-record/data/studentApi'
 import { parseStudentHistoryPdf } from '@/academic-record/historyImport/studentHistoryParser'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
+async function importWithClassFallback(
+  userId: number,
+  value: StudentHistoryImport,
+  getAccessToken: () => Promise<string>,
+): Promise<StudentHistoryImportSummary> {
+  const initial = await importStudentHistory(userId, value, getAccessToken)
+  const key = (
+    year: number | null,
+    period: string | null,
+    code: string | null,
+  ) => JSON.stringify([year, period, code])
+  const missingClass = initial.warnings.filter(
+    (warning) => warning.message === 'Turma não encontrada.',
+  )
+  if (missingClass.length === 0) return initial
+
+  const missingKeys = new Set(
+    missingClass.map(({ year, yearPeriod, code }) =>
+      key(year, yearPeriod, code),
+    ),
+  )
+  const retriedKeys = new Set<string>()
+  const semesters = value.semesters
+    .map((semester) => ({
+      ...semester,
+      courses: semester.courses.flatMap(({ classCode, ...course }) => {
+        const courseKey = key(semester.year, semester.yearPeriod, course.code)
+        if (
+          classCode == null ||
+          !missingKeys.has(courseKey) ||
+          retriedKeys.has(courseKey)
+        )
+          return []
+        retriedKeys.add(courseKey)
+        return [course]
+      }),
+    }))
+    .filter((semester) => semester.courses.length > 0)
+  if (semesters.length === 0) return initial
+
+  const retriedWarnings = new Set(
+    missingClass.filter(({ year, yearPeriod, code }) =>
+      retriedKeys.has(key(year, yearPeriod, code)),
+    ),
+  )
+  try {
+    const retry = await importStudentHistory(
+      userId,
+      { ...value, semesters },
+      getAccessToken,
+    )
+    return {
+      created: initial.created + retry.created,
+      updated: initial.updated + retry.updated,
+      skipped: initial.skipped - retriedWarnings.size + retry.skipped,
+      warnings: [
+        ...initial.warnings.map((warning) =>
+          retriedWarnings.has(warning)
+            ? {
+                ...warning,
+                message: 'Turma não encontrada. Nova tentativa sem turma.',
+              }
+            : warning,
+        ),
+        ...retry.warnings,
+      ],
+    }
+  } catch {
+    return {
+      ...initial,
+      warnings: initial.warnings.map((warning) =>
+        retriedWarnings.has(warning)
+          ? {
+              ...warning,
+              message:
+                'Turma não encontrada. Não foi possível confirmar a tentativa sem turma.',
+            }
+          : warning,
+      ),
+    }
+  }
+}
+
 export function useHistoryImport(
   userId: number | null | undefined,
   onSummary?: (summary: StudentHistoryImportSummary) => void,
@@ -45,7 +128,7 @@ export function useHistoryImport(
     setBusy(true)
     setError(undefined)
     try {
-      const result = await importStudentHistory(
+      const result = await importWithClassFallback(
         userId,
         value,
         auth.getAccessToken,
