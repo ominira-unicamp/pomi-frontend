@@ -232,3 +232,34 @@
     width: 100%;
   }
 }
+
+.pomi-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.pomi-slider input::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.pomi-slider input::-moz-range-track {
+  background: transparent;
+}
+
+.pomi-slider input:enabled:hover::-webkit-slider-thumb,
+.pomi-slider input:enabled:active::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+.pomi-slider input:enabled:hover::-moz-range-thumb,
+.pomi-slider input:enabled:active::-moz-range-thumb {
+  background: var(--accent);
+}
