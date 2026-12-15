@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useOptionalAuth } from '@/auth/AuthProvider'
@@ -18,7 +18,30 @@ export function useAdminAccess() {
     auth.isAuthenticated &&
     !identity.isError &&
     Boolean(identity.data?.roles.includes('ADMIN'))
-  return { auth, identity, isAdmin }
+  const access = useRef({ isAdmin, subject: auth.sessionSubject })
+  const mounted = useRef(true)
+  access.current = { isAdmin, subject: auth.sessionSubject }
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const requireAdminAccess = () => {
+    if (
+      !mounted.current ||
+      !access.current.isAdmin ||
+      access.current.subject !== auth.sessionSubject
+    )
+      throw new Error('Esta operação é exclusiva para administradores.')
+  }
+  const getAdminAccessToken = async () => {
+    requireAdminAccess()
+    const token = await auth.getAccessToken()
+    requireAdminAccess()
+    return token
+  }
+  return { auth, identity, isAdmin, requireAdminAccess, getAdminAccessToken }
 }
 
 export function AdminAccess({ children }: { children: ReactNode }) {

@@ -45,7 +45,7 @@ vi.mock('@/auth/AuthProvider', () => ({
   }),
 }))
 vi.mock('@/features/identity/identityApi', () => ({
-  getCurrentUser: () => Promise.resolve({ userId: 7 }),
+  getCurrentUser: () => Promise.resolve({ userId: 7, roles: ['ADMIN'] }),
 }))
 vi.mock('@/features/student-interests/data/studentTagInterestApi', () => ({
   listUserInterests: () => Promise.resolve([...mocks.interests]),

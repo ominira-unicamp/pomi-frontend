@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { LogIn, MessageSquareWarning, Trash2 } from 'lucide-react'
+import { MessageSquareWarning, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   disciplineCatalogsQuery,
@@ -29,7 +29,7 @@ import { invalidateTagConsumers } from '@/features/tag-taxonomy/data/tagTaxonomy
 import { ContextBackLink } from '@/components/ContextBackLink'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 import { loadPublicCourses } from '@/catalog/data/publicCatalogResources'
-import { useOptionalAuth } from '@/auth/AuthProvider'
+import { useAdminAccess } from '@/features/administration'
 import {
   ErrorState,
   LoadingState,
@@ -83,7 +83,7 @@ export function CourseDetailsPage({
     () => ({ catalogYear, periodId, returnTo }),
     [catalogYear, periodId, returnTo],
   )
-  const auth = useOptionalAuth()
+  const { isAdmin, requireAdminAccess, getAdminAccessToken } = useAdminAccess()
   const queryClient = useQueryClient()
   const feedback = useFeedbackReport()
   const courseQuery = useQuery(disciplineQuery(courseCode))
@@ -100,7 +100,7 @@ export function CourseDetailsPage({
   const allTagsQuery = useQuery({
     queryKey: ['public', 'course-catalog', 'tags'],
     queryFn: listTags,
-    enabled: auth.isAuthenticated,
+    enabled: isAdmin,
     staleTime: 30 * 60 * 1000,
   })
 
@@ -173,9 +173,10 @@ export function CourseDetailsPage({
 
   const tagMutation = useMutation({
     mutationFn: async (input: { tagId: number; action: 'add' | 'remove' }) => {
+      requireAdminAccess()
       if (input.action === 'add')
-        return putCourseTag(courseId, input.tagId, auth.getAccessToken)
-      return deleteCourseTag(courseId, input.tagId, auth.getAccessToken)
+        return putCourseTag(courseId, input.tagId, getAdminAccessToken)
+      return deleteCourseTag(courseId, input.tagId, getAdminAccessToken)
     },
     onSuccess: async () => {
       await invalidateTagConsumers(queryClient)
@@ -291,8 +292,7 @@ export function CourseDetailsPage({
                 <TagsSection
                   tags={tagsQuery.data ?? []}
                   allTags={allTagsQuery.data ?? []}
-                  authenticated={auth.isAuthenticated}
-                  onLogin={() => void auth.login(window.location.href)}
+                  canManage={isAdmin}
                   onChange={(tagId, action) =>
                     tagMutation.mutate({ tagId, action })
                   }
@@ -453,15 +453,13 @@ function CourseDependencyTree({
 function TagsSection({
   tags,
   allTags,
-  authenticated,
-  onLogin,
+  canManage,
   onChange,
   pending,
 }: {
   tags: ReadonlyArray<Tag>
   allTags: ReadonlyArray<Tag>
-  authenticated: boolean
-  onLogin: () => void
+  canManage: boolean
   onChange: (tagId: number, action: 'add' | 'remove') => void
   pending: boolean
 }) {
@@ -489,7 +487,7 @@ function TagsSection({
                 >
                   {tag.name}
                 </Link>
-                {authenticated && (
+                {canManage && (
                   <button
                     type="button"
                     className="pomi-focus rounded-sm text-muted-foreground hover:text-destructive"
@@ -508,7 +506,7 @@ function TagsSection({
             Nenhuma tag associada.
           </p>
         )}
-        {authenticated ? (
+        {canManage && (
           <AutocompleteSelect
             ariaLabel="Buscar tag para adicionar"
             value=""
@@ -526,10 +524,6 @@ function TagsSection({
               if (value) onChange(Number(value), 'add')
             }}
           />
-        ) : (
-          <Button variant="outline" className="w-full" onClick={onLogin}>
-            <LogIn /> Entrar para editar
-          </Button>
         )}
         <p className="text-xs text-muted-foreground">
           Tags são metadados compartilhados e não substituem as informações

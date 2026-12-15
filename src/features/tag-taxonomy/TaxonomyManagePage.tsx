@@ -23,8 +23,27 @@ import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { cn } from '@/lib/utils'
 
 import { ManagementTree } from '@/features/tag-taxonomy/ManagementTree'
+import { AdminAccess, useAdminAccess } from '@/features/administration'
 
 export function TaxonomyManagePage({
+  tagId,
+  search,
+  onSearchChange,
+}: Parameters<typeof TaxonomyManageContent>[0]) {
+  const { auth } = useAdminAccess()
+  return (
+    <AdminAccess>
+      <TaxonomyManageContent
+        key={auth.sessionSubject}
+        tagId={tagId}
+        search={search}
+        onSearchChange={onSearchChange}
+      />
+    </AdminAccess>
+  )
+}
+
+function TaxonomyManageContent({
   tagId,
   search: incoming,
   onSearchChange,
@@ -113,7 +132,7 @@ export function TaxonomyManagePage({
       <PageHeader
         eyebrow="Conhecimento comunitário"
         title="Organizar taxonomia"
-        description="Contribuição comunitária: alterações nos termos afetam disciplinas, interesses, grupos e eventos."
+        description="Gerencie categorias, tags e hierarquia. As alterações afetam disciplinas, interesses, grupos e eventos."
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <Button
