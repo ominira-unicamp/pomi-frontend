@@ -1,17 +1,13 @@
+import { resolveCurriculumRequirements } from '@pomi/academic-domain/curriculum/requirements'
 import { catalogProgramVariantForSelection } from './curriculumPlanner'
-import { immutableCurriculumStaticData } from './immutableStaticData'
 import type {
   AcademicRecord,
   CourseId,
-  CurriculumBlocks,
   CurriculumDefinition,
-  CurriculumPlanner,
   CurriculumPlannerCommand,
   CurriculumPlannerSnapshot,
   CurriculumPlannerState,
-  CurriculumPlannerStateStore,
   CurriculumPlannerStaticData,
-  CurriculumPlannerStaticDataSource,
   PlannerError,
   PlannerResult,
   PlannerRevision,
@@ -19,13 +15,6 @@ import type {
   PlanningPeriodId,
   PlanningPeriodPosition,
 } from './curriculumPlanner'
-
-export type InMemoryCurriculumPlannerOptions = Readonly<{
-  staticDataSource: CurriculumPlannerStaticDataSource
-  initialState: CurriculumPlannerState
-  store?: CurriculumPlannerStateStore
-  generateId?: () => string
-}>
 
 type MutableState = {
   revision: PlannerRevision
@@ -39,9 +28,6 @@ const fail = <T = never>(error: PlannerError): PlannerResult<T> => ({
   ok: false,
   error,
 })
-
-const unavailable = () => fail({ code: 'unavailable', retryable: true })
-const unexpected = () => fail({ code: 'unexpected', retryable: false })
 
 function clone<T>(value: T): T {
   return structuredClone(value)
@@ -90,19 +76,16 @@ function definitionFromState(
 ): CurriculumDefinition | undefined {
   const catalogProgram = activeCatalog(state.selection, staticData)
   if (!catalogProgram) return undefined
-  const blocks: Array<CurriculumBlocks> = [catalogProgram.baseBlocks]
-  const variant = catalogProgram.variants.find(
-    (item) => item.id === state.selection.catalogProgramVariantId,
-  )
-  const language = catalogProgram.languages.find(
-    (item) => item.id === state.selection.languageId,
-  )
-  if (variant) blocks.push(variant.blocks)
-  if (language) blocks.push(language.blocks)
+  const { sources } = resolveCurriculumRequirements({
+    ...catalogProgram,
+    selectedVariantId: state.selection.catalogProgramVariantId,
+    selectedLanguageId: state.selection.languageId,
+    variantPolicy: 'exact',
+  })
   return {
     catalogProgramId: catalogProgram.id,
     title: catalogProgram.title,
-    requirements: blocks.flatMap((block) => [
+    requirements: sources.flatMap((block) => [
       ...block.mandatory,
       ...block.electives,
     ]),
@@ -870,37 +853,6 @@ function isState(value: unknown): value is CurriculumPlannerState {
   )
 }
 
-function decodeStoredState(value: unknown): CurriculumPlannerState | undefined {
-  if (value === null) return undefined
-  if (!isRecord(value) || value.version !== 1 || !isRecord(value.state))
-    throw new Error('Invalid stored curriculum planner state')
-  const state = clone(value.state)
-  if (isRecord(state.plan) && Array.isArray(state.plan.periods)) {
-    state.plan = {
-      ...state.plan,
-      periods: state.plan.periods.map((period) =>
-        isRecord(period) && Array.isArray(period.items)
-          ? (() => {
-              const { label: _label, ...periodWithoutLabel } = period
-              return {
-                ...periodWithoutLabel,
-                items: period.items.filter(
-                  (item) =>
-                    isRecord(item) &&
-                    item.type === 'course' &&
-                    typeof item.courseId === 'string',
-                ),
-              }
-            })()
-          : period,
-      ),
-    }
-  }
-  if (!isState(state))
-    throw new Error('Invalid stored curriculum planner state')
-  return normalizeState(state)
-}
-
 function normalizeState(state: CurriculumPlannerState): CurriculumPlannerState {
   const completedIds = new Set<string>()
   const completedCourses = state.academicRecord.completedCourses.filter(
@@ -942,123 +894,10 @@ function normalizeState(state: CurriculumPlannerState): CurriculumPlannerState {
   }
 }
 
-export function createInMemoryCurriculumPlanner({
-  staticDataSource,
-  initialState,
-  store,
-  generateId = () =>
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
-}: InMemoryCurriculumPlannerOptions): CurriculumPlanner {
-  let staticDataPromise:
-    | Promise<PlannerResult<CurriculumPlannerStaticData>>
-    | undefined
-  let statePromise: Promise<PlannerResult<MutableState>> | undefined
-  let queue = Promise.resolve()
-
-  const loadStaticData = () => {
-    if (!staticDataPromise) {
-      const loading = staticDataSource
-        .load()
-        .then((result) =>
-          result.ok ? ok(immutableCurriculumStaticData(result.value)) : result,
-        )
-        .catch(unavailable)
-      staticDataPromise = loading
-      void loading.then((result) => {
-        if (!result.ok && staticDataPromise === loading)
-          staticDataPromise = undefined
-      })
-    }
-    return staticDataPromise
-  }
-
-  const loadState = () => {
-    statePromise ??= (async () => {
-      if (!store) return ok(clone(normalizeState(initialState)) as MutableState)
-      let raw: unknown | null
-      try {
-        raw = await store.read()
-      } catch {
-        return unavailable()
-      }
-      try {
-        const stored = decodeStoredState(raw)
-        return ok(clone(stored ?? initialState) as MutableState)
-      } catch {
-        return unexpected()
-      }
-    })()
-    return statePromise
-  }
-
-  const enqueue = <T>(work: () => Promise<T>) => {
-    const result = queue.then(work, work)
-    queue = result.then(
-      () => undefined,
-      () => undefined,
-    )
-    return result
-  }
-
-  return {
-    getStaticData: async (options) => {
-      if (options?.refresh) staticDataPromise = undefined
-      const result = await loadStaticData()
-      return result.ok
-        ? ok(options?.immutable ? result.value : clone(result.value))
-        : result
-    },
-    getSnapshot: () =>
-      enqueue(async () => {
-        const [staticResult, stateResult] = await Promise.all([
-          loadStaticData(),
-          loadState(),
-        ])
-        if (!staticResult.ok) return staticResult
-        if (!stateResult.ok) return stateResult
-        return ok(clone(asSnapshot(stateResult.value, staticResult.value)))
-      }),
-    dispatch: (command, context) =>
-      enqueue(async () => {
-        const [staticResult, stateResult] = await Promise.all([
-          loadStaticData(),
-          loadState(),
-        ])
-        if (!staticResult.ok) return staticResult
-        if (!stateResult.ok) return stateResult
-        const current = stateResult.value
-        if (context.expectedRevision !== current.revision)
-          return fail({
-            code: 'conflict',
-            retryable: true,
-            details: {
-              expectedRevision: context.expectedRevision,
-              currentRevision: current.revision,
-            },
-          })
-        const nextResult = executeCommand(
-          current,
-          command,
-          staticResult.value,
-          generateId,
-        )
-        if (!nextResult.ok) return nextResult
-        const next = nextResult.value
-        if (
-          JSON.stringify({ ...next, revision: undefined }) ===
-          JSON.stringify({ ...current, revision: undefined })
-        )
-          return ok(undefined)
-        next.revision = generateId() as PlannerRevision
-        if (store) {
-          try {
-            await store.write({ version: 1, state: clone(next) })
-          } catch {
-            return unavailable()
-          }
-        }
-        statePromise = Promise.resolve(ok(next))
-        return ok(undefined)
-      }),
-  }
+export {
+  executeCommand as executeCurriculumCommand,
+  asSnapshot as curriculumSnapshot,
+  isState as isCurriculumState,
+  normalizeState as normalizeCurriculumState,
 }
+export type { MutableState as MutableCurriculumState }

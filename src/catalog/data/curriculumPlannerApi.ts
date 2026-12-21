@@ -1,20 +1,6 @@
 import { freezeCurriculumStaticData } from '@pomi/planner-domain/curriculum'
-import type {
-  CatalogId,
-  CatalogProgramId,
-  CatalogProgramVariantId,
-  CourseId,
-  CourseRequirement,
-  CourseSelector,
-  CurriculumBlocks,
-  CurriculumPlannerStaticData,
-  CurriculumPlannerStaticDataSource,
-  ElectiveCreditsRequirement,
-  LanguageId,
-  PlannerResult,
-  ProgramId,
-  RequirementSource,
-} from '@pomi/planner-domain/curriculum'
+import type { CatalogId, CatalogProgramId, CatalogProgramVariantId, CourseId, CourseRequirement, CourseSelector, CurriculumBlocks, CurriculumPlannerStaticData, ElectiveCreditsRequirement, LanguageId, PlannerResult, ProgramId, RequirementSource } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerStaticDataSource } from '@/integrations/planning/contracts'
 import type {
   CourseBlockSet as BlockSet,
   CatalogProgram,

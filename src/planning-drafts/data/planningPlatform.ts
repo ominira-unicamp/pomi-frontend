@@ -1,4 +1,4 @@
-import type { CurriculumPlannerStateStore } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerStateStore } from '@/integrations/planning/contracts'
 import {
   isCurriculumDraft,
   isRecord,

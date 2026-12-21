@@ -2,10 +2,8 @@ import { useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useOpenIntegralizationCourse } from './IntegralizationCourseDetails'
 import type { CurriculumSelection } from '@pomi/planner-domain/curriculum'
-import type {
-  IntegralizationInput,
-  IntegralizationResult,
-} from '@pomi/planner-domain/integralization'
+import type { IntegralizationResult } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import type { VisualPrerequisiteLink } from '@/catalog/model/prerequisiteTreeLayout'
 import { loadCurriculumSuggestions } from '@/catalog/data/curriculumSuggestionApi'
 import { loadCatalogPrerequisites } from '@/catalog/data/curriculumPrerequisiteApi'

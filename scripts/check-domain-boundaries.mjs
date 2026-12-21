@@ -1,15 +1,31 @@
 import { readFile, readdir } from 'node:fs/promises'
-import { extname, join, relative } from 'node:path'
+import {
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 
-const packageRoot = fileURLToPath(
-  new URL('../packages/planner-domain/src', import.meta.url),
-)
+const packageRoots = {
+  '@pomi/academic-domain': fileURLToPath(
+    new URL('../packages/academic-domain/src', import.meta.url),
+  ),
+  '@pomi/planner-domain': fileURLToPath(
+    new URL('../packages/planner-domain/src', import.meta.url),
+  ),
+}
 const forbiddenImports = [
   /^@\//,
   /^react(?:\/|$)/,
   /^@tanstack\//,
   /^@radix-ui\//,
+  /^@ominira\/pomi-sdk(?:\/|$)/,
+  /^@prisma\//,
+  /^node:/,
   /(?:^|\/)data(?:\/|$)/,
   /(?:^|\/)components?(?:\/|$)/,
 ]
@@ -22,6 +38,7 @@ const forbiddenGlobals = [
   /\b(?:File|Blob|Storage|HTMLElement|PointerEvent|DragEvent)\b/,
   /\bURL\.createObjectURL\b/,
   /\bimport\.meta\.env\b/,
+  /\bnew\s+(?:Worker|SharedWorker)\s*\(/,
 ]
 
 async function sourceFiles(directory) {
@@ -37,17 +54,57 @@ async function sourceFiles(directory) {
 }
 
 const violations = []
-for (const file of await sourceFiles(packageRoot)) {
-  const source = await readFile(file, 'utf8')
-  const imports = source.matchAll(/from\s+['"]([^'"]+)['"]/g)
-  for (const match of imports) {
-    if (forbiddenImports.some((pattern) => pattern.test(match[1]))) {
-      violations.push(`${relative(packageRoot, file)}: import ${match[1]}`)
-    }
+function importSpecifiers(source, file) {
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest)
+  const specifiers = []
+  function visit(node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    )
+      specifiers.push(node.moduleSpecifier.text)
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === 'require')) &&
+      node.arguments[0] &&
+      ts.isStringLiteral(node.arguments[0])
+    )
+      specifiers.push(node.arguments[0].text)
+    ts.forEachChild(node, visit)
   }
-  for (const pattern of forbiddenGlobals) {
-    if (pattern.test(source)) {
-      violations.push(`${relative(packageRoot, file)}: ${pattern.source}`)
+  visit(parsed)
+  return specifiers
+}
+
+for (const [packageName, packageRoot] of Object.entries(packageRoots)) {
+  for (const file of await sourceFiles(packageRoot)) {
+    const source = await readFile(file, 'utf8')
+    for (const specifier of importSpecifiers(source, file)) {
+      const invalidPackageDependency =
+        packageName === '@pomi/academic-domain' &&
+        specifier.startsWith('@pomi/planner-domain')
+      const localPath =
+        specifier.startsWith('.') || isAbsolute(specifier)
+          ? relative(packageRoot, resolve(dirname(file), specifier))
+          : undefined
+      const escapesPackage =
+        localPath !== undefined &&
+        (localPath.startsWith('..') || isAbsolute(localPath))
+      if (
+        invalidPackageDependency ||
+        escapesPackage ||
+        forbiddenImports.some((pattern) => pattern.test(specifier))
+      ) {
+        violations.push(`${relative(packageRoot, file)}: import ${specifier}`)
+      }
+    }
+    for (const pattern of forbiddenGlobals) {
+      if (pattern.test(source)) {
+        violations.push(`${relative(packageRoot, file)}: ${pattern.source}`)
+      }
     }
   }
 }

@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "@pomi/academic-domain": "workspace:*"
+  },
   "exports": {
     "./curriculum": "./src/curriculum/index.ts",
     "./semester": "./src/semester/index.ts",
-    "./integralization": "./src/integralization/index.ts",
-    "./academic-coverage": "./src/academic-coverage/index.ts"
+    "./integralization": "./src/integralization/index.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json"

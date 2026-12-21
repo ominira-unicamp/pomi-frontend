@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   calculateAcademicCoverage,
   createCoverageIndex,
-} from '@pomi/planner-domain/academic-coverage'
+} from '@pomi/academic-domain/coverage'
 import {
   isApprovedStudentCourseAttempt,
   listStudentCourseAttempts,
@@ -11,7 +11,7 @@ import {
 import type {
   CoverageCourse,
   CoveragePeriod,
-} from '@pomi/planner-domain/academic-coverage'
+} from '@pomi/academic-domain/coverage'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { loadPublicCourses } from '@/catalog/data/publicCatalogResources'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
@@ -100,12 +100,7 @@ export function useAcademicCoverage({
           id: attempt.id,
           courseId: attempt.courseId,
           approved: isApprovedStudentCourseAttempt(attempt),
-          studyPeriod: attempt.studyPeriod
-            ? {
-                year: attempt.studyPeriod.year,
-                yearPeriod: attempt.studyPeriod.yearPeriod,
-              }
-            : null,
+          studyPeriod: attempt.studyPeriod,
         }))
         .sort((a, b) => a.id - b.id),
     [history.data],

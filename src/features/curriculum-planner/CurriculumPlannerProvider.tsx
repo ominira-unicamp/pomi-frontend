@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { createInMemoryCurriculumPlanner } from '@pomi/planner-domain/curriculum'
+import { createInMemoryCurriculumPlanner } from './application/inMemoryCurriculumPlanner'
 import {
   createCurriculumPlanningSession,
   unwrapPlannerResult as unwrap,
@@ -17,14 +17,8 @@ import {
 import { createCurriculumSaveCoordinator } from './application/curriculumSaveCoordinator'
 import type { ReactNode } from 'react'
 
-import type {
-  CurriculumPlanner,
-  CurriculumPlannerCommand,
-  CurriculumPlannerSnapshot,
-  CurriculumPlannerStaticData,
-  PlannerError,
-  PlannerRevision,
-} from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerCommand, CurriculumPlannerSnapshot, CurriculumPlannerStaticData, PlannerError, PlannerRevision } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlanner } from '@/integrations/planning/contracts'
 import type {
   CurriculumDocument,
   CurriculumSummary,

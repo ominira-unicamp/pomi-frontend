@@ -1,6 +1,6 @@
 import type { listCatalogProgramsInput } from '@ominira/pomi-sdk/generated/data'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
-import type { CurriculumPlannerStaticDataSource } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerStaticDataSource } from '@/integrations/planning/contracts'
 import {
   createApiCurriculumPlannerStaticDataSource as createSource,
   loadStaticData,

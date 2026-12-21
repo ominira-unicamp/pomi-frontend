@@ -1,15 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { freezeCurriculumStaticData } from '@pomi/planner-domain/curriculum'
 import { createInMemoryCurriculumPlanner } from './inMemoryCurriculumPlanner'
-import { freezeCurriculumStaticData } from './immutableStaticData'
-import type {
-  CatalogProgramId,
-  CourseId,
-  CurriculumPlannerState,
-  CurriculumPlannerStateStore,
-  CurriculumPlannerStaticData,
-  PlannerRevision,
-} from './curriculumPlanner'
+import type { CatalogProgramId, CourseId, CurriculumPlannerState, CurriculumPlannerStaticData, PlannerRevision } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerStateStore } from '@/integrations/planning/contracts'
 
 const catalogProgramId = 'catalog-program-1' as CatalogProgramId
 const courseId = 'course-1' as CourseId

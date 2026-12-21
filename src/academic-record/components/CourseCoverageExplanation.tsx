@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CoverageProof } from '@pomi/planner-domain/academic-coverage'
+import type { CoverageProof } from '@pomi/academic-domain/coverage'
 
 function historyCourseCodes(proof: CoverageProof): Array<string> {
   const codes = new Map<number, string>()

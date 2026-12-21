@@ -1,10 +1,10 @@
-import { prerequisiteAlternativeKey } from '@pomi/planner-domain/curriculum'
+import { prerequisiteAlternativeKey } from '@pomi/academic-domain/prerequisite/rules'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import type { CourseId } from '@pomi/academic-domain/curriculum/model'
 import type {
-  CourseId,
   CoursePrerequisiteRule,
   PrerequisiteItem,
-} from '@pomi/planner-domain/curriculum'
+} from '@pomi/academic-domain/prerequisite/rules'
 import type { CatalogCourse } from '@ominira/pomi-sdk/generated/data'
 import {
   loadPublicCatalogCourses,

@@ -28,6 +28,7 @@ import {
   catalogProgramVariantForSelection,
   evaluatePrerequisites,
   periodTitle,
+  prepareCurriculumPrerequisiteContext,
 } from '@pomi/planner-domain/curriculum'
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 
@@ -212,29 +213,40 @@ export function CurriculumPlannerPage({
     () => new Set(prerequisitesQuery.data?.courseIds ?? []),
     [prerequisitesQuery.data?.courseIds],
   )
+  const prerequisiteContext = useMemo(
+    () =>
+      planner.snapshot
+        ? prepareCurriculumPrerequisiteContext({
+            completedCourses: planner.snapshot.academicRecord.completedCourses,
+            periods: planner.snapshot.plan.periods,
+            unallocatedCourseIds: planner.snapshot.plan.unallocatedCourseIds,
+          })
+        : undefined,
+    [
+      planner.snapshot?.academicRecord.completedCourses,
+      planner.snapshot?.plan.periods,
+      planner.snapshot?.plan.unallocatedCourseIds,
+    ],
+  )
   const prerequisiteEvaluation = useMemo(
     () =>
-      planner.snapshot && planner.staticData && prerequisitesQuery.data
+      prerequisiteContext && planner.staticData && prerequisitesQuery.data
         ? evaluatePrerequisites({
-            snapshot: planner.snapshot,
+            ...prerequisiteContext,
             courses: planner.staticData.courses,
             rules: prerequisitesQuery.data.rules,
             preferredAlternatives: preferredPrerequisiteAlternatives,
             catalogCourseIds: currentCatalogCourseIds,
             courseIds: new Set([
-              ...planner.snapshot.academicRecord.completedCourses.map(
-                (course) => course.courseId,
-              ),
-              ...(planner.snapshot.plan.unallocatedCourseIds ?? []),
-              ...planner.snapshot.plan.periods.flatMap((period) =>
-                period.items.map((item) => item.courseId),
-              ),
+              ...prerequisiteContext.completed,
+              ...prerequisiteContext.unallocated,
+              ...prerequisiteContext.positions.keys(),
               ...(selectedCourseId ? [selectedCourseId] : []),
             ]),
           })
         : undefined,
     [
-      planner.snapshot,
+      prerequisiteContext,
       selectedCourseId,
       planner.staticData,
       preferredPrerequisiteAlternatives,

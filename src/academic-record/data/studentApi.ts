@@ -1,3 +1,4 @@
+import { isApprovedOccurrence } from '@pomi/academic-domain/occurrence/status'
 import type {
   ClassTransport,
   ClassSchedule as GeneratedClassSchedule,
@@ -258,12 +259,7 @@ export async function deleteStudentCourseAttempt(
 export function isApprovedStudentCourseAttempt(
   attempt: Pick<StudentCourseAttempt, 'status'>,
 ) {
-  return [
-    'APPROVED',
-    'APPROVED_BY_ATTENDANCE',
-    'APPROVED_BY_PROFICIENCY',
-    'SUFFICIENT',
-  ].includes(attempt.status)
+  return isApprovedOccurrence(attempt.status)
 }
 
 export async function listCompletedCourseIds(

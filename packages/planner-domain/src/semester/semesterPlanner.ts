@@ -1,3 +1,5 @@
+import { findScheduleConflicts } from '@pomi/academic-domain/schedule/time'
+
 export type SemesterPlannerResult<T = void> =
   | Readonly<{ ok: true; value: T }>
   | Readonly<{ ok: false; error: SemesterPlannerError }>
@@ -81,6 +83,9 @@ export type SemesterPlanningDocument = Readonly<{
 export type ScheduleConflict = Readonly<{
   classId: number
   conflictingClassId: number
+  meeting: ClassMeeting
+  conflictingMeeting: ClassMeeting
+  overlap: Readonly<{ startMinute: number; endMinute: number }>
   dayOfWeek: ClassMeeting['dayOfWeek']
 }>
 
@@ -109,12 +114,10 @@ export type SemesterPlannerCommand =
   | Readonly<{ type: 'importPlanning'; data: SemesterPlanningDocument }>
 
 export interface SemesterPlanner {
-  getStaticData: () => Promise<SemesterPlannerResult<SemesterPlannerStaticData>>
-  getSnapshot: () => Promise<SemesterPlannerResult<SemesterPlannerSnapshot>>
-  evaluateClass: (
-    classId: number,
-  ) => Promise<SemesterPlannerResult<ClassEvaluation>>
-  dispatch: (command: SemesterPlannerCommand) => Promise<SemesterPlannerResult>
+  getStaticData: () => SemesterPlannerResult<SemesterPlannerStaticData>
+  getSnapshot: () => SemesterPlannerResult<SemesterPlannerSnapshot>
+  evaluateClass: (classId: number) => SemesterPlannerResult<ClassEvaluation>
+  dispatch: (command: SemesterPlannerCommand) => SemesterPlannerResult
 }
 
 export type SemesterPlannerIndex = Readonly<{
@@ -147,35 +150,18 @@ export function classMeetings(
   return semesterPlannerIndex(data).meetingsByClass.get(classId) ?? []
 }
 
-function toMinutes(value: string) {
-  const [hours, minutes] = value.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
 export function scheduleConflicts(
   data: SemesterPlannerStaticData,
   classIds: ReadonlyArray<number>,
 ): ReadonlyArray<ScheduleConflict> {
-  const conflicts: Array<ScheduleConflict> = []
-  for (let index = 0; index < classIds.length; index += 1) {
-    const classId = classIds[index]
-    for (const otherClassId of classIds.slice(index + 1)) {
-      for (const meeting of classMeetings(data, classId)) {
-        for (const other of classMeetings(data, otherClassId)) {
-          if (
-            meeting.dayOfWeek === other.dayOfWeek &&
-            toMinutes(meeting.start) < toMinutes(other.end) &&
-            toMinutes(other.start) < toMinutes(meeting.end)
-          ) {
-            conflicts.push({
-              classId,
-              conflictingClassId: otherClassId,
-              dayOfWeek: meeting.dayOfWeek,
-            })
-          }
-        }
-      }
-    }
-  }
-  return conflicts
+  return findScheduleConflicts(
+    classIds.flatMap((classId) => classMeetings(data, classId)),
+  ).map(({ meeting, conflictingMeeting, overlap }) => ({
+    classId: meeting.classId,
+    conflictingClassId: conflictingMeeting.classId,
+    dayOfWeek: meeting.dayOfWeek,
+    meeting,
+    conflictingMeeting,
+    overlap,
+  }))
 }

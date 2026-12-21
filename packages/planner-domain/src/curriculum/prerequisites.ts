@@ -3,46 +3,12 @@ import type {
   CourseId,
   CurriculumPlannerSnapshot,
 } from './curriculumPlanner'
+import type {
+  CoursePrerequisiteRule,
+  PrerequisiteItem,
+} from '@pomi/academic-domain/prerequisite/rules'
 
-export type PrerequisiteFulfillment = 'FULL' | 'PARTIAL'
-
-export type SpecialRequirementType = 'AUTHORIZATION' | 'PROGRESSION_COEFFICIENT'
-
-export type PrerequisiteTarget =
-  | Readonly<{
-      type: 'course'
-      courseId: CourseId
-      fulfillment: PrerequisiteFulfillment
-    }>
-  | Readonly<{
-      type: 'unresolvedCourse'
-      fulfillment: PrerequisiteFulfillment
-    }>
-  | Readonly<{
-      type: 'special'
-      requirementType: SpecialRequirementType
-      value: number
-    }>
-
-export type PrerequisiteItem = Readonly<{ target: PrerequisiteTarget }>
-
-export function specialRequirementCode(
-  type: SpecialRequirementType,
-  value: number,
-) {
-  if (type === 'AUTHORIZATION') return 'AA200'
-  return `AA4${String(value).padStart(2, '0')}`
-}
-
-export type PrerequisiteAlternative = Readonly<{
-  key: string
-  allOf: ReadonlyArray<PrerequisiteItem>
-}>
-
-export type CoursePrerequisiteRule = Readonly<{
-  courseId: CourseId
-  alternatives: ReadonlyArray<PrerequisiteAlternative>
-}>
+export * from '@pomi/academic-domain/prerequisite/rules'
 
 export type PrerequisiteItemStatus =
   | 'completed'
@@ -88,28 +54,26 @@ export type PrerequisiteEvaluation = Readonly<{
   links: ReadonlyArray<PrerequisiteLink>
 }>
 
-export function prerequisiteAlternativeKey(
-  items: ReadonlyArray<PrerequisiteItem>,
-) {
-  return items
-    .map((item) => {
-      const target = item.target
-      if (target.type === 'course')
-        return `course:${target.courseId}:${target.fulfillment}`
-      if (target.type === 'unresolvedCourse')
-        return `unresolved-course:${target.fulfillment}`
-      return `special:${target.requirementType}:${target.value}`
-    })
-    .sort()
-    .join('+')
-}
+export type CurriculumPrerequisiteContext = Readonly<{
+  completed: ReadonlySet<CourseId>
+  positions: ReadonlyMap<CourseId, number>
+  unallocated: ReadonlySet<CourseId>
+}>
 
-function plannedPositions(snapshot: CurriculumPlannerSnapshot) {
+export function prepareCurriculumPrerequisiteContext(input: {
+  completedCourses: CurriculumPlannerSnapshot['academicRecord']['completedCourses']
+  periods: CurriculumPlannerSnapshot['plan']['periods']
+  unallocatedCourseIds?: ReadonlyArray<CourseId>
+}): CurriculumPrerequisiteContext {
   const positions = new Map<CourseId, number>()
-  snapshot.plan.periods.forEach((period, index) => {
+  input.periods.forEach((period, index) => {
     for (const item of period.items) positions.set(item.courseId, index)
   })
-  return positions
+  return {
+    positions,
+    completed: new Set(input.completedCourses.map((course) => course.courseId)),
+    unallocated: new Set(input.unallocatedCourseIds ?? []),
+  }
 }
 
 function stateForCourse(
@@ -208,25 +172,24 @@ function chooseAutomaticAlternative(
 }
 
 export function evaluatePrerequisites({
-  snapshot,
+  completed,
+  positions,
+  unallocated,
   courses,
   rules,
   preferredAlternatives = new Map(),
   courseIds,
   catalogCourseIds,
 }: {
-  snapshot: CurriculumPlannerSnapshot
+  completed: ReadonlySet<CourseId>
+  positions: ReadonlyMap<CourseId, number>
+  unallocated: ReadonlySet<CourseId>
   courses: ReadonlyArray<Course>
   rules: ReadonlyArray<CoursePrerequisiteRule>
   preferredAlternatives?: ReadonlyMap<CourseId, string>
   courseIds?: ReadonlySet<CourseId>
   catalogCourseIds?: ReadonlySet<CourseId>
 }): PrerequisiteEvaluation {
-  const completed = new Set(
-    snapshot.academicRecord.completedCourses.map((course) => course.courseId),
-  )
-  const positions = plannedPositions(snapshot)
-  const unallocated = new Set(snapshot.plan.unallocatedCourseIds ?? [])
   const coursesById = new Map(courses.map((course) => [course.id, course]))
   const evaluations = new Map<CourseId, CoursePrerequisiteEvaluation>()
   const links: Array<PrerequisiteLink> = []

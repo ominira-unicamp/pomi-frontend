@@ -59,19 +59,14 @@ export function createInMemorySemesterPlanner({
 
   function evaluateClass(
     classId: number,
-  ): Promise<SemesterPlannerResult<ClassEvaluation>> {
+  ): SemesterPlannerResult<ClassEvaluation> {
     const classItem = index.classById.get(classId)
     if (!classItem)
-      return Promise.resolve(
-        fail({ code: 'notFound', entity: 'class', id: String(classId) }),
-      )
+      return fail({ code: 'notFound', entity: 'class', id: String(classId) })
     if (document.studyPeriodId === null)
-      return Promise.resolve(
-        fail({ code: 'notFound', entity: 'studyPeriod', id: '' }),
-      )
+      return fail({ code: 'notFound', entity: 'studyPeriod', id: '' })
     const offered = classItem.isActive !== false
-    if (!offered)
-      return Promise.resolve(fail({ code: 'classOutsideStudyPeriod', classId }))
+    if (!offered) return fail({ code: 'classOutsideStudyPeriod', classId })
     const replacesClassId = document.classIds.find(
       (selectedId) =>
         index.classById.get(selectedId)?.courseId === classItem.courseId,
@@ -79,19 +74,15 @@ export function createInMemorySemesterPlanner({
     const classIds = replacesClassId
       ? document.classIds.map((id) => (id === replacesClassId ? classId : id))
       : [...document.classIds, classId]
-    return Promise.resolve(
-      ok({
-        classItem,
-        meetings: classMeetings(staticData, classId),
-        conflicts: scheduleConflicts(staticData, classIds),
-        ...(replacesClassId ? { replacesClassId } : {}),
-      }),
-    )
+    return ok({
+      classItem,
+      meetings: classMeetings(staticData, classId),
+      conflicts: scheduleConflicts(staticData, classIds),
+      ...(replacesClassId ? { replacesClassId } : {}),
+    })
   }
 
-  async function dispatch(
-    command: SemesterPlannerCommand,
-  ): Promise<SemesterPlannerResult> {
+  function dispatch(command: SemesterPlannerCommand): SemesterPlannerResult {
     switch (command.type) {
       case 'selectStudyPeriod':
         if (
@@ -148,7 +139,7 @@ export function createInMemorySemesterPlanner({
         document = structuredClone(command.data)
         return ok(undefined)
       case 'addClass': {
-        const evaluation = await evaluateClass(command.classId)
+        const evaluation = evaluateClass(command.classId)
         if (!evaluation.ok) return evaluation
         if (evaluation.value.replacesClassId)
           return fail({
@@ -162,7 +153,7 @@ export function createInMemorySemesterPlanner({
         return ok(undefined)
       }
       case 'replaceClass': {
-        const evaluation = await evaluateClass(command.classId)
+        const evaluation = evaluateClass(command.classId)
         if (!evaluation.ok) return evaluation
         document = {
           ...document,
@@ -178,8 +169,8 @@ export function createInMemorySemesterPlanner({
   }
 
   return {
-    getStaticData: () => Promise.resolve(ok(staticData)),
-    getSnapshot: () => Promise.resolve(ok(snapshot())),
+    getStaticData: () => ok(staticData),
+    getSnapshot: () => ok(snapshot()),
     evaluateClass,
     dispatch,
   }

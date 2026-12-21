@@ -73,7 +73,14 @@ describe('semester planner view', () => {
         coursesById: new Map(courses.map((course) => [course.id, course])),
         meetings,
         conflicts: [
-          { classId: 10, conflictingClassId: 20, dayOfWeek: 'MONDAY' },
+          {
+            classId: 10,
+            conflictingClassId: 20,
+            dayOfWeek: 'MONDAY',
+            meeting: meetings[0],
+            conflictingMeeting: meetings[1],
+            overlap: { startMinute: 660, endMinute: 720 },
+          },
         ],
       }),
     ).toEqual({ disciplines: 2, credits: 12, weeklyMinutes: 240, conflicts: 1 })
@@ -83,7 +90,14 @@ describe('semester planner view', () => {
     expect(
       buildDetailedScheduleConflicts({
         conflicts: [
-          { classId: 10, conflictingClassId: 20, dayOfWeek: 'MONDAY' },
+          {
+            classId: 10,
+            conflictingClassId: 20,
+            dayOfWeek: 'MONDAY',
+            meeting: meetings[0],
+            conflictingMeeting: meetings[1],
+            overlap: { startMinute: 660, endMinute: 720 },
+          },
         ],
         classesById: new Map(
           classes.map((classItem) => [classItem.id, classItem]),

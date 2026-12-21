@@ -5,7 +5,7 @@ import {
   focusManager,
 } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
-import * as domain from '@pomi/planner-domain/academic-coverage'
+import * as domain from '@pomi/academic-domain/coverage'
 import { useAcademicCoverage } from './useAcademicCoverage'
 import type { ReactNode } from 'react'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'

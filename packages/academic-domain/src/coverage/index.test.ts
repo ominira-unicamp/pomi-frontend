@@ -35,6 +35,33 @@ const run = (
 ) => calculateAcademicCoverage(createCoverageIndex(courses), attempts, before)
 
 describe('academic coverage', () => {
+  it('does not classify another confirmed approval as hypothetical', () => {
+    const result = run(
+      [course(1)],
+      [attempt(1, { id: 1 }), attempt(1, { id: 2 })],
+    )
+    expect(
+      result.alternativesGeneral.get(1)?.map((entry) => entry.hypothetical),
+    ).toEqual([false, false])
+  })
+
+  it('preserves prerequisite-only derivations only for prerequisite coverage', () => {
+    const result = run([course(1, [member(2, true)]), course(2)], [attempt(2)])
+    expect(result.alternativesGeneral.has(1)).toBe(false)
+    expect(result.alternativesPrerequisites.get(1)).toMatchObject([
+      { type: 'containment', memberCourseIds: [2], prerequisiteOnly: true },
+    ])
+  })
+
+  it('does not confirm a temporally undated hypothetical approval', () => {
+    const result = run(
+      [course(1)],
+      [attempt(1, { studyPeriod: null, assumption: 'hypothetical' })],
+    )
+    expect(result.general.has(1)).toBe(false)
+    expect(result.possibleGeneral.has(1)).toBe(false)
+    expect(result.hypotheticalGeneral.has(1)).toBe(false)
+  })
   it('preserves direction and direct evidence', () => {
     const result = run([course(1, [member(2)]), course(2)], [attempt(1)])
     expect([...result.general.keys()]).toEqual([1])
@@ -175,6 +202,71 @@ describe('academic coverage', () => {
         'general',
       ).status,
     ).toBe('satisfied')
+  })
+  it('retains confirmed and hypothetical direct evidence without conflating them', () => {
+    const result = calculateAcademicCoverage(createCoverageIndex([course(1)]), [
+      attempt(1, { id: 10, assumption: 'hypothetical' }),
+      attempt(1, { id: 11, assumption: 'confirmed' }),
+    ])
+    expect(
+      result.directAlternatives
+        .get(1)
+        ?.map((proof) => (proof.type === 'history' ? proof.attemptId : null)),
+    ).toEqual([10, 11])
+    expect(result.direct.get(1)).toMatchObject({
+      type: 'history',
+      attemptId: 11,
+    })
+    expect(coverageForCourse(result, 1, 'general')).toMatchObject({
+      status: 'satisfied',
+      proof: { type: 'history', attemptId: 11 },
+      hypotheticalProof: { type: 'history', attemptId: 11 },
+    })
+  })
+
+  it('exposes coverage that depends only on an assumed approval separately', () => {
+    const result = calculateAcademicCoverage(
+      createCoverageIndex([course(1, [member(2)]), course(2)]),
+      [attempt(2, { assumption: 'hypothetical' })],
+    )
+    expect(result.general.has(1)).toBe(false)
+    expect(result.hypotheticalGeneral.get(1)).toMatchObject({
+      type: 'containment',
+      members: [{ attemptId: 2 }],
+    })
+    expect(coverageForCourse(result, 1, 'general')).toMatchObject({
+      status: 'pending',
+      hypotheticalProof: { type: 'containment' },
+    })
+  })
+  it('keeps distinct institutional containment alternatives as compact derivations', () => {
+    const relations = [
+      course(1, [member(2), member(3)], [member(4), member(5)]),
+      course(2),
+      course(3),
+      course(4),
+      course(5),
+    ]
+    const result = calculateAcademicCoverage(createCoverageIndex(relations), [
+      attempt(2),
+      attempt(3),
+      attempt(4),
+      attempt(5),
+    ])
+    expect(result.alternativesGeneral.get(1)).toEqual([
+      {
+        type: 'containment',
+        memberCourseIds: [2, 3],
+        prerequisiteOnly: false,
+        hypothetical: false,
+      },
+      {
+        type: 'containment',
+        memberCourseIds: [4, 5],
+        prerequisiteOnly: false,
+        hypothetical: false,
+      },
+    ])
   })
   it('accepts undated approvals only in a current-history context', () => {
     const index = createCoverageIndex([course(1)])

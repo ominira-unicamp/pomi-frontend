@@ -7,10 +7,8 @@ import type {
   CurriculumSelection,
   ElectiveCreditsRequirement,
 } from '@pomi/planner-domain/curriculum'
-import type {
-  IntegralizationInput,
-  IntegralizationProjection,
-} from '@pomi/planner-domain/integralization'
+import type { IntegralizationProjection } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import type { useSemesterPlanner } from '../useSemesterPlanner'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +23,7 @@ import {
 } from '@/academic-record/integralization/useIntegralization'
 import {
   buildIntegralizationInput,
+  historyCatalogYears,
   programForSelection,
   selectionForProfile,
 } from '@/academic-record/integralization/model'
@@ -105,9 +104,7 @@ export function useSemesterIntegralization(
     : undefined
   const details = useIntegralizationCatalog(
     program ? Number(program.catalog.id) : undefined,
-    (courseAttemptsQuery.data ?? []).flatMap((item) =>
-      item.studyPeriod ? [item.studyPeriod.year] : [],
-    ),
+    historyCatalogYears(courseAttemptsQuery.data ?? []),
   )
   const selectionKey = JSON.stringify(selection)
   const input = useMemo(

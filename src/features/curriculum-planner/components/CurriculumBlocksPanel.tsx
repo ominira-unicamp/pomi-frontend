@@ -1,17 +1,17 @@
+import { calculateElectiveCreditsBalances } from '@pomi/academic-domain/curriculum/electiveCredits'
 import { Rows3, Table2 } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 
 import {
   buildCurriculumGroups,
-  calculateElectiveCreditsBalances,
   curriculumAvailabilityKey,
 } from '@pomi/planner-domain/curriculum'
 import { CurriculumBlockCourses } from './CurriculumBlockCourses'
+import type { ElectiveCreditsBalance } from '@pomi/academic-domain/curriculum/electiveCredits'
 import type {
   CourseId,
   CurriculumPlannerSnapshot,
   CurriculumPlannerStaticData,
-  ElectiveCreditsBalance,
   ElectiveCreditsRequirement,
   PlanningPeriod,
 } from '@pomi/planner-domain/curriculum'
@@ -71,7 +71,7 @@ function CurriculumGroupBlocks({
   planningStart: CurriculumPlannerSnapshot['plan']['planningStart']
   electiveBalancesByRequirement: ReadonlyMap<
     ElectiveCreditsRequirement,
-    ElectiveCreditsBalance
+    ElectiveCreditsBalance<CourseId, ElectiveCreditsRequirement>
   >
   disabled: boolean
   onOpenCourseDetails: (courseId: CourseId) => void

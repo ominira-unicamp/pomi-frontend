@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { IntegralizationInput } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import { CatalogProgramCourseDialog } from '@/catalog/components/CatalogProgramCourseDialog'
 
 type IntegralizationCourse = IntegralizationInput['courses'][number]

@@ -1,3 +1,4 @@
+import { resolveCurriculumRequirements } from '@pomi/academic-domain/curriculum/requirements'
 import type {
   CatalogProgramOption,
   CourseSelector,
@@ -149,9 +150,12 @@ export function programGuideBlocks(
   const groups: Array<Readonly<{ title: string; blocks: CurriculumBlocks }>> = [
     { title: 'Base', blocks: catalogProgram.baseBlocks },
   ]
-  const variant = catalogProgram.variants.find(
-    (item) => item.id === catalogProgramVariantId,
-  )
+  const { variant, language } = resolveCurriculumRequirements({
+    ...catalogProgram,
+    selectedVariantId: catalogProgramVariantId,
+    selectedLanguageId: languageId,
+    variantPolicy: 'exact',
+  })
   if (variant)
     groups.push({
       title:
@@ -160,9 +164,6 @@ export function programGuideBlocks(
           : `Modalidade · ${variant.code}`,
       blocks: variant.blocks,
     })
-  const language = catalogProgram.languages.find(
-    (item) => item.id === languageId,
-  )
   if (language)
     groups.push({ title: `Língua · ${language.name}`, blocks: language.blocks })
   return groups

@@ -8,8 +8,8 @@ import {
   Table2,
 } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { courseMatchesSelector } from '@pomi/planner-domain/curriculum'
-import { isApprovedOccurrence } from '@pomi/planner-domain/integralization'
+import { coursesEligibleForElective } from '@pomi/academic-domain/curriculum/electiveCredits'
+import { isApprovedOccurrence } from '@pomi/academic-domain/integralization'
 import { IntegralizationDetails } from './IntegralizationDetails'
 import { IntegralizationSuggestion } from './IntegralizationSuggestion'
 import {
@@ -17,12 +17,12 @@ import {
   useOpenIntegralizationCourse,
 } from './IntegralizationCourseDetails'
 import type {
-  IntegralizationInput,
   IntegralizationProjection,
   IntegralizationResult,
   Metric,
   SimulationPeriod,
 } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import type {
   CourseId,
   CurriculumSelection,
@@ -577,12 +577,8 @@ function EligibleCourses({
     () =>
       generic
         ? []
-        : input.courses.filter(
-            (course) =>
-              !allocated.includes(course.id) &&
-              requirement.eligibleCourses.some((selector) =>
-                courseMatchesSelector(course, selector),
-              ),
+        : coursesEligibleForElective(input.courses, requirement).filter(
+            (course) => !allocated.includes(course.id),
           ),
     [input, requirement, allocated, generic],
   )

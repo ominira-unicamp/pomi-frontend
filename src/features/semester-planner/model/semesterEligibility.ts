@@ -1,15 +1,20 @@
-import { coverageForCourse } from '@pomi/planner-domain/academic-coverage'
+import { assumePriorEnrollmentApprovals } from '@pomi/planner-domain/semester'
+import { evaluateSemesterPrerequisiteAlternatives } from '@pomi/academic-domain/prerequisite/semester'
+import type {
+  PrerequisiteAttemptIndex,
+  SemesterPrerequisiteEvaluation,
+} from '@pomi/academic-domain/prerequisite/semester'
 import type {
   CoverageProof,
   CoverageResult,
-} from '@pomi/planner-domain/academic-coverage'
-import type {
-  CoursePrerequisiteRule,
-  PrerequisiteItem,
-} from '@pomi/planner-domain/curriculum'
+} from '@pomi/academic-domain/coverage'
+import type { CoursePrerequisiteRule } from '@pomi/academic-domain/prerequisite/rules'
 import type { SemesterClass, StudyPeriod } from '@pomi/planner-domain/semester'
 import type { StudentCourseAttempt } from '@/academic-record/data/studentApi'
-import { isApprovedStudentCourseAttempt } from '@/academic-record/data/studentApi'
+
+type PrerequisiteAttempt = Omit<StudentCourseAttempt, 'studyPeriod'> & {
+  studyPeriod: StudentCourseAttempt['studyPeriod'] | null
+}
 
 export type RequirementStatus =
   | 'satisfied'
@@ -20,41 +25,28 @@ export type RequirementResult = Readonly<{
   label: string
   status: RequirementStatus
   proof?: CoverageProof
+  assumedProof?: CoverageProof
+  satisfiedWithAssumptions?: boolean
 }>
 export type PrerequisiteResult = Readonly<{
   status: RequirementStatus
   label: string
   retry?: () => Promise<void>
   alternatives: ReadonlyArray<ReadonlyArray<RequirementResult>>
+  alternativeOutcomes?: SemesterPrerequisiteEvaluation['alternativeOutcomes']
+  satisfiedWithAssumptions?: boolean
+  dependsOnHypotheses?: boolean
 }>
 export type ReservationResult = Readonly<{
   status: 'matched' | 'mismatch' | 'empty' | 'unknown'
   label: string
 }>
 
-const periodOrder = {
-  SUMMER: 0,
-  FIRST_SEMESTER: 1,
-  WINTER: 2,
-  SECOND_SEMESTER: 3,
-}
-function periodPosition(period: Pick<StudyPeriod, 'year' | 'yearPeriod'>) {
-  return period.year * 4 + periodOrder[period.yearPeriod]
-}
-function combineAll(
-  items: ReadonlyArray<RequirementResult>,
-): RequirementStatus {
-  if (items.some((item) => item.status === 'pending')) return 'pending'
-  if (items.some((item) => item.status === 'unknown')) return 'unknown'
-  if (items.some((item) => item.status === 'authorization'))
-    return 'authorization'
-  return 'satisfied'
-}
-
 export function evaluateSemesterPrerequisites({
   rule,
   found,
   attempts,
+  attemptIndex,
   period,
   courseLabels,
   coverage,
@@ -62,7 +54,8 @@ export function evaluateSemesterPrerequisites({
 }: {
   rule?: CoursePrerequisiteRule
   found: boolean
-  attempts?: ReadonlyArray<StudentCourseAttempt>
+  attempts?: ReadonlyArray<PrerequisiteAttempt>
+  attemptIndex?: PrerequisiteAttemptIndex
   period?: StudyPeriod
   coverage?: CoverageResult
   coverageUnavailable?: boolean
@@ -80,64 +73,61 @@ export function evaluateSemesterPrerequisites({
       label: 'Sem pré-requisitos',
       alternatives: [],
     }
-  const evaluate = (item: PrerequisiteItem): RequirementResult => {
-    const target = item.target
-    if (target.type === 'special')
-      return target.requirementType === 'AUTHORIZATION'
-        ? { label: 'AA200 · Depende de autorização', status: 'authorization' }
-        : {
-            label: `Coeficiente de progressão ≥ ${target.value / 100} · Não foi possível verificar`,
-            status: 'unknown',
-          }
-    if (target.type === 'unresolvedCourse')
-      return { label: 'Disciplina não identificada', status: 'unknown' }
-    const id = Number(target.courseId)
-    const label = `${courseLabels.get(id) ?? `Disciplina ${id}`}${target.fulfillment === 'PARTIAL' ? ' · requisito parcial' : ''}`
-    if (!attempts || !period) return { label, status: 'unknown' }
-    const covered = coverage
-      ? coverageForCourse(coverage, id, 'prerequisite')
-      : undefined
-    let uncertain = coverageUnavailable || covered?.status === 'unknown'
-    for (const attempt of attempts.filter((entry) => entry.courseId === id)) {
-      const approved = isApprovedStudentCourseAttempt(attempt)
-      const partial =
-        target.fulfillment === 'PARTIAL' && attempt.status === 'FAILED_BY_GRADE'
-      const qualifies =
-        approved || (partial && attempt.grade !== null && attempt.grade >= 3)
-      if (!qualifies) {
-        if (partial && attempt.grade === null) uncertain = true
-        continue
-      }
-      if (!attempt.studyPeriod) uncertain = true
-      else if (periodPosition(attempt.studyPeriod) < periodPosition(period))
-        return { label, status: 'satisfied' }
-    }
-    if (covered?.status === 'satisfied')
-      return { label, status: 'satisfied', proof: covered.proof }
-    return {
-      label,
-      status: uncertain ? 'unknown' : 'pending',
-      proof: covered?.proof,
-    }
-  }
-  const alternatives = rule.alternatives.map((alternative) =>
-    alternative.allOf.map(evaluate),
+  const evaluation = evaluateSemesterPrerequisiteAlternatives({
+    alternatives: rule.alternatives.map((alternative) => ({
+      key: alternative.key,
+      allOf: alternative.allOf.map(({ target }) =>
+        target.type === 'course'
+          ? {
+              type: 'course' as const,
+              courseId: Number(target.courseId),
+              fulfillment: target.fulfillment,
+            }
+          : target.type === 'special' &&
+              target.requirementType === 'AUTHORIZATION'
+            ? { type: 'authorization' as const }
+            : { type: 'unknown' as const },
+      ),
+    })),
+    attempts,
+    attemptIndex,
+    period,
+    coverage,
+    coverageUnavailable,
+  })
+  const itemLabels = rule.alternatives.map((alternative) =>
+    alternative.allOf.map(({ target }) => {
+      if (target.type === 'special')
+        return target.requirementType === 'AUTHORIZATION'
+          ? 'AA200 · Depende de autorização'
+          : `Coeficiente de progressão ≥ ${target.value / 100} · Não foi possível verificar`
+      if (target.type === 'unresolvedCourse')
+        return 'Disciplina não identificada'
+      const id = Number(target.courseId)
+      return `${courseLabels.get(id) ?? `Disciplina ${id}`}${target.fulfillment === 'PARTIAL' ? ' · requisito parcial' : ''}`
+    }),
   )
-  const states = alternatives.map(combineAll)
-  const status = states.includes('satisfied')
-    ? 'satisfied'
-    : states.includes('authorization')
-      ? 'authorization'
-      : states.includes('unknown')
-        ? 'unknown'
-        : 'pending'
+  const alternatives = evaluation.alternatives.map((items, alternativeIndex) =>
+    items.map((item, itemIndex) => ({
+      ...item,
+      label: itemLabels[alternativeIndex][itemIndex],
+    })),
+  )
+  const status = evaluation.status
   const labels: Record<RequirementStatus, string> = {
     satisfied: 'Pré-requisitos atendidos pelo histórico',
     pending: 'Pré-requisitos pendentes no histórico',
     unknown: 'Pré-requisitos: não foi possível verificar',
     authorization: 'Depende de autorização',
   }
-  return { status, label: labels[status], alternatives }
+  return {
+    status,
+    label: labels[status],
+    alternatives,
+    alternativeOutcomes: evaluation.alternativeOutcomes,
+    satisfiedWithAssumptions: evaluation.satisfiedWithAssumptions,
+    dependsOnHypotheses: evaluation.dependsOnHypotheses,
+  }
 }
 
 export function prerequisiteDependsOnPriorEnrollment(
@@ -146,30 +136,14 @@ export function prerequisiteDependsOnPriorEnrollment(
 ) {
   if (result.status !== 'pending' || !input.attempts || !input.period)
     return false
-  const plannedPosition = periodPosition(input.period)
-  const previous = input.attempts.filter(
-    (item) =>
-      item.status === 'ENROLLED' &&
-      item.studyPeriod &&
-      periodPosition(item.studyPeriod) < plannedPosition,
-  )
-  if (!previous.length) return false
-  const previousIds = new Set(previous.map((item) => item.id))
-  const attempts = input.attempts.map((item) =>
-    previousIds.has(item.id)
-      ? {
-          ...item,
-          status:
-            item.evaluationMode === 'CONCEPT'
-              ? ('SUFFICIENT' as const)
-              : item.evaluationMode === 'ATTENDANCE'
-                ? ('APPROVED_BY_ATTENDANCE' as const)
-                : ('APPROVED' as const),
-        }
-      : item,
-  )
+  const assumed = assumePriorEnrollmentApprovals(input.attempts, input.period)
+  if (assumed === input.attempts) return false
   return (
-    evaluateSemesterPrerequisites({ ...input, attempts }).status === 'satisfied'
+    evaluateSemesterPrerequisites({
+      ...input,
+      attempts: assumed,
+      attemptIndex: undefined,
+    }).satisfiedWithAssumptions === true
   )
 }
 

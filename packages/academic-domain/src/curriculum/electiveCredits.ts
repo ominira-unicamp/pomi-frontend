@@ -1,22 +1,48 @@
-import type {
-  Course,
-  CourseId,
-  CourseSelector,
-  CurriculumBlocks,
-  ElectiveCreditsRequirement,
-} from './curriculumPlanner'
+export type CourseSelector<TId extends string = string> =
+  | Readonly<{ type: 'anyCourse' }>
+  | Readonly<{ type: 'prefix'; prefix: string }>
+  | Readonly<{ type: 'specificCourse'; courseId: TId }>
 
-export type ElectiveCreditsBalance = Readonly<{
-  requirement: ElectiveCreditsRequirement
-  eligibleCourseIds: ReadonlyArray<CourseId>
+export type AcademicCourse<TId extends string = string> = Readonly<{
+  id: TId
+  code: string
+  credits: number
+}>
+
+export type ElectiveCreditsRequirement<TId extends string = string> = Readonly<{
+  type: 'electiveCredits'
+  source: Readonly<{ type: string }>
+  requiredCredits: number
+  eligibleCourses: ReadonlyArray<CourseSelector<TId>>
+}>
+
+export type CourseRequirement<TId extends string = string> = Readonly<{
+  type: 'course'
+  source: ElectiveCreditsRequirement<TId>['source']
+  selector: CourseSelector<TId>
+}>
+
+export type CurriculumBlocks<TId extends string = string> = Readonly<{
+  mandatory: ReadonlyArray<CourseRequirement<TId>>
+  electives: ReadonlyArray<ElectiveCreditsRequirement<TId>>
+}>
+
+export type ElectiveCreditsBalance<
+  TId extends string = string,
+  TRequirement extends ElectiveCreditsRequirement<TId> =
+    ElectiveCreditsRequirement<TId>,
+> = Readonly<{
+  requirement: TRequirement
+  eligibleCourseIds: ReadonlyArray<TId>
+  allocatedCourseIds: ReadonlyArray<TId>
   earnedCredits: number
   requiredCredits: number
   remainingCredits: number
 }>
 
-export function courseMatchesSelector(
-  course: Course,
-  selector: CourseSelector,
+export function courseMatchesSelector<TId extends string>(
+  course: Pick<AcademicCourse<TId>, 'id' | 'code'>,
+  selector: CourseSelector<TId>,
 ) {
   if (selector.type === 'anyCourse') return true
   if (selector.type === 'specificCourse') return course.id === selector.courseId
@@ -26,11 +52,37 @@ export function courseMatchesSelector(
 }
 
 function matchesRequirement(
-  course: Course,
-  requirement: ElectiveCreditsRequirement,
+  course: AcademicCourse<string>,
+  requirement: ElectiveCreditsRequirement<string>,
 ) {
   return requirement.eligibleCourses.some((selector) =>
     courseMatchesSelector(course, selector),
+  )
+}
+
+export function coursesEligibleForElective<TCourse extends AcademicCourse>(
+  courses: ReadonlyArray<TCourse>,
+  requirement: ElectiveCreditsRequirement,
+): ReadonlyArray<TCourse> {
+  return courses.filter((course) => matchesRequirement(course, requirement))
+}
+
+export function prepareElectiveEligibility<
+  TId extends string,
+  TRequirement extends ElectiveCreditsRequirement<TId>,
+>(
+  courses: ReadonlyArray<AcademicCourse<TId>>,
+  requirements: ReadonlyArray<TRequirement>,
+): ReadonlyMap<TRequirement, ReadonlySet<TId>> {
+  return new Map(
+    requirements.map((requirement) => [
+      requirement,
+      new Set(
+        coursesEligibleForElective(courses, requirement).map(
+          (course) => course.id,
+        ),
+      ),
+    ]),
   )
 }
 
@@ -40,14 +92,26 @@ function selectorSpecificity(selector: CourseSelector) {
   return 1
 }
 
-function requirementSpecificity(requirement: ElectiveCreditsRequirement) {
+function requirementSpecificity(
+  requirement: ElectiveCreditsRequirement<string>,
+) {
   return Math.min(...requirement.eligibleCourses.map(selectorSpecificity))
 }
 
-export function calculateElectiveCreditsBalances(
-  courses: ReadonlyArray<Course>,
-  blocks: CurriculumBlocks,
-): ReadonlyArray<ElectiveCreditsBalance> {
+export function calculateElectiveCreditsBalances<
+  TId extends string,
+  TRequirement extends ElectiveCreditsRequirement<TId>,
+>(
+  courses: ReadonlyArray<AcademicCourse<TId>>,
+  blocks: Readonly<{
+    mandatory: ReadonlyArray<CourseRequirement<TId>>
+    electives: ReadonlyArray<TRequirement>
+  }>,
+  eligibility?: ReadonlyMap<TRequirement, ReadonlySet<TId>>,
+): ReadonlyArray<ElectiveCreditsBalance<TId, TRequirement>> {
+  const eligible = (course: AcademicCourse<TId>, requirement: TRequirement) =>
+    eligibility?.get(requirement)?.has(course.id) ??
+    matchesRequirement(course, requirement)
   const distinctCourses = [
     ...new Map(courses.map((course) => [course.id, course])).values(),
   ]
@@ -77,7 +141,7 @@ export function calculateElectiveCreditsBalances(
     .map((course) => ({
       course,
       eligible: requirements.flatMap(({ requirement }, index) =>
-        matchesRequirement(course, requirement) ? [index] : [],
+        eligible(course, requirement) ? [index] : [],
       ),
     }))
     .filter((item) => item.eligible.length > 0)
@@ -158,7 +222,15 @@ export function calculateElectiveCreditsBalances(
     )
     return {
       requirement,
-      eligibleCourseIds: allocated.map((course) => course.id),
+      eligibleCourseIds: distinctCourses
+        .filter((course) => eligible(course, requirement))
+        .sort(
+          (left, right) =>
+            left.code.localeCompare(right.code) ||
+            left.id.localeCompare(right.id),
+        )
+        .map((course) => course.id),
+      allocatedCourseIds: allocated.map((course) => course.id),
       earnedCredits,
       requiredCredits: requirement.requiredCredits,
       remainingCredits: Math.max(

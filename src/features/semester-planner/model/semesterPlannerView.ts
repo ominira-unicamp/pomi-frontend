@@ -1,3 +1,4 @@
+import { scheduleOverlap } from '@pomi/academic-domain/schedule/time'
 import { scheduleDays, scheduleMinutes } from '@pomi/planner-domain/semester'
 import type {
   ClassMeeting,
@@ -80,7 +81,6 @@ export function buildSemesterPlannerSummary({
 export function buildDetailedScheduleConflicts({
   conflicts,
   classesById,
-  meetings,
 }: {
   conflicts: ReadonlyArray<ScheduleConflict>
   classesById: ReadonlyMap<number, SemesterClass>
@@ -91,43 +91,21 @@ export function buildDetailedScheduleConflicts({
     const classItem = classesById.get(conflict.classId)
     const conflictingClass = classesById.get(conflict.conflictingClassId)
     if (!classItem || !conflictingClass) continue
-    const classMeetings = meetings.filter(
-      (meeting) =>
-        meeting.classId === classItem.id &&
-        meeting.dayOfWeek === conflict.dayOfWeek,
-    )
-    const conflictingMeetings = meetings.filter(
-      (meeting) =>
-        meeting.classId === conflictingClass.id &&
-        meeting.dayOfWeek === conflict.dayOfWeek,
-    )
-    for (const meeting of classMeetings) {
-      for (const conflictingMeeting of conflictingMeetings) {
-        const startMinutes = Math.max(
-          scheduleMinutes(meeting.start),
-          scheduleMinutes(conflictingMeeting.start),
-        )
-        const endMinutes = Math.min(
-          scheduleMinutes(meeting.end),
-          scheduleMinutes(conflictingMeeting.end),
-        )
-        if (startMinutes >= endMinutes) continue
-        const start = toTime(startMinutes)
-        const end = toTime(endMinutes)
-        details.push({
-          key: `${classItem.id}-${conflictingClass.id}-${conflict.dayOfWeek}-${start}-${end}`,
-          classItem,
-          conflictingClass,
-          dayOfWeek: conflict.dayOfWeek,
-          dayLabel:
-            scheduleDays.find(([day]) => day === conflict.dayOfWeek)?.[1] ??
-            conflict.dayOfWeek,
-          start,
-          end,
-        })
-      }
-    }
+    const start = toTime(conflict.overlap.startMinute)
+    const end = toTime(conflict.overlap.endMinute)
+    details.push({
+      key: `${classItem.id}-${conflictingClass.id}-${conflict.dayOfWeek}-${start}-${end}`,
+      classItem,
+      conflictingClass,
+      dayOfWeek: conflict.dayOfWeek,
+      dayLabel:
+        scheduleDays.find(([day]) => day === conflict.dayOfWeek)?.[1] ??
+        conflict.dayOfWeek,
+      start,
+      end,
+    })
   }
+
   return details
 }
 
@@ -154,10 +132,7 @@ export function classConflictsWithSelection({
       candidateMeetings.some(
         (candidateMeeting) =>
           candidateMeeting.dayOfWeek === selectedMeeting.dayOfWeek &&
-          scheduleMinutes(candidateMeeting.start) <
-            scheduleMinutes(selectedMeeting.end) &&
-          scheduleMinutes(selectedMeeting.start) <
-            scheduleMinutes(candidateMeeting.end),
+          Boolean(scheduleOverlap(candidateMeeting, selectedMeeting)),
       ),
   )
 }

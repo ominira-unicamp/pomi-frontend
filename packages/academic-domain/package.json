@@ -1,0 +1,22 @@
+{
+  "name": "@pomi/academic-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./occurrence/status": "./src/occurrence/status.ts",
+    "./prerequisite/rules": "./src/prerequisite/rules.ts",
+    "./curriculum/model": "./src/curriculum/model.ts",
+    "./integralization": "./src/integralization/index.ts",
+    "./indicators": "./src/indicators/index.ts",
+    ".": "./src/index.ts",
+    "./coverage": "./src/coverage/index.ts",
+    "./curriculum/requirements": "./src/curriculum/requirements.ts",
+    "./prerequisite/semester": "./src/prerequisite/semester.ts",
+    "./schedule/time": "./src/schedule/time.ts",
+    "./curriculum/electiveCredits": "./src/curriculum/electiveCredits.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json"
+  }
+}
