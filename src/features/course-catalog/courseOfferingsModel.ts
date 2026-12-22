@@ -1,3 +1,4 @@
+import { schedulesForClass } from '@pomi/data-client/offerings'
 import type { Class, ClassSchedule } from '@ominira/pomi-sdk/generated/data'
 
 export const offeringDays = [
@@ -67,7 +68,7 @@ export function filterOfferings(
       )
         return false
       if (!filters.days.length && !shift) return true
-      const entries = meetings.filter((meeting) => meeting.classId === item.id)
+      const entries = schedulesForClass(meetings, item.id)
       if (!entries.length) return false
       const matches = (meeting: ClassSchedule) => {
         if (filters.days.length && !filters.days.includes(meeting.dayOfWeek))

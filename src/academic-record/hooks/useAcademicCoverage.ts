@@ -1,3 +1,4 @@
+import { usePrivateIdentity } from '@pomi/data-client/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -37,13 +38,17 @@ export function useAcademicCoverage({
     data: ReturnType<typeof calculateAcademicCoverage>
     labels: ReadonlyMap<number, string>
   }>()
-  const active = enabled && Boolean(userId)
+  const identity = usePrivateIdentity(auth.sessionSubject)
+  const active = enabled && Boolean(userId && auth.sessionSubject)
   const history = useQuery({
     queryKey: privateQueryKeys.courseAttempts(
       auth.sessionSubject ?? 'unknown-session',
       userId,
     ),
-    queryFn: () => listStudentCourseAttempts(userId!, auth.getAccessToken),
+    queryFn: () =>
+      identity.withToken(auth.getAccessToken, (token) =>
+        listStudentCourseAttempts(userId!, token),
+      ),
     enabled: active,
     refetchOnWindowFocus: true,
     retry: false,

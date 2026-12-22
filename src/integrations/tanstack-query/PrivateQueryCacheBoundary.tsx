@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import { clearPrivateSubject } from '@pomi/data-client/private'
 import type { ReactNode } from 'react'
 
 import { useOptionalAuth } from '@/auth/AuthProvider'
-import { isPrivateQueryKey } from '@/integrations/tanstack-query/queryKeys'
 
 export function PrivateQueryCacheBoundary({
   children,
@@ -21,14 +21,7 @@ export function PrivateQueryCacheBoundary({
     previousSubject.current = nextSubject
     if (!priorSubject || priorSubject === nextSubject) return
 
-    void queryClient.cancelQueries({
-      predicate: (query) =>
-        isPrivateQueryKey(query.queryKey) && query.queryKey[1] === priorSubject,
-    })
-    queryClient.removeQueries({
-      predicate: (query) =>
-        isPrivateQueryKey(query.queryKey) && query.queryKey[1] === priorSubject,
-    })
+    void clearPrivateSubject(queryClient, priorSubject)
   }, [auth.initialized, auth.sessionSubject, queryClient])
 
   return children

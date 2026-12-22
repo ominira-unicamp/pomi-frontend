@@ -144,7 +144,7 @@ describe('identity hooks', () => {
     )
     expect(mocks.getStudentAcademicProfile).toHaveBeenCalledWith(
       41,
-      mocks.auth.getAccessToken,
+      expect.any(Function),
     )
   })
 })

@@ -24,7 +24,9 @@ export async function loadPublicPage<T>(
   navigationSignal: AbortSignal,
   load: (options: PublicLoadOptions) => Promise<T>,
 ): Promise<T> {
+  const acquisition = new AbortController()
   const signal = AbortSignal.any([
+    acquisition.signal,
     navigationSignal,
     AbortSignal.timeout(10_000),
   ])
@@ -39,25 +41,25 @@ export async function loadPublicPage<T>(
         revisions: createPublicDataRevisions(signal),
       }
     : undefined
+  let onAbort: (() => void) | undefined
   try {
     return await Promise.race([
       load({ context, signal }),
       new Promise<never>((_, reject) => {
-        if (signal.aborted) reject(signal.reason)
-        else
-          signal.addEventListener('abort', () => reject(signal.reason), {
-            once: true,
-          })
+        onAbort = () => reject(signal.reason)
+        if (signal.aborted) onAbort()
+        else signal.addEventListener('abort', onAbort, { once: true })
       }),
     ])
   } catch (error) {
+    acquisition.abort(error)
     if (isNotFound(error) || isRedirect(error)) throw error
-    await client.cancelQueries({
-      predicate: (query) => query.queryKey[0] === 'public',
-    })
     unavailable()
     throw new Error(
       'Não foi possível carregar os dados públicos. Tente novamente.',
     )
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort)
+    context?.resources.dispose()
   }
 }

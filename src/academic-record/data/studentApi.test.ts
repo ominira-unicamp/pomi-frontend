@@ -14,6 +14,7 @@ describe('listClassSchedulesByStudyPeriod', () => {
     const firstMeeting = {
       id: 1,
       classId: 10,
+      courseId: 10,
       classCode: 'A',
       courseCode: 'MC102',
       studyPeriodId: 20,
@@ -40,7 +41,35 @@ describe('listClassSchedulesByStudyPeriod', () => {
           { status: 200 },
         ),
       )
-    vi.stubGlobal('fetch', fetchMock)
+    const routedFetch = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes('/data-revisions'))
+          return Promise.resolve(
+            Response.json({
+              schemaVersion: 2,
+              datasetEpoch: 'test',
+              resources: [
+                {
+                  resource: 'class-schedules',
+                  representationVersion: '2',
+                  scopes: [
+                    {
+                      type: 'study-period',
+                      studyPeriodId: 20,
+                      exists: true,
+                      revision: '1',
+                      hashSchemaVersion: 1,
+                      contentHash: 'a'.repeat(64),
+                    },
+                  ],
+                },
+              ],
+            }),
+          )
+        return fetchMock(input, init)
+      },
+    )
+    vi.stubGlobal('fetch', routedFetch)
 
     const meetings = await listClassSchedulesByStudyPeriod(20)
 

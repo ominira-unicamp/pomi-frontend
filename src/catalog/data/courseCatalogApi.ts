@@ -1,3 +1,4 @@
+import { ApiError } from '@ominira/pomi-sdk'
 import type {
   Category,
   Tag,
@@ -16,14 +17,14 @@ import type {
 } from '@ominira/pomi-sdk/generated/data'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
 import {
+  getPublicData,
   loadPublicCatalogs,
   loadPublicClasses,
   loadPublicCourses,
   loadPublicStudyPeriods,
   loadPublicUnits,
 } from '@/catalog/data/publicCatalogResources'
-import { readPublicDataRevision } from '@/lib/publicDataRevisions'
-import { appApiUrl, dataApiUrl, pomiSdk } from '@/api/client'
+import { appApiUrl, pomiSdk } from '@/api/client'
 import { publicDataLifetime, publicResources } from '@/lib/publicResourceCache'
 
 export type CoursePage = Page<Course>
@@ -63,30 +64,38 @@ function courseSearchInput(input: CourseSearchInput): listCoursesInput {
 }
 
 export const listCourses = (input: CourseSearchInput, signal?: AbortSignal) =>
-  pomiSdk.data.courses.list(courseSearchInput(input), { signal })
+  getPublicData().listCourses(courseSearchInput(input), { signal })
 export const listAllCourses = loadPublicCourses
 export const listCoursesInCatalog = (
   catalogYear: number,
   signal?: AbortSignal,
+  options?: PublicLoadOptions,
 ) =>
-  pomiSdk.data.courses.listAll(
-    { page: 1, pageSize: 1000, filter: { catalogYear } },
-    { signal },
-  )
-export const getCourse = (courseId: number, signal?: AbortSignal) =>
-  signal
-    ? pomiSdk.data.courses.get(courseId, { signal })
-    : pomiSdk.data.courses.get(courseId)
-export async function getCourseByCode(code: string, signal?: AbortSignal) {
-  const normalized = code.trim().toUpperCase()
-  const courses = await pomiSdk.data.courses.listAll(
-    { page: 1, pageSize: 100, filter: { code: normalized } },
-    { signal },
-  )
-  return (
-    courses.find((course) => course.code.toUpperCase() === normalized) ?? null
-  )
+  getPublicData().listCoursesInCatalog(catalogYear, {
+    ...options,
+    signal: signal ?? options?.signal,
+  })
+export async function getCourse(
+  courseId: number,
+  signal?: AbortSignal,
+  options?: PublicLoadOptions,
+) {
+  const course = await getPublicData().getCourse(courseId, {
+    ...options,
+    signal: signal ?? options?.signal,
+  })
+  if (!course) throw new ApiError(404)
+  return course
 }
+export const getCourseByCode = (
+  code: string,
+  signal?: AbortSignal,
+  options?: PublicLoadOptions,
+) =>
+  getPublicData().getCourseByCode(code, {
+    ...options,
+    signal: signal ?? options?.signal,
+  })
 export const listUnits = loadPublicUnits
 export const listCatalogs = loadPublicCatalogs
 export const listCategories = () => pomiSdk.app.categories.listAll({})
@@ -96,48 +105,12 @@ export const listCourseTags = (courseId: number) =>
 export const listCatalogCourses = (
   courseId: number,
   options?: PublicLoadOptions,
-) =>
-  (options?.context?.resources ?? publicResources).load(
-    {
-      origin: dataApiUrl,
-      name: 'catalog-courses',
-      parameters: { courseId },
-      revision: () =>
-        (
-          options?.context?.revisions.readPublicDataRevision ??
-          readPublicDataRevision
-        )('catalog-courses', undefined, true),
-      load: (signal) =>
-        pomiSdk.data.catalogCourses.listAll(
-          { page: 1, pageSize: 100, filter: { courseId } },
-          { signal },
-        ),
-    },
-    options,
-  )
+) => getPublicData().listCourseCatalogs(courseId, options)
 export const listStudyPeriods = loadPublicStudyPeriods
 export const listCourseClasses = (courseId: number, studyPeriodId: number) =>
   loadPublicClasses(studyPeriodId, undefined, courseId)
 export const listCourseSchedules = (courseId: number, studyPeriodId: number) =>
-  publicResources.load({
-    origin: dataApiUrl,
-    name: 'class-schedules',
-    parameters: { courseId, studyPeriodId },
-    revision: (force) =>
-      readPublicDataRevision('class-schedules', studyPeriodId, force),
-    load: (signal) =>
-      pomiSdk.data.classSchedules.listAll(
-        {
-          page: 1,
-          pageSize: 100,
-          filter: {
-            course: { id: courseId },
-            studyPeriod: { id: studyPeriodId },
-          },
-        },
-        { signal },
-      ),
-  })
+  getPublicData().loadCourseSchedules(courseId, studyPeriodId)
 export const listRelatedCourses = (tagId: number) =>
   publicResources.load({
     origin: appApiUrl,

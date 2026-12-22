@@ -54,16 +54,12 @@ export function useIntegralizationCatalog(
           .map(async (year) => {
             const catalog = catalogs.find((item) => item.year === Number(year))
             if (!catalog) return { year: Number(year), entries: [] }
-            try {
-              return {
-                year: Number(year),
-                entries:
-                  catalog.id === catalogId
-                    ? entries
-                    : await loadPublicCatalogCourses(catalog.id),
-              }
-            } catch {
-              return { year: Number(year), entries: [] }
+            return {
+              year: Number(year),
+              entries:
+                catalog.id === catalogId
+                  ? entries
+                  : await loadPublicCatalogCourses(catalog.id),
             }
           }),
       )

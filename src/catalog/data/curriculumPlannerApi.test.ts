@@ -10,6 +10,33 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
   it('loads all courses and maps requirements without database ids', async () => {
     const fetchMock = vi.fn((input: string) => {
       const url = new URL(input)
+      if (url.pathname === '/data-revisions') {
+        const resource =
+          url.searchParams.getAll('resources[]').at(0) ??
+          url.searchParams.get('resources') ??
+          'courses'
+        return Promise.resolve(
+          Response.json({
+            schemaVersion: 2,
+            datasetEpoch: 'test',
+            resources: [
+              {
+                resource,
+                representationVersion: '1',
+                scopes: [
+                  {
+                    type: 'global',
+                    exists: true,
+                    revision: '1',
+                    hashSchemaVersion: 1,
+                    contentHash: 'a'.repeat(64),
+                  },
+                ],
+              },
+            ],
+          }),
+        )
+      }
       if (url.pathname === '/catalog-program') {
         return Promise.resolve(
           Response.json({
@@ -88,6 +115,8 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
                 name: 'Estruturas Formais',
                 credits: 4,
                 prefix: 'EF',
+                unitId: null,
+                containedIn: [],
               },
             ],
             quantity: 1,
@@ -106,8 +135,18 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
                 name: 'Algoritmos',
                 credits: 4,
                 prefix: 'AB',
+                unitId: null,
+                containedIn: [],
               },
-              { id: 8, code: 'CD100', name: 'Dados', credits: 4, prefix: 'CD' },
+              {
+                id: 8,
+                code: 'CD100',
+                name: 'Dados',
+                credits: 4,
+                prefix: 'CD',
+                unitId: null,
+                containedIn: [],
+              },
             ],
             quantity: 2,
             total: 3,
@@ -138,12 +177,13 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
       professionalDescription: 'Perfil profissional.',
       recognitionDescription: 'Portaria de reconhecimento.',
     })
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(result.value.courses).toHaveLength(3)
-    expect(new URL(fetchMock.mock.calls[1][0]).pathname).toBe('/courses')
-    expect(new URL(fetchMock.mock.calls[2][0]).search).toBe(
-      '?page=2&pageSize=100',
+    let dataRequests = fetchMock.mock.calls.filter(
+      ([input]) => new URL(input).pathname !== '/data-revisions',
     )
+    expect(dataRequests).toHaveLength(3)
+    expect(result.value.courses).toHaveLength(3)
+    expect(new URL(dataRequests[1][0]).pathname).toBe('/courses')
+    expect(new URL(dataRequests[2][0]).search).toBe('?page=2&pageSize=100')
     expect(
       result.value.catalogPrograms[0].baseBlocks.mandatory[0],
     ).not.toHaveProperty('id')
@@ -155,7 +195,10 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
     )
     const restored = await createApiCurriculumPlannerStaticDataSource().load()
     expect(restored.ok && restored.value).toBe(result.value)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    dataRequests = fetchMock.mock.calls.filter(
+      ([input]) => new URL(input).pathname !== '/data-revisions',
+    )
+    expect(dataRequests).toHaveLength(3)
     expect(Object.isFrozen(result.value.catalogPrograms[0].baseBlocks)).toBe(
       true,
     )
@@ -170,6 +213,10 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
     const refreshed = await createApiCurriculumPlannerStaticDataSource().load()
     expect(refreshed.ok && refreshed.value).not.toBe(result.value)
     expect(refreshed).toEqual(result)
-    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(
+      fetchMock.mock.calls.filter(
+        ([input]) => new URL(input).pathname !== '/data-revisions',
+      ),
+    ).toHaveLength(6)
   })
 })

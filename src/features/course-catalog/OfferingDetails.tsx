@@ -1,3 +1,4 @@
+import { schedulesForClass } from '@pomi/data-client/offerings'
 import { useState } from 'react'
 import { OfferingMeetings, OfferingProfessors } from './OfferingCard'
 import type { Class, ClassSchedule } from '@ominira/pomi-sdk/generated/data'
@@ -54,9 +55,7 @@ export function OfferingDetails({
             <OfferingProfessors item={item} />
             {schedulesReady ? (
               <OfferingMeetings
-                meetings={meetings.filter(
-                  (meeting) => meeting.classId === item.id,
-                )}
+                meetings={schedulesForClass(meetings, item.id)}
               />
             ) : (
               <p className="text-sm text-muted-foreground">

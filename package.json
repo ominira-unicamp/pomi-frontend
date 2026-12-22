@@ -4,11 +4,12 @@
   "type": "module",
   "workspaces": [
     "packages/academic-domain",
-    "packages/planner-domain"
+    "packages/planner-domain",
+    "packages/data-client"
   ],
   "scripts": {
     "dev": "vite --port 5174 --strictPort",
-    "build": "npm run feature:check && npm run domain:check && vite build && tsc",
+    "build": "npm run feature:check && npm run domain:check && npm run data:check && vite build && tsc",
     "preview": "node .output/server/index.mjs",
     "sdk:generate": "npm --prefix ../pomi-ts-sdk run export:openapi -- --backend ../pomi-backend && npm --prefix ../pomi-ts-sdk run generate -- --data-openapi ../openapi.json --app-openapi ../pomi-backend/packages/app/app-openapi.json",
     "sdk:check": "npm --prefix ../pomi-ts-sdk run export:openapi -- --backend ../pomi-backend && npm --prefix ../pomi-ts-sdk run generate:check -- --data-openapi ../openapi.json --app-openapi ../pomi-backend/packages/app/app-openapi.json && npm --prefix ../pomi-ts-sdk run check",
@@ -19,14 +20,16 @@
     "lint": "eslint",
     "format": "prettier",
     "check": "prettier --write . && eslint --fix",
-    "ssr:check": "node scripts/check-ssr.mjs"
+    "ssr:check": "node scripts/check-ssr.mjs",
+    "data:check": "node scripts/check-data-boundaries.mjs && npm run check --workspace @pomi/data-client",
+    "data:test": "vitest run packages/data-client/src"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@fontsource-variable/outfit": "^5.3.0",
     "@ominira/pomi-sdk": "^1.0.0-rc.14",
-    "@pomi/planner-domain": "workspace:*",
-    "@pomi/academic-domain": "workspace:*",
+    "@pomi/planner-domain": "*",
+    "@pomi/academic-domain": "*",
     "@radix-ui/react-avatar": "^1.2.6",
     "@radix-ui/react-checkbox": "^1.3.11",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -59,7 +62,8 @@
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.0.6",
-    "tw-animate-css": "^1.3.6"
+    "tw-animate-css": "^1.3.6",
+    "@pomi/data-client": "*"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "0.8.7",

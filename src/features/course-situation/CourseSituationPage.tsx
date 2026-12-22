@@ -1,3 +1,5 @@
+import { usePrivateIdentity } from '@pomi/data-client/react'
+import { invalidateStudentAttempts } from '@pomi/data-client/private'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpenCheck, Check, LogIn } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -12,6 +14,7 @@ import type {
   StudentCourseAttemptStatus,
 } from '@/academic-record/data/studentApi'
 import type { StudyPeriodYearPeriod } from '@/catalog/model/studyPeriod'
+import { useOptionalAuth } from '@/auth/AuthProvider'
 import { useHistoryImport } from '@/academic-record/hooks/useHistoryImport'
 import { UserIdentityState } from '@/features/identity/UserIdentityState'
 import {
@@ -87,16 +90,29 @@ const emptyAttemptForm: CourseAttemptFormState = {
   isFromOtherAdmission: false,
 }
 
-export function CourseSituationPage({
-  search,
-  onSearchChange,
-}: {
+type CourseSituationPageProps = {
   search?: SituationSearch
   onSearchChange?: (
     search: SituationSearch,
     options?: NavigationOptions,
   ) => void
-} = {}) {
+}
+
+export function CourseSituationPage(props: CourseSituationPageProps = {}) {
+  const auth = useOptionalAuth()
+  usePrivateIdentity(auth.sessionSubject)
+  return (
+    <CourseSituationSession
+      key={auth.sessionSubject ?? 'anonymous'}
+      {...props}
+    />
+  )
+}
+
+function CourseSituationSession({
+  search,
+  onSearchChange,
+}: CourseSituationPageProps) {
   const queryClient = useQueryClient()
   const profileTitleRef = useRef<HTMLSpanElement>(null)
   const [profileEditing, setProfileEditing] = useState(
@@ -143,6 +159,7 @@ export function CourseSituationPage({
 
   const {
     auth,
+    identity,
     sessionSubject,
     userId,
     profileQuery,
@@ -239,8 +256,8 @@ export function CourseSituationPage({
         attempt.studyPeriodId,
         availablePeriods.get(attempt.studyPeriodId) ?? {
           id: attempt.studyPeriodId,
-          year: attempt.studyPeriod?.year ?? 0,
-          yearPeriod: attempt.studyPeriod?.yearPeriod ?? 'FIRST_SEMESTER',
+          year: attemptMetadata(attempt).year,
+          yearPeriod: attemptMetadata(attempt).yearPeriod,
           startDate: '',
         },
       )
@@ -272,8 +289,7 @@ export function CourseSituationPage({
     staleTime: Infinity,
   })
   const selectedPeriodAttempts = enrolledAttempts.filter(
-    (attempt) =>
-      String(attempt.studyPeriodId ?? '') === selectedSchedulePeriodId,
+    (attempt) => attemptMetadata(attempt).periodId === selectedSchedulePeriodId,
   )
   const selectedClassIds = new Set(
     selectedPeriodAttempts.flatMap((attempt) =>
@@ -332,7 +348,7 @@ export function CourseSituationPage({
       evaluationMode: attempt.evaluationMode,
       status: attempt.status,
       grade: attempt.grade === null ? '' : String(attempt.grade),
-      origin: attempt.origin ?? 'UNKNOWN',
+      origin: attemptMetadata(attempt).origin,
       isFromOtherAdmission: attempt.isFromOtherAdmission,
     })
     setAttemptDialogOpen(true)
@@ -364,22 +380,17 @@ export function CourseSituationPage({
     setAttemptError(undefined)
     setAttemptSaving(true)
     try {
-      if (editingAttemptId) {
-        await patchStudentCourseAttempt(
-          userId,
-          editingAttemptId,
-          body,
-          auth.getAccessToken,
-        )
-      } else if (courseId) {
-        await createStudentCourseAttempt(
-          userId,
-          { ...body, courseId: Number(courseId) },
-          auth.getAccessToken,
-        )
-      }
-      await queryClient.invalidateQueries({
-        queryKey: privateQueryKeys.courseAttempts(sessionSubject, userId),
+      await identity.withToken(auth.getAccessToken, async (token) => {
+        if (editingAttemptId) {
+          await patchStudentCourseAttempt(userId, editingAttemptId, body, token)
+        } else if (courseId) {
+          await createStudentCourseAttempt(
+            userId,
+            { ...body, courseId: Number(courseId) },
+            token,
+          )
+        }
+        await invalidateStudentAttempts(queryClient, sessionSubject, userId)
       })
       setAttemptFeedback('Tentativa salva.')
       setActiveTab(status === 'ENROLLED' ? 'enrolled' : 'history')
@@ -400,13 +411,9 @@ export function CourseSituationPage({
     setRemovalError(undefined)
     setRemovalInProgress(true)
     try {
-      await deleteStudentCourseAttempt(
-        userId,
-        removalAttemptId,
-        auth.getAccessToken,
-      )
-      await queryClient.invalidateQueries({
-        queryKey: privateQueryKeys.courseAttempts(sessionSubject, userId),
+      await identity.withToken(auth.getAccessToken, async (token) => {
+        await deleteStudentCourseAttempt(userId, removalAttemptId, token)
+        await invalidateStudentAttempts(queryClient, sessionSubject, userId)
       })
       setRemovalAttemptId(undefined)
       setAttemptFeedback('Tentativa removida.')
@@ -419,15 +426,20 @@ export function CourseSituationPage({
 
   async function saveProfile(value: CourseProfileValues) {
     if (!userId) return
-    if (studentId) await patchStudentProfile(userId, value, auth.getAccessToken)
-    else {
-      await createStudentProfile(userId, value, auth.getAccessToken)
+    await identity.withToken(auth.getAccessToken, async (token) => {
+      if (studentId) await patchStudentProfile(userId, value, token)
+      else {
+        await createStudentProfile(userId, value, token)
+        await queryClient.invalidateQueries({
+          queryKey: privateQueryKeys.currentUser(sessionSubject),
+        })
+      }
       await queryClient.invalidateQueries({
-        queryKey: privateQueryKeys.currentUser(sessionSubject),
+        queryKey: privateQueryKeys.studentAcademicProfile(
+          sessionSubject,
+          userId,
+        ),
       })
-    }
-    await queryClient.invalidateQueries({
-      queryKey: privateQueryKeys.studentAcademicProfile(sessionSubject, userId),
     })
     setProfileEditing(false)
     setProfileSaved(true)
@@ -843,4 +855,13 @@ export function CourseSituationPage({
       />
     </PageContainer>
   )
+}
+
+function attemptMetadata(attempt: Partial<StudentCourseAttempt>) {
+  return {
+    year: attempt.studyPeriod?.year ?? 0,
+    yearPeriod: attempt.studyPeriod?.yearPeriod ?? 'FIRST_SEMESTER',
+    periodId: String(attempt.studyPeriodId ?? ''),
+    origin: attempt.origin ?? 'UNKNOWN',
+  }
 }

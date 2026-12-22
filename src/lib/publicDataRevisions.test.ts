@@ -16,7 +16,7 @@ const response = (revision = '1') => ({
   resources: [
     {
       resource: 'class-schedules',
-      representationVersion: '1',
+      representationVersion: '2',
       scopes: [
         {
           type: 'study-period',
@@ -85,7 +85,7 @@ it('requires validation of courses, classes and schedules for the same period', 
       resources: [
         {
           resource: resources[0],
-          representationVersion: '1',
+          representationVersion: resources[0] === 'courses' ? '1' : '2',
           scopes: [
             resources[0] === 'courses'
               ? {
@@ -189,4 +189,14 @@ it('accepts version two without acquisition metadata and retains the original to
   await expect(
     readPublicDataRevision('class-schedules', 42, true),
   ).rejects.toThrow('interrompida')
+})
+
+it('rejects the older offers representation instead of confirming its scope', async () => {
+  const older = response()
+  older.resources[0].representationVersion = '1'
+  get.mockResolvedValueOnce(older)
+  await expect(readPublicDataRevision('class-schedules', 42)).rejects.toThrow(
+    'não estão disponíveis',
+  )
+  expect(isPublicDataSessionValidated('class-schedules', 42)).toBe(false)
 })

@@ -19,6 +19,7 @@ const packageRoots = {
   ),
 }
 const forbiddenImports = [
+  /^@pomi\/data-client(?:\/|$)/,
   /^@\//,
   /^react(?:\/|$)/,
   /^@tanstack\//,

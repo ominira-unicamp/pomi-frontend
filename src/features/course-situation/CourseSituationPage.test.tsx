@@ -45,13 +45,19 @@ const staticCourseState = vi.hoisted(() => ({
 const login = vi.fn()
 const authState = {
   initialized: true,
+  sessionSubject: 'student-a',
   isAuthenticated: true,
   getAccessToken: vi.fn(),
   login,
 }
 
 vi.mock('@/auth/AuthProvider', () => ({
-  useOptionalAuth: () => authState,
+  useOptionalAuth: () => ({
+    ...authState,
+    sessionSubject: authState.isAuthenticated
+      ? authState.sessionSubject
+      : undefined,
+  }),
 }))
 
 const academicState = vi.hoisted(() => ({ studentId: 17 as number | null }))
@@ -138,6 +144,7 @@ describe('CourseSituationPage', () => {
     createStudentCourseAttempt.mockReset().mockResolvedValue(undefined)
     academicState.studentId = 17
     authState.isAuthenticated = true
+    authState.sessionSubject = 'student-a'
     login.mockReset()
     createStudentProfile.mockReset()
     patchStudentProfile.mockReset()
@@ -205,6 +212,31 @@ describe('CourseSituationPage', () => {
       },
     ])
     listStudentAbsences.mockResolvedValue([])
+  })
+
+  it('does not carry an academic editing dialog into another identity', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    })
+    const content = () => (
+      <QueryClientProvider client={client}>
+        <CourseSituationPage />
+      </QueryClientProvider>
+    )
+    const view = render(content())
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Adicionar disciplina cursando',
+      }),
+    )
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    authState.sessionSubject = 'student-b'
+    listStudentCourseAttempts.mockResolvedValue([])
+    view.rerender(content())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText('MC102 — Algoritmos')).toBeNull()
+    view.unmount()
+    client.clear()
   })
 
   it('starts in Cursando and separates course data from history', async () => {
@@ -366,7 +398,7 @@ describe('CourseSituationPage', () => {
           status: 'ENROLLED',
           grade: null,
         }),
-        authState.getAccessToken,
+        expect.any(Function),
       ),
     )
   })
@@ -408,7 +440,7 @@ describe('CourseSituationPage', () => {
       expect(deleteStudentCourseAttempt).toHaveBeenCalledWith(
         1,
         1,
-        authState.getAccessToken,
+        expect.any(Function),
       ),
     )
     expect(await screen.findByText('Tentativa removida.')).toBeTruthy()
@@ -444,7 +476,7 @@ describe('CourseSituationPage', () => {
       1,
       31,
       3,
-      authState.getAccessToken,
+      expect.any(Function),
     )
   })
 
@@ -643,7 +675,7 @@ describe('CourseSituationPage', () => {
       expect(createStudentProfile).toHaveBeenCalledWith(
         1,
         { entryYear: 2027 },
-        authState.getAccessToken,
+        expect.any(Function),
       ),
     )
     expect(patchStudentProfile).not.toHaveBeenCalled()
@@ -715,6 +747,6 @@ it('loads attempts without an academic profile and allows academic editing', asy
   ).toBe(false)
   expect(listStudentCourseAttempts).toHaveBeenCalledWith(
     1,
-    authState.getAccessToken,
+    expect.any(Function),
   )
 })

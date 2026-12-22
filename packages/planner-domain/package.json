@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@pomi/academic-domain": "workspace:*"
+    "@pomi/academic-domain": "*"
   },
   "exports": {
     "./curriculum": "./src/curriculum/index.ts",

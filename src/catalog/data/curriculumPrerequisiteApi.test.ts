@@ -56,6 +56,8 @@ describe('curriculumPrerequisiteApi', () => {
           Response.json({
             data: [
               {
+                id: 2601,
+                code: 'MC102',
                 courseId: 10,
                 prerequisites: {
                   any: [
@@ -90,6 +92,8 @@ describe('curriculumPrerequisiteApi', () => {
           Response.json({
             data: [
               {
+                id: 2602,
+                code: 'MC202',
                 courseId: 12,
                 prerequisites: {
                   any: [
