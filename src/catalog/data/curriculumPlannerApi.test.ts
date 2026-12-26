@@ -1,6 +1,11 @@
+import { CancelledError } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publicResources } from '@/lib/publicResourceCache'
-import { createApiCurriculumPlannerStaticDataSource } from '@/catalog/data/curriculumPlannerApi'
+import * as catalogResources from '@/catalog/data/publicCatalogResources'
+import {
+  createApiCurriculumPlannerStaticDataSource,
+  loadStaticData,
+} from '@/catalog/data/curriculumPlannerApi'
 
 beforeEach(() => publicResources.clear())
 
@@ -218,5 +223,34 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
         ([input]) => new URL(input).pathname !== '/data-revisions',
       ),
     ).toHaveLength(6)
+  })
+})
+
+describe('curriculum acquisition failures', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('propagates cancellation without converting it to a planner failure', async () => {
+    const error = new DOMException('Navigation changed', 'AbortError')
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(error)
+    await expect(loadStaticData(undefined, undefined, false)).rejects.toBe(
+      error,
+    )
+  })
+
+  it('preserves Query Core cancellation during invalidation', async () => {
+    const error = new CancelledError()
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(error)
+    await expect(loadStaticData(undefined, undefined, false)).rejects.toBe(
+      error,
+    )
+  })
+
+  it('preserves the acquisition failure for the public page loader', async () => {
+    const cause = new Error('Persistence conflict')
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(cause)
+    await expect(loadStaticData(undefined, undefined, false)).resolves.toEqual({
+      ok: false,
+      error: { code: 'unavailable', retryable: true, cause },
+    })
   })
 })

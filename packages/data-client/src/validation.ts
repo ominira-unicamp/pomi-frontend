@@ -62,6 +62,110 @@ function program(value: unknown) {
   )
 }
 
+function finiteNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function nullableNumber(value: unknown) {
+  return value == null || finiteNumber(value)
+}
+
+function nullableString(value: unknown) {
+  return value == null || typeof value === 'string'
+}
+
+function nullableChoice(value: unknown, choices: ReadonlyArray<string>) {
+  return value == null || (typeof value === 'string' && choices.includes(value))
+}
+
+function remoteRequirement(value: unknown): boolean {
+  if (!record(value) || !finiteNumber(value.id)) return false
+  if (value.type === 'any') return true
+  if (value.type === 'prefix')
+    return record(value.prefix) && typeof value.prefix.value === 'string'
+  return (
+    value.type === 'specific' &&
+    record(value.specific) &&
+    finiteNumber(value.specific.courseId) &&
+    typeof value.specific.courseCode === 'string' &&
+    typeof value.specific.courseName === 'string' &&
+    (value.specific.catalogCourseId === null ||
+      finiteNumber(value.specific.catalogCourseId))
+  )
+}
+
+function remoteBlocks(value: unknown): boolean {
+  return (
+    record(value) &&
+    list(value.mandatory, remoteRequirement) &&
+    list(
+      value.electives,
+      (item) =>
+        record(item) &&
+        finiteNumber(item.credits) &&
+        list(item.courses, remoteRequirement),
+    )
+  )
+}
+
+function remoteVariant(value: unknown): boolean {
+  return (
+    record(value) &&
+    finiteNumber(value.id) &&
+    typeof value.code === 'string' &&
+    typeof value.name === 'string' &&
+    (value.curriculumSuggestionId === null ||
+      finiteNumber(value.curriculumSuggestionId)) &&
+    [
+      'integralizationCredits',
+      'integralizationSupervisedHours',
+      'integralizationExtensionHours',
+      'integralizationSemesters',
+      'integralizationMaximumSemesters',
+    ].every((field) => nullableNumber(value[field])) &&
+    nullableString(value.professionalDescription) &&
+    nullableString(value.recognitionDescription) &&
+    remoteBlocks(value.blocks) &&
+    ((value.type === 'PROGRAM' &&
+      record(value.program) &&
+      finiteNumber(value.program.programId)) ||
+      (value.type === 'SPECIALIZATION' &&
+        record(value.specialization) &&
+        finiteNumber(value.specialization.specializationId)))
+  )
+}
+
+function remoteProgram(value: unknown): boolean {
+  return (
+    record(value) &&
+    ['id', 'catalogId', 'catalogYear', 'programId', 'programCode'].every(
+      (field) => finiteNumber(value[field]),
+    ) &&
+    typeof value.title === 'string' &&
+    typeof value.programName === 'string' &&
+    nullableChoice(value.shift, ['DAYTIME', 'NIGHT']) &&
+    nullableChoice(value.creditLimitType, ['FIXED', 'CR_FORMULA', 'NONE']) &&
+    [
+      'creditLimitFixedCredits',
+      'creditLimitBeforeThresholdCredits',
+      'creditLimitThresholdCredits',
+      'creditLimitCrBase',
+      'creditLimitCrMultiplier',
+    ].every((field) => nullableNumber(value[field])) &&
+    nullableString(value.professionalPracticeDescription) &&
+    remoteBlocks(value.base) &&
+    list(value.variants, remoteVariant) &&
+    list(
+      value.languages,
+      (item) =>
+        record(item) &&
+        finiteNumber(item.languageId) &&
+        typeof item.name === 'string' &&
+        remoteBlocks(item.blocks),
+    )
+  )
+}
+
 export function isCompatiblePublicStaticData(
   key: string,
   value: unknown,
@@ -114,22 +218,8 @@ export function isCompatiblePublicStaticData(
           (item) =>
             entity(item) && record(item) && typeof item.code === 'string',
         )
-      if (name === 'catalog-program')
-        return (
-          entity(value) &&
-          record(value) &&
-          record(value.base) &&
-          Array.isArray(value.variants)
-        )
-      if (name === 'catalog-programs')
-        return list(
-          value,
-          (item) =>
-            entity(item) &&
-            record(item) &&
-            record(item.base) &&
-            Array.isArray(item.variants),
-        )
+      if (name === 'catalog-program') return remoteProgram(value)
+      if (name === 'catalog-programs') return list(value, remoteProgram)
       if (name === 'catalog-courses')
         return list(
           value,

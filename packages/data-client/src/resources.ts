@@ -1,7 +1,18 @@
-import { hashKey } from '@tanstack/query-core'
+import { hashKey, isCancelledError } from '@tanstack/query-core'
+import { PersistenceConflictError } from './persistence'
 import type { createPublicDataRevisions } from './revisions'
 import type { QueryClient, QueryKey } from '@tanstack/query-core'
 import type { PublicStaticDataCache } from './persistence'
+
+export function isPublicLoadCancellation(error: unknown) {
+  return (
+    isCancelledError(error) ||
+    (typeof error === 'object' &&
+      error !== null &&
+      'name' in error &&
+      error.name === 'AbortError')
+  )
+}
 
 export const publicDataLifetime = {
   stable: 24 * 60 * 60_000,
@@ -220,12 +231,6 @@ export function createPublicResourceCache(
       void load(resource, { signal: options.signal }).catch(() => undefined)
       return cached
     }
-    if (options.force && !resource.revision)
-      await client.invalidateQueries({
-        queryKey,
-        exact: true,
-        refetchType: 'none',
-      })
     const running = client.getQueryCache().find({ queryKey, exact: true })
     if (
       options.force &&
@@ -257,7 +262,7 @@ export function createPublicResourceCache(
     consumers.set(id, (consumers.get(id) ?? 0) + 1)
     const request = client.fetchQuery({
       queryKey,
-      staleTime: resource.revision ? 0 : resource.lifetime,
+      staleTime: options.force || resource.revision ? 0 : resource.lifetime,
       gcTime: publicDataLifetime.stable,
       structuralSharing: false,
       queryFn: async ({ signal }) => {
@@ -275,7 +280,10 @@ export function createPublicResourceCache(
               'Resposta incompatível com a representação solicitada.',
             )
         }
-        const acquire = async () => {
+        const acquireOnce = async (
+          reconciling = false,
+          conflictingRevision?: string,
+        ) => {
           if (!resource.revision) {
             const value = await resource.load(signal)
             assertActive()
@@ -287,7 +295,7 @@ export function createPublicResourceCache(
             acquiredTimes.set(query, acquiredAt)
             return { value, acquired: true }
           }
-          let revision = await resource.revision(false)
+          let revision = await resource.revision(reconciling)
           assertActive()
           const cachedRevision = confirmedData.get(query)
           if (
@@ -302,10 +310,20 @@ export function createPublicResourceCache(
             })
             return { value: cachedRevision.value as T, acquired: false }
           }
-          const existing = await resourceStorage.readRecord(id)
+          let existing = await resourceStorage.readRecord(id)
+          assertActive()
           if (
-            !options.force &&
-            !query.state.isInvalidated &&
+            existing &&
+            resource.validate &&
+            !resource.validate(existing.value)
+          ) {
+            await resourceStorage.remove(id)
+            assertActive()
+            existing = undefined
+          }
+          if (
+            (!options.force || reconciling) &&
+            (!query.state.isInvalidated || reconciling) &&
             (sourceEpochs.get(query) === undefined ||
               sourceEpochs.get(query) === family) &&
             existing?.revision === revision
@@ -340,7 +358,7 @@ export function createPublicResourceCache(
                 revision,
                 acquiredAt,
                 validatedAt: Date.now(),
-                expectedRevision: existing?.revision,
+                expectedRevision: existing?.revision ?? conflictingRevision,
               })
               assertActive()
               sourceEpochs.set(query, family)
@@ -358,6 +376,15 @@ export function createPublicResourceCache(
           throw new Error(
             'Os dados mudaram durante o carregamento. Tente novamente.',
           )
+        }
+        const acquire = async () => {
+          try {
+            return await acquireOnce()
+          } catch (error) {
+            if (!(error instanceof PersistenceConflictError)) throw error
+            assertActive()
+            return acquireOnce(true, error.currentRevision)
+          }
         }
         const locks =
           typeof navigator === 'undefined'

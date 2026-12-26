@@ -1,5 +1,18 @@
 import { freezeCurriculumStaticData } from '@pomi/planner-domain/curriculum'
-import type { CatalogId, CatalogProgramId, CatalogProgramVariantId, CourseId, CourseRequirement, CourseSelector, CurriculumBlocks, CurriculumPlannerStaticData, ElectiveCreditsRequirement, LanguageId, PlannerResult, ProgramId, RequirementSource } from '@pomi/planner-domain/curriculum'
+import type {
+  CatalogId,
+  CatalogProgramId,
+  CatalogProgramVariantId,
+  CourseId,
+  CourseRequirement,
+  CourseSelector,
+  CurriculumBlocks,
+  CurriculumPlannerStaticData,
+  ElectiveCreditsRequirement,
+  LanguageId,
+  ProgramId,
+  RequirementSource,
+} from '@pomi/planner-domain/curriculum'
 import type { CurriculumPlannerStaticDataSource } from '@/integrations/planning/contracts'
 import type {
   CourseBlockSet as BlockSet,
@@ -11,6 +24,7 @@ import type {
   listCatalogProgramsInput,
 } from '@ominira/pomi-sdk/generated/data'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import { isPublicLoadCancellation } from '@/lib/publicResourceCache'
 import { ApiError } from '@/api/errors'
 import {
   loadPublicCourses,
@@ -76,14 +90,24 @@ type ApiCourse = Pick<Course, 'id' | 'code' | 'name' | 'credits'> & {
   prefix?: Course['prefix']
 }
 
-const ok = <T>(value: T): PlannerResult<T> => ({ ok: true, value })
-const unavailable = <T = never>(): PlannerResult<T> => ({
+type StaticDataResult<T> =
+  | { ok: true; value: T }
+  | {
+      ok: false
+      error: (
+        | { code: 'unavailable'; retryable: true }
+        | { code: 'unexpected'; retryable: false }
+      ) & { cause: unknown }
+    }
+
+const ok = <T>(value: T): StaticDataResult<T> => ({ ok: true, value })
+const unavailable = <T = never>(cause: unknown): StaticDataResult<T> => ({
   ok: false,
-  error: { code: 'unavailable', retryable: true },
+  error: { code: 'unavailable', retryable: true, cause },
 })
-const unexpected = <T = never>(): PlannerResult<T> => ({
+const unexpected = <T = never>(cause: unknown): StaticDataResult<T> => ({
   ok: false,
-  error: { code: 'unexpected', retryable: false },
+  error: { code: 'unexpected', retryable: false, cause },
 })
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -340,7 +364,7 @@ export async function loadStaticData(
   filter?: listCatalogProgramsInput['filter'],
   includeCourses = true,
   programId?: number,
-): Promise<PlannerResult<CurriculumPlannerStaticData>> {
+): Promise<StaticDataResult<CurriculumPlannerStaticData>> {
   try {
     const [rawPrograms, coursesPage] = await Promise.all([
       programId
@@ -441,8 +465,10 @@ export async function loadStaticData(
     coursesCache.set(coursesPage, value)
     return ok(value)
   } catch (error) {
-    if (error instanceof ApiError && error.status < 500) return unexpected()
-    if (error instanceof TypeError) return unexpected()
-    return unavailable()
+    if (isPublicLoadCancellation(error)) throw error
+    if (error instanceof ApiError && error.status < 500)
+      return unexpected(error)
+    if (error instanceof TypeError) return unexpected(error)
+    return unavailable(error)
   }
 }

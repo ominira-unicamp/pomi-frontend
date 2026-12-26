@@ -62,7 +62,7 @@ it('does not grant validity on network errors or missing scopes', async () => {
     'não estão disponíveis',
   )
 })
-it('rejects verification completed after the session changes', async () => {
+it('revalidates in the current session when a pending verification outlives navigation', async () => {
   let resolve!: (value: ReturnType<typeof response>) => void
   get.mockImplementationOnce(
     () =>
@@ -72,9 +72,14 @@ it('rejects verification completed after the session changes', async () => {
   )
   const pending = readPublicDataRevision('class-schedules', 42)
   beginPublicDataSession()
-  resolve(response())
-  await expect(pending).rejects.toThrow('interrompida')
+  const old = response()
+  old.resources[0].scopes[0].revision = 'old'
+  resolve(old)
   expect(isPublicDataSessionValidated('class-schedules', 42)).toBe(false)
+  const token = await pending
+  expect(token).toContain('"revision":"1"')
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(isPublicDataSessionValidated('class-schedules', 42)).toBe(true)
 })
 
 it('requires validation of courses, classes and schedules for the same period', async () => {
@@ -199,4 +204,32 @@ it('rejects the older offers representation instead of confirming its scope', as
     'não estão disponíveis',
   )
   expect(isPublicDataSessionValidated('class-schedules', 42)).toBe(false)
+})
+
+it('converges after successive navigations and joins the current session check', async () => {
+  let finishOld!: (value: ReturnType<typeof response>) => void
+  let finishCurrent!: (value: ReturnType<typeof response>) => void
+  get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishOld = resolve
+      }),
+  )
+  const preload = readPublicDataRevision('class-schedules', 42)
+  beginPublicDataSession()
+  beginPublicDataSession()
+  get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishCurrent = resolve
+      }),
+  )
+  const navigation = readPublicDataRevision('class-schedules', 42)
+  finishOld(response('obsolete'))
+  await Promise.resolve()
+  finishCurrent(response('current'))
+  const values = await Promise.all([preload, navigation])
+  expect(values[0]).toBe(values[1])
+  expect(values[0]).toContain('current')
+  expect(get).toHaveBeenCalledTimes(2)
 })

@@ -1,4 +1,5 @@
 import { isCompatiblePublicStaticData } from '../validation'
+import { PersistenceConflictError } from '../persistence'
 
 import type { CacheRecord, PublicStaticDataCache } from '../persistence'
 
@@ -23,6 +24,9 @@ function transactionDone(transaction: IDBTransaction) {
 
 export function createPublicStaticDataCache(): PublicStaticDataCache {
   const memory = new Map<string, CacheRecord>()
+  const excludedKeys = new Set<string>()
+  const fallbackRevisions = new Map<string, string | undefined>()
+  const retainedFamilies = new Map<string, number>()
   const removedKeys = new Map<string, number>()
   const removedResources = new Map<string, number>()
   function resourceOf(key: string) {
@@ -63,39 +67,53 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
     return database
   }
 
+  function isRetained(key: string) {
+    const family = removedResources.get(resourceOf(key)) ?? 0
+    return (
+      !excludedKeys.has(key) &&
+      (family === 0 || retainedFamilies.get(key) === family)
+    )
+  }
+
+  function isValid(record: CacheRecord) {
+    return (
+      record.schemaVersion === schemaVersion &&
+      Number.isFinite(record.savedAt) &&
+      record.savedAt <= Date.now() &&
+      isCompatiblePublicStaticData(record.key, record.value)
+    )
+  }
+
   async function readRecord(key: string): Promise<CacheRecord | undefined> {
-    const db = await openDatabase()
-    try {
-      const record =
-        (db
+    if (!isRetained(key)) return undefined
+    const epoch = removedKeys.get(key)
+    const family = removedResources.get(resourceOf(key))
+    let record = memory.get(key)
+    if (!record) {
+      const db = await openDatabase()
+      try {
+        record = db
           ? await requestResult<CacheRecord | undefined>(
               db
                 .transaction(storeName, 'readonly')
                 .objectStore(storeName)
                 .get(key),
             )
-          : undefined) ?? memory.get(key)
-      if (
-        !record ||
-        record.schemaVersion !== schemaVersion ||
-        !Number.isFinite(record.savedAt) ||
-        record.savedAt > Date.now() ||
-        !isCompatiblePublicStaticData(key, record.value)
-      ) {
-        if (record) await remove(key)
-        return undefined
-      }
-      return record
-    } catch {
-      const cached = memory.get(key)
-      return cached &&
-        cached.schemaVersion === schemaVersion &&
-        Number.isFinite(cached.savedAt) &&
-        cached.savedAt <= Date.now() &&
-        isCompatiblePublicStaticData(key, cached.value)
-        ? cached
-        : undefined
+          : undefined
+      } catch {}
+      record = memory.get(key) ?? record
     }
+    if (
+      !isRetained(key) ||
+      epoch !== removedKeys.get(key) ||
+      family !== removedResources.get(resourceOf(key))
+    )
+      return undefined
+    if (record && (record.key !== key || !isValid(record))) {
+      await remove(key)
+      return undefined
+    }
+    return record
   }
 
   async function read<T>(key: string): Promise<T | undefined> {
@@ -133,18 +151,24 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
     }
     const db = await openDatabase()
     assertRetained()
+    let observedRevision: string | undefined
     const stored = await (async () => {
       if (!db) return { conflict: false, persisted: false }
       try {
         const transaction = db.transaction(storeName, 'readwrite')
         const completed = transactionDone(transaction)
+        void completed.catch(() => undefined)
         const store = transaction.objectStore(storeName)
         const current = await requestResult<CacheRecord | undefined>(
           store.get(key),
         )
         assertRetained()
+        observedRevision = current?.revision
         const changedElsewhere = Boolean(
           metadata &&
+          !(
+            memory.has(key) && current?.revision === fallbackRevisions.get(key)
+          ) &&
           current?.revision !== metadata.expectedRevision &&
           current?.revision !== metadata.revision,
         )
@@ -156,16 +180,31 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
       }
     })()
     assertRetained()
-    if (stored.conflict)
-      throw new Error('O cache foi atualizado em outra aba. Tente novamente.')
-    if (stored.persisted) memory.delete(key)
-    else {
+    if (stored.conflict) {
+      memory.delete(key)
+      fallbackRevisions.delete(key)
+      throw new PersistenceConflictError(observedRevision)
+    }
+    excludedKeys.delete(key)
+    retainedFamilies.set(key, resourceEpoch ?? 0)
+    if (stored.persisted) {
+      memory.delete(key)
+      fallbackRevisions.delete(key)
+    } else {
+      fallbackRevisions.set(key, observedRevision)
       memory.set(key, record)
-      if (memory.size > 32) memory.delete(memory.keys().next().value!)
+      if (memory.size > 32) {
+        const evicted = memory.keys().next().value!
+        memory.delete(evicted)
+        fallbackRevisions.delete(evicted)
+        excludedKeys.add(evicted)
+      }
     }
   }
 
   async function remove(key: string) {
+    excludedKeys.add(key)
+    fallbackRevisions.delete(key)
     removedKeys.set(key, (removedKeys.get(key) ?? 0) + 1)
     memory.delete(key)
     const db = await openDatabase()
@@ -193,7 +232,11 @@ export function createPublicStaticDataCache(): PublicStaticDataCache {
           }
         })
       : [...memory.values()]
-    return records.filter((record) => record.key.startsWith(prefix))
+    const combined = new Map(records.map((record) => [record.key, record]))
+    for (const [key, record] of memory) combined.set(key, record)
+    return [...combined.values()].filter(
+      (record) => record.key.startsWith(prefix) && isRetained(record.key),
+    )
   }
 
   async function prune(prefix: string, limit: number) {

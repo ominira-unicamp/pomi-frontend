@@ -71,7 +71,9 @@ export function createPublicDataRevisions(
             : { catalogIds: [scopeId] }),
       }
       const result = await read(input, signal)
-      if (Number(result.schemaVersion) !== 2 || generation !== session)
+      if (generation !== session)
+        return readPublicDataRevision(resource, scopeId, force)
+      if (Number(result.schemaVersion) !== 2)
         throw new Error(
           'A verificação dos dados foi interrompida. Tente novamente.',
         )

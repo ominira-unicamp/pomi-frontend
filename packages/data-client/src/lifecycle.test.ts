@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/query-core'
 import { expect, it, vi } from 'vitest'
 import { createPublicResourceCache } from './resources'
+import { PersistenceConflictError } from './persistence'
 import { createPublicStaticDataCache } from './adapters/indexedDb'
 
 function setup() {
@@ -175,4 +176,143 @@ it('prioritizes forced acquisition over a simultaneous stale-while-revalidate pr
     await cache.load(resource, { force: true, staleWhileRevalidate: true }),
   ).toEqual(['new'])
   expect(resource.load).toHaveBeenCalledTimes(2)
+})
+
+it('finishes the ordinary TTL acquisition before sharing a forced refresh', async () => {
+  const { cache } = setup()
+  let finish!: (value: Array<string>) => void
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    lifetime: 1000,
+    load: vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Array<string>>((resolve) => {
+            finish = resolve
+          }),
+      )
+      .mockResolvedValue(['new']),
+  }
+  const normal = cache.load(resource)
+  await vi.waitFor(() => expect(resource.load).toHaveBeenCalledOnce())
+  const forced = cache.load(resource, { force: true })
+  const otherForced = cache.load(resource, { force: true })
+  finish(['old'])
+  await expect(normal).resolves.toEqual(['old'])
+  await expect(forced).resolves.toEqual(['new'])
+  await expect(otherForced).resolves.toEqual(['new'])
+  expect(resource.load).toHaveBeenCalledTimes(2)
+})
+
+it('reconciles a conflicting disk revision against a fresh manifest without downloading again', async () => {
+  const { cache, storage } = setup()
+  const revision = vi.fn().mockResolvedValue('two')
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    revision,
+    load: vi.fn().mockResolvedValue(['downloaded']),
+  }
+  const write = storage.write.bind(storage)
+  vi.spyOn(storage, 'write').mockImplementationOnce(async (key) => {
+    await write(key, ['winner'], {
+      revision: 'three',
+      acquiredAt: 1,
+      validatedAt: 1,
+    })
+    revision.mockResolvedValue('three')
+    throw new PersistenceConflictError()
+  })
+  await expect(cache.load(resource)).resolves.toEqual(['winner'])
+  expect(revision).toHaveBeenLastCalledWith(true)
+  expect(resource.load).toHaveBeenCalledOnce()
+})
+
+it('retries a persistence conflict only once', async () => {
+  const { cache, storage } = setup()
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    revision: vi.fn().mockResolvedValue('one'),
+    load: vi.fn().mockResolvedValue(['downloaded']),
+  }
+  vi.spyOn(storage, 'write').mockRejectedValue(new PersistenceConflictError())
+  await expect(cache.load(resource)).rejects.toBeInstanceOf(
+    PersistenceConflictError,
+  )
+  expect(storage.write).toHaveBeenCalledTimes(2)
+  expect(resource.load).toHaveBeenCalledTimes(2)
+})
+
+it('validates a disk record read after restoration before accepting its revision', async () => {
+  const { cache, storage } = setup()
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    revision: vi.fn().mockResolvedValue('one'),
+    validate: (value: unknown) => Array.isArray(value),
+    load: vi.fn().mockResolvedValue(['valid']),
+  }
+  vi.spyOn(storage, 'readRecord')
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({
+      key: JSON.stringify(cache.key(resource)),
+      schemaVersion: 2,
+      savedAt: 1,
+      value: 'invalid',
+      revision: 'one',
+    })
+  const remove = vi.spyOn(storage, 'remove')
+  await expect(cache.load(resource)).resolves.toEqual(['valid'])
+  expect(remove).toHaveBeenCalledOnce()
+  expect(resource.load).toHaveBeenCalledOnce()
+})
+
+it('can cancel a forced waiter without aborting the original TTL acquisition', async () => {
+  const { cache } = setup()
+  let finish!: (value: Array<string>) => void
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    lifetime: 1000,
+    load: vi.fn(
+      () =>
+        new Promise<Array<string>>((resolve) => {
+          finish = resolve
+        }),
+    ),
+  }
+  const normal = cache.load(resource)
+  await vi.waitFor(() => expect(resource.load).toHaveBeenCalledOnce())
+  const controller = new AbortController()
+  const forced = cache.load(resource, {
+    force: true,
+    signal: controller.signal,
+  })
+  controller.abort()
+  await expect(forced).rejects.toMatchObject({ name: 'AbortError' })
+  finish(['valid'])
+  await expect(normal).resolves.toEqual(['valid'])
+  expect(resource.load).toHaveBeenCalledOnce()
+})
+
+it('uses the observed conflict revision to replace a discarded disk record safely', async () => {
+  const { cache, storage } = setup()
+  const resource = {
+    origin: 'origin',
+    name: 'fixture',
+    revision: vi.fn().mockResolvedValue('current'),
+    load: vi.fn().mockResolvedValue(['current']),
+  }
+  const write = vi
+    .spyOn(storage, 'write')
+    .mockRejectedValueOnce(new PersistenceConflictError('discarded'))
+    .mockResolvedValueOnce(undefined)
+  await expect(cache.load(resource)).resolves.toEqual(['current'])
+  expect(write.mock.calls[1][2]).toMatchObject({
+    revision: 'current',
+    expectedRevision: 'discarded',
+  })
 })

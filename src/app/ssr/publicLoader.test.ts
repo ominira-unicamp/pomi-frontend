@@ -66,3 +66,27 @@ it('aborts its own public load without interrupting unrelated public or private 
   await publicRequest
   client.clear()
 })
+
+it('preserves navigation cancellation instead of wrapping it as unavailable', async () => {
+  const client = new QueryClient()
+  const controller = new AbortController()
+  const load = loadPublicPage(
+    client,
+    controller.signal,
+    () => new Promise<never>(() => {}),
+  )
+  controller.abort()
+  await expect(load).rejects.toMatchObject({ name: 'AbortError' })
+  client.clear()
+})
+
+it('retains the original acquisition error as its cause', async () => {
+  const cause = new Error('Cache conflict')
+  const client = new QueryClient()
+  await expect(
+    loadPublicPage(client, new AbortController().signal, () =>
+      Promise.reject(cause),
+    ),
+  ).rejects.toMatchObject({ cause })
+  client.clear()
+})

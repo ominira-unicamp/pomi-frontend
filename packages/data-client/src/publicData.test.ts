@@ -201,3 +201,62 @@ describe('public data acquisition and coverage', () => {
     expect(right.fetch).toHaveBeenCalledOnce()
   })
 })
+
+it('replaces an invalid persisted curriculum even when its revision is unchanged', async () => {
+  const storage = createPublicStaticDataCache()
+  const { data, fetch } = setup(storage)
+  const key = JSON.stringify([
+    'public',
+    'resource-v2',
+    'https://data.example',
+    'catalog-programs',
+    {},
+  ])
+  await storage.write(key, [{ id: 1, base: {}, variants: [] }], {
+    revision: 'one',
+    acquiredAt: 1,
+    validatedAt: 1,
+  })
+  const valid = {
+    id: 1,
+    title: 'Programa',
+    catalogId: 2,
+    catalogYear: 2026,
+    programId: 3,
+    programCode: 10,
+    programName: 'Programa',
+    base: { mandatory: [], electives: [] },
+    variants: [],
+    languages: [],
+  }
+  fetch.mockResolvedValueOnce(
+    Response.json({ data: [valid], links: { next: null } }),
+  )
+  await expect(data.loadPublicPrograms()).resolves.toEqual([valid])
+  expect(fetch).toHaveBeenCalledOnce()
+  expect((await storage.readRecord(key))?.value).toEqual([valid])
+})
+
+it('does not persist an incompatible remote curriculum or retry it indefinitely', async () => {
+  const storage = createPublicStaticDataCache()
+  const { data, fetch, client } = setup(storage)
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      data: [{ id: 1, base: {}, variants: [] }],
+      links: { next: null },
+    }),
+  )
+  await expect(data.loadPublicPrograms()).rejects.toThrow(
+    'Resposta incompatível',
+  )
+  expect(fetch).toHaveBeenCalledOnce()
+  const key = [
+    'public',
+    'resource-v2',
+    'https://data.example',
+    'catalog-programs',
+    {},
+  ]
+  expect(await storage.readRecord(JSON.stringify(key))).toBeUndefined()
+  expect(client.getQueryData(key)).toBeUndefined()
+})

@@ -1,3 +1,10 @@
+export class PersistenceConflictError extends Error {
+  constructor(readonly currentRevision?: string) {
+    super('O cache foi atualizado em outra aba. Tente novamente.')
+    this.name = 'PersistenceConflictError'
+  }
+}
+
 export type CacheRecord = Readonly<{
   key: string
   schemaVersion: number

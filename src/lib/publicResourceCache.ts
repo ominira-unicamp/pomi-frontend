@@ -3,7 +3,10 @@ import { createPublicResourceCache as createCache } from '@pomi/data-client/reso
 import type { PublicStaticDataCache } from '@/lib/publicStaticDataCache'
 import { publicStaticDataCache } from '@/lib/publicStaticDataCache'
 
-export { publicDataLifetime } from '@pomi/data-client/resources'
+export {
+  publicDataLifetime,
+  isPublicLoadCancellation,
+} from '@pomi/data-client/resources'
 export type {
   PublicLoadOptions,
   PublicResourceContext,
