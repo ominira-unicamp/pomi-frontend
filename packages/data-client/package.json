@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@tanstack/query-core": "^5.108.7",
-    "@ominira/pomi-sdk": "^1.0.0-rc.14"
+    "@ominira/pomi-sdk": "^1.1.0-rc.1"
   },
   "peerDependencies": {
     "react": "^19.2.0",
