@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { ImageCropPicker } from './ImageCropPicker'
 import type { MediaPreset, MediaTarget } from '@/media/mediaApi'
 import { MediaImage } from '@/media/MediaImage'
 import { removeMedia, uploadMedia } from '@/media/mediaApi'
@@ -8,9 +9,6 @@ import { invalidateIdentityImages } from '@/integrations/tanstack-query/invalida
 import { isApiError } from '@/api/errors'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
-
-const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const maxFileBytes = 5 * 1024 * 1024
 
 function mediaErrorMessage(error: unknown) {
   if (isApiError(error)) {
@@ -55,8 +53,8 @@ export function MediaEditor({
     void invalidateIdentityImages(queryClient)
     onChanged()
   }
-  const inputId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [selectionVersion, setSelectionVersion] = useState(0)
+  const [editing, setEditing] = useState(false)
   const uploadController = useRef<AbortController | null>(null)
   const [file, setFile] = useState<File>()
   const [preview, setPreview] = useState<string>()
@@ -96,6 +94,7 @@ export function MediaEditor({
     },
     onSuccess: () => {
       setFile(undefined)
+      setSelectionVersion((value) => value + 1)
       setFeedback(profile ? 'Foto atualizada.' : 'Imagem atualizada.')
       changed()
     },
@@ -112,8 +111,8 @@ export function MediaEditor({
   })
   const busy = upload.isPending || remove.isPending
   useEffect(() => {
-    onPendingChange?.(Boolean(file) || busy)
-  }, [file, busy, onPendingChange])
+    onPendingChange?.(Boolean(file) || busy || editing)
+  }, [file, busy, editing, onPendingChange])
   useEffect(() => {
     onBusyChange?.(busy)
   }, [busy, onBusyChange])
@@ -149,50 +148,21 @@ export function MediaEditor({
         )}
         <div className="min-w-0 space-y-2">
           {profile && <h3 className="text-sm font-extrabold">{label}</h3>}
-          <label
-            htmlFor={inputId}
-            className={profile ? 'sr-only' : 'block text-sm font-bold'}
-          >
-            Escolher imagem
-          </label>
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
+          <ImageCropPicker
+            key={`${auth.sessionSubject}:${mediaId}:${selectionVersion}`}
+            compact={profile}
+            resetKey={auth.sessionSubject ?? undefined}
             disabled={busy}
-            className={profile ? 'sr-only' : 'block w-full max-w-72 text-sm'}
-            tabIndex={profile ? -1 : undefined}
-            onChange={(event) => {
-              const selected = event.target.files?.[0]
+            onEditingChange={setEditing}
+            onChange={(selected) => {
+              setFile(selected)
               setError(undefined)
               setFeedback('')
               upload.reset()
               remove.reset()
-              if (!selected) return
-              if (!allowedTypes.has(selected.type)) {
-                setFile(undefined)
-                setError('Escolha uma imagem JPEG, PNG ou WebP.')
-              } else if (selected.size > maxFileBytes) {
-                setFile(undefined)
-                setError('A imagem deve ter no máximo 5 MiB.')
-              } else {
-                setFile(selected)
-              }
-              if (inputRef.current) inputRef.current.value = ''
             }}
           />
           <div className="flex flex-wrap gap-2">
-            {profile && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => inputRef.current?.click()}
-              >
-                Alterar foto
-              </Button>
-            )}
             {(!profile || file) && (
               <Button
                 size="sm"
@@ -213,6 +183,7 @@ export function MediaEditor({
                 disabled={busy}
                 onClick={() => {
                   setFile(undefined)
+                  setSelectionVersion((value) => value + 1)
                   upload.reset()
                   setError(undefined)
                 }}
@@ -243,8 +214,8 @@ export function MediaEditor({
       </div>
       {profile && (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          JPEG, PNG ou WebP, até 5 MiB. Corte central quadrado. A foto é salva
-          ao enviar, separadamente de{' '}
+          JPEG, PNG ou WebP, até 5 MiB. Recorte e zoom antes de enviar. A foto é
+          salva ao enviar, separadamente de{' '}
           {target.kind === 'groupAvatar' ? 'nome e descrição' : 'nome e bio'}.
         </p>
       )}

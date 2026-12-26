@@ -27,7 +27,7 @@ vi.mock('@/catalog/data/courseCatalogApi', () => ({
 }))
 
 describe('CourseSearchPage filters', () => {
-  it('opens from both the filters button and the add-filter action on desktop', () => {
+  it('opens and reopens the filters surface on desktop', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       matches: true,
       addEventListener: vi.fn(),
@@ -46,7 +46,7 @@ describe('CourseSearchPage filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
     expect(screen.getByPlaceholderText('Buscar filtro...')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Fechar$/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Mais filtros' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
     expect(screen.getByPlaceholderText('Buscar filtro...')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Unidade/ }))
     expect(

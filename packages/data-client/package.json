@@ -1,0 +1,37 @@
+{
+  "name": "@pomi/data-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./resources": "./src/resources.ts",
+    "./revisions": "./src/revisions.ts",
+    "./persistence": "./src/persistence.ts",
+    "./react": "./src/react.ts",
+    "./adapters/indexed-db": "./src/adapters/indexedDb.ts",
+    "./courses": "./src/courses.ts",
+    "./private": "./src/private.ts",
+    "./student": "./src/student.ts",
+    "./offerings": "./src/offerings.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tanstack/query-core": "^5.108.7",
+    "@ominira/pomi-sdk": "^1.0.0-rc.14"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "@tanstack/react-query": "^5.108.7"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    }
+  }
+}

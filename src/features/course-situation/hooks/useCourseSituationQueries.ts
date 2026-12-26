@@ -1,3 +1,4 @@
+import { usePrivateIdentity } from '@pomi/data-client/react'
 import { useQuery } from '@tanstack/react-query'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { createCurriculumCatalogDataSource } from '@/catalog/data/curriculumCatalogApi'
@@ -25,13 +26,17 @@ export function useCourseSituationQueries({
   studyPeriodId: string
 }) {
   const auth = useOptionalAuth()
+  const identity = usePrivateIdentity(auth.sessionSubject)
   const sessionSubject = auth.sessionSubject ?? 'unknown-session'
   const { userId, studentId, userQuery, profileQuery } =
     useStudentAcademicProfile()
   const attemptsQuery = useQuery({
     queryKey: privateQueryKeys.courseAttempts(sessionSubject, userId),
-    queryFn: () => listStudentCourseAttempts(userId!, auth.getAccessToken),
-    enabled: Boolean(userId),
+    queryFn: () =>
+      identity.withToken(auth.getAccessToken, (token) =>
+        listStudentCourseAttempts(userId!, token),
+      ),
+    enabled: Boolean(userId && auth.sessionSubject),
   })
   const periodsQuery = useQuery({
     queryKey: publicQueryKeys.studyPeriods(),
@@ -72,6 +77,7 @@ export function useCourseSituationQueries({
     (period) => String(period.id) === studyPeriodId,
   )
   const evaluationModeQuery = useQuery({
+    meta: { publicResources: ['catalog-courses', 'catalog-course-evaluation'] },
     queryKey: privateQueryKeys.courseSituationEvaluation(
       sessionSubject,
       userId,
@@ -89,6 +95,7 @@ export function useCourseSituationQueries({
 
   return {
     auth,
+    identity,
     sessionSubject,
     userId,
     studentId,

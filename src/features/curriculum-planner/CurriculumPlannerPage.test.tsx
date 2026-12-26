@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createInMemoryCurriculumPlanner } from '@pomi/planner-domain/curriculum'
+import { createInMemoryCurriculumPlanner } from './application/inMemoryCurriculumPlanner'
 import type {
   CatalogProgramId,
   CourseId,
@@ -169,7 +169,7 @@ describe('CurriculumPlannerPage', () => {
     expect(
       screen.queryByRole('heading', { name: 'Impacto na integralização' }),
     ).toBeNull()
-    expect(screen.getByText(/CP projetado:/)).toBeTruthy()
+    expect(screen.getByText(/CP:/)).toBeTruthy()
     for (const course of ['CE738', 'CE739']) {
       fireEvent.click(
         screen.getByRole('button', {

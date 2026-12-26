@@ -12,6 +12,7 @@ import type {
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
 import { pomiSdk } from '@/api/client'
 import {
+  getPublicData,
   loadPublicClasses,
   loadPublicCourses,
   loadPublicMeetings,
@@ -39,20 +40,22 @@ export async function loadSemesterPlannerStaticData(
   ])
   let mappedClasses = semesterClasses.get(classes)
   if (!mappedClasses) {
-    mappedClasses = classes.map((item): SemesterClass => ({
-      id: item.id,
-      isActive: item.isActive,
-      code: item.code,
-      courseId: item.courseId,
-      courseCode: item.courseCode,
-      professors: item.professors,
-      reservationPrograms: item.reservationPrograms,
-    }))
+    mappedClasses = classes.map(
+      (item): SemesterClass => ({
+        id: item.id,
+        isActive: item.isActive,
+        code: item.code,
+        courseId: item.courseId,
+        courseCode: item.courseCode,
+        professors: item.professors,
+        reservationPrograms: item.reservationPrograms,
+      }),
+    )
     semesterClasses.set(classes, mappedClasses)
   }
-  const cached = await readCachedSemesterPlannerData(studyPeriodId)
   return {
-    offersUpdatedAt: cached?.updatedAt ?? Date.now(),
+    offersUpdatedAt:
+      getPublicData().getOffersAcquiredAt(studyPeriodId, options) ?? Date.now(),
     studyPeriods,
     courses,
     meetings,

@@ -1,9 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createCurriculumPlanningSession } from './curriculumPlanningSession'
-import type {
-  CurriculumPlanner,
-  CurriculumPlannerSnapshot,
-} from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerSnapshot } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlanner } from '@/integrations/planning/contracts'
 
 it('keeps academic state unchanged when the server rejects the operation', async () => {
   const snapshot = { revision: 'original' } as CurriculumPlannerSnapshot

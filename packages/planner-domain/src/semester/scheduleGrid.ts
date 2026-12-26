@@ -1,3 +1,5 @@
+import { scheduleMinutes } from '@pomi/academic-domain/schedule/time'
+
 export const scheduleDays = [
   ['MONDAY', 'Seg'],
   ['TUESDAY', 'Ter'],
@@ -18,10 +20,7 @@ export type GridSelection = Readonly<{
   endRow: number
 }>
 
-export function scheduleMinutes(value: string) {
-  const [hours, minute] = value.split(':').map(Number)
-  return hours * 60 + minute
-}
+export { scheduleMinutes }
 
 function clamp(value: number, max: number) {
   return Math.max(0, Math.min(max, value))

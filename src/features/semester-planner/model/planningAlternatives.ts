@@ -1,3 +1,4 @@
+import { findScheduleConflicts } from '@pomi/academic-domain/schedule/time'
 import {
   scheduleEndHour,
   scheduleMinutes,
@@ -28,17 +29,8 @@ export function planningAlternative(plan: PersistedSemesterPlanning) {
     plan.classes.some(
       (item) => !valid.some((meeting) => meeting.classId === item.id),
     ) || valid.length !== meetings.length
-  const conflicts = valid.flatMap((item, index) =>
-    valid
-      .slice(index + 1)
-      .filter(
-        (other) =>
-          item.classId !== other.classId &&
-          item.dayOfWeek === other.dayOfWeek &&
-          scheduleMinutes(item.start) < scheduleMinutes(other.end) &&
-          scheduleMinutes(other.start) < scheduleMinutes(item.end),
-      )
-      .map((other) => [item, other]),
+  const conflicts = findScheduleConflicts(valid).map(
+    ({ meeting, conflictingMeeting }) => [meeting, conflictingMeeting],
   )
   const courses = [
     ...new Map(

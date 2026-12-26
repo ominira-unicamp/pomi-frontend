@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateElectiveCreditsBalances } from '../curriculum/electiveCredits'
+import { calculateElectiveCreditsBalances } from '@pomi/academic-domain/curriculum/electiveCredits'
 import { evaluateIntegralization, projectIntegralization } from './index'
 import type { AcademicOccurrence, IntegralizationInput } from './index'
 import type {
@@ -56,8 +56,6 @@ const input = (
   extensionApplicable: true,
   extensionHoursRequired: 60,
   completeSelection: true,
-  historyAvailable: true,
-  coverageAvailable: true,
   courseDetails: [1, 2, 3].map((value) => ({
     courseId: id(value),
     evaluationMode: 'GRADE_AND_ATTENDANCE',
@@ -67,6 +65,88 @@ const input = (
   ...patch,
 })
 describe('integralization', () => {
+  it('preserves the selected approval and useful credit contribution for each elective allocation', () => {
+    const result = evaluateIntegralization(
+      input({
+        occurrences: [
+          occurrence(2, { id: 'assumed', approvalAssumption: 'hypothetical' }),
+          occurrence(2, { id: 'recorded' }),
+        ],
+      }),
+    )
+    expect(result.electives[0].contributions).toEqual([
+      {
+        courseId: id(2),
+        occurrenceId: 'recorded',
+        allocatedCredits: 4,
+        usefulCredits: 4,
+        hypothetical: false,
+      },
+    ])
+    expect(
+      result.electives[0].contributions.reduce(
+        (sum, item) => sum + item.usefulCredits,
+        0,
+      ),
+    ).toBe(result.electives[0].usefulCredits)
+  })
+  it('rejects an approval assumption attached to an enrolled occurrence', () => {
+    expect(() =>
+      evaluateIntegralization(
+        input({
+          occurrences: [
+            occurrence(1, {
+              status: 'ENROLLED',
+              approvalAssumption: 'hypothetical',
+            }),
+          ],
+        }),
+      ),
+    ).toThrow('Uma hipótese de aprovação exige um resultado de aprovação.')
+  })
+
+  it('allows a simulated failed outcome without turning it into approval', () => {
+    const result = projectIntegralization(input(), [
+      {
+        id: 'future',
+        label: 'Futuro',
+        courses: [{ courseId: id(1), status: 'FAILED_BY_GRADE', grade: 2 }],
+      },
+    ])
+    expect(result.periods[0].after.cp.value).toBe(0)
+    expect(result.periods[0].after.mandatory[0].satisfied).toBe(false)
+    expect(result.periods[0].after.cr.value).toBeCloseTo(0.2)
+  })
+  it('uses explicit hypothetical approvals through containment without declaring them confirmed', () => {
+    const base = input({
+      occurrences: [
+        occurrence(3, { id: 'scenario:3', approvalAssumption: 'hypothetical' }),
+      ],
+      coverageCourses: [
+        {
+          id: 1,
+          code: 'C1',
+          containedIn: [{ all: [{ courseId: 3, prerequisiteOnly: false }] }],
+        },
+        { id: 2, code: 'C2', containedIn: [] },
+        { id: 3, code: 'C3', containedIn: [] },
+      ],
+    })
+    const result = evaluateIntegralization(base)
+    expect(result.mandatory[0]).toMatchObject({
+      satisfied: true,
+      dependsOnHypotheses: true,
+      proof: { type: 'containment', members: [{ occurrenceId: 'scenario:3' }] },
+    })
+    const confirmed = evaluateIntegralization({
+      ...base,
+      occurrences: [...base.occurrences, occurrence(1)],
+    })
+    expect(confirmed.mandatory[0]).toMatchObject({
+      satisfied: true,
+      dependsOnHypotheses: false,
+    })
+  })
   it('includes numerical failures and extracurricular courses in CR, counting completion once', () => {
     const result = evaluateIntegralization(
       input({
@@ -253,7 +333,7 @@ describe('joint elective allocation', () => {
       blocks,
     )
     expect(result.map((item) => item.earnedCredits)).toEqual([6, 4])
-    expect(result.flatMap((item) => item.eligibleCourseIds)).toHaveLength(2)
+    expect(result.flatMap((item) => item.allocatedCourseIds)).toHaveLength(2)
   })
   it('is independent of course order and cannot split surplus across blocks', () => {
     const courses = [course(1, 4), course(2, 6)]
@@ -309,14 +389,4 @@ describe('published report arithmetic', () => {
       ).cpe.value,
     ).toBe(1)
   })
-})
-
-it('keeps unavailable history distinct from an explicitly empty history', () => {
-  const missing = evaluateIntegralization(input({ historyAvailable: false }))
-  const empty = evaluateIntegralization(input({ historyAvailable: true }))
-  expect(missing.cp.value).toBeNull()
-  expect(missing.cpex.value).toBeNull()
-  expect(missing.complete).toBe(false)
-  expect(empty.cp.value).toBe(0)
-  expect(empty.cpex.value).toBe(0)
 })

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-
-import {
-  evaluatePrerequisites,
+import { evaluatePrerequisites,
+  prepareCurriculumPrerequisiteContext,
   prerequisiteAlternativeKey,
-  specialRequirementCode,
-} from './prerequisites'
+  specialRequirementCode } from './prerequisites'
+
 import type {
   Course,
   CourseId,
@@ -86,7 +85,15 @@ const rule: CoursePrerequisiteRule = {
 
 describe('evaluatePrerequisites', () => {
   it('selects the best ordered alternative automatically', () => {
-    const result = evaluatePrerequisites({ snapshot, courses, rules: [rule] })
+    const result = evaluatePrerequisites({
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: snapshot.academicRecord.completedCourses,
+        periods: snapshot.plan.periods,
+        unallocatedCourseIds: snapshot.plan.unallocatedCourseIds,
+      }),
+      courses,
+      rules: [rule],
+    })
     const evaluation = result.courses.get('4' as CourseId)
 
     expect(evaluation?.automaticAlternativeKey).toBe(secondAlternative.key)
@@ -103,7 +110,11 @@ describe('evaluatePrerequisites', () => {
 
   it('uses a visual preference and reports same-period ordering', () => {
     const result = evaluatePrerequisites({
-      snapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: snapshot.academicRecord.completedCourses,
+        periods: snapshot.plan.periods,
+        unallocatedCourseIds: snapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [rule],
       preferredAlternatives: new Map([['4' as CourseId, firstAlternative.key]]),
@@ -145,7 +156,11 @@ describe('evaluatePrerequisites', () => {
       academicRecord: { completedCourses: [] },
     }
     const result = evaluatePrerequisites({
-      snapshot: invertedSnapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: invertedSnapshot.academicRecord.completedCourses,
+        periods: invertedSnapshot.plan.periods,
+        unallocatedCourseIds: invertedSnapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [rule],
       preferredAlternatives: new Map([['4' as CourseId, firstAlternative.key]]),
@@ -176,7 +191,11 @@ describe('evaluatePrerequisites', () => {
       academicRecord: { completedCourses: [] },
     }
     const result = evaluatePrerequisites({
-      snapshot: unallocatedSnapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: unallocatedSnapshot.academicRecord.completedCourses,
+        periods: unallocatedSnapshot.plan.periods,
+        unallocatedCourseIds: unallocatedSnapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [rule],
       preferredAlternatives: new Map([['4' as CourseId, firstAlternative.key]]),
@@ -187,7 +206,11 @@ describe('evaluatePrerequisites', () => {
 
   it('reports a prerequisite that is absent from the catalog', () => {
     const result = evaluatePrerequisites({
-      snapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: snapshot.academicRecord.completedCourses,
+        periods: snapshot.plan.periods,
+        unallocatedCourseIds: snapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [rule],
       preferredAlternatives: new Map([['4' as CourseId, firstAlternative.key]]),
@@ -214,7 +237,11 @@ describe('evaluatePrerequisites', () => {
       ],
     }
     const result = evaluatePrerequisites({
-      snapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: snapshot.academicRecord.completedCourses,
+        periods: snapshot.plan.periods,
+        unallocatedCourseIds: snapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [unresolvedRule],
     })
@@ -230,7 +257,11 @@ describe('evaluatePrerequisites', () => {
       alternatives: [secondAlternative],
     }
     const result = evaluatePrerequisites({
-      snapshot,
+      ...prepareCurriculumPrerequisiteContext({
+        completedCourses: snapshot.academicRecord.completedCourses,
+        periods: snapshot.plan.periods,
+        unallocatedCourseIds: snapshot.plan.unallocatedCourseIds,
+      }),
       courses,
       rules: [rule, ignoredRule],
       courseIds: new Set(['4' as CourseId]),

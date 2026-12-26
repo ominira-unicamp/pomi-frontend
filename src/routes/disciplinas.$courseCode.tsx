@@ -36,7 +36,7 @@ export const Route = createFileRoute('/disciplinas/$courseCode')({
     const courseCode = await loadPublicPage(
       context.queryClient,
       abortController.signal,
-      ({ signal }) => resolveCourseCode(params.courseCode, signal),
+      (options) => resolveCourseCode(params.courseCode, options.signal, options),
     )
     if (courseCode !== params.courseCode) {
       throw redirect({

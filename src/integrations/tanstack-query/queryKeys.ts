@@ -1,3 +1,5 @@
+import { studentQueryKeys } from '@pomi/data-client/private'
+
 export const publicQueryKeys = {
   all: ['public'] as const,
   curriculumCatalog: () => ['public', 'curriculum-catalog'] as const,
@@ -43,14 +45,7 @@ export const privateQueryKeys = {
     ['private', sessionSubject, 'admin', 'feedback-reports'] as const,
   currentUser: (sessionSubject: string) =>
     ['private', sessionSubject, 'user', 'current'] as const,
-  studentAcademicProfile: (sessionSubject: string, userId?: number | null) =>
-    [
-      'private',
-      sessionSubject,
-      'user',
-      userId ?? 'none',
-      'student-profile',
-    ] as const,
+  studentAcademicProfile: studentQueryKeys.profile,
   userInterests: (sessionSubject: string, userId?: number | null) =>
     [
       'private',
@@ -59,14 +54,7 @@ export const privateQueryKeys = {
       userId ?? 'none',
       'tag-interests',
     ] as const,
-  courseAttempts: (sessionSubject: string, userId?: number | null) =>
-    [
-      'private',
-      sessionSubject,
-      'user',
-      userId ?? 'none',
-      'course-attempts',
-    ] as const,
+  courseAttempts: studentQueryKeys.attempts,
   absences: (sessionSubject: string, userId?: number | null) =>
     ['private', sessionSubject, 'user', userId ?? 'none', 'absences'] as const,
   curricula: (sessionSubject: string, userId?: number | null) =>

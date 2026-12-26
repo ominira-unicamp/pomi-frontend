@@ -1,3 +1,5 @@
+import { usePrivateIdentity } from '@pomi/data-client/react'
+import { invalidateStudentAttempts } from '@pomi/data-client/private'
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type {
@@ -8,7 +10,6 @@ import type { StudentHistoryParseResult } from '@/academic-record/historyImport/
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { importStudentHistory } from '@/academic-record/data/studentApi'
 import { parseStudentHistoryPdf } from '@/academic-record/historyImport/studentHistoryParser'
-import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 async function importWithClassFallback(
   userId: number,
@@ -98,6 +99,7 @@ export function useHistoryImport(
   onSummary?: (summary: StudentHistoryImportSummary) => void,
 ) {
   const auth = useOptionalAuth()
+  const identity = usePrivateIdentity(auth.sessionSubject)
   const client = useQueryClient()
   const lock = useRef(false)
   const [pending, setPending] = useState<StudentHistoryParseResult>()
@@ -128,20 +130,13 @@ export function useHistoryImport(
     setBusy(true)
     setError(undefined)
     try {
-      const result = await importWithClassFallback(
-        userId,
-        value,
-        auth.getAccessToken,
+      const result = await identity.withToken(auth.getAccessToken, (token) =>
+        importWithClassFallback(userId, value, token),
       )
       setPending(undefined)
       setSummary(result)
       onSummary?.(result)
-      void client.invalidateQueries({
-        queryKey: privateQueryKeys.courseAttempts(
-          auth.sessionSubject ?? 'unknown-session',
-          userId,
-        ),
-      })
+      void invalidateStudentAttempts(client, auth.sessionSubject!, userId)
     } catch (cause) {
       setError(
         cause instanceof Error

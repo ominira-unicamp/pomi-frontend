@@ -1,5 +1,6 @@
+import { resolveCurriculumRequirements } from '@pomi/academic-domain/curriculum/requirements'
+import { courseMatchesSelector } from '@pomi/academic-domain/curriculum/electiveCredits'
 import { catalogProgramVariantForSelection } from './curriculumPlanner'
-import { courseMatchesSelector } from './electiveCredits'
 import type {
   CatalogProgramOption,
   Course,
@@ -45,8 +46,16 @@ export function buildPersonalCurriculum({
   courses: ReadonlyArray<Course>
   records: ReadonlyArray<RecordedCourseFacts>
 }) {
-  const variant = catalogProgramVariantForSelection(program, specializationId)
-  const language = program.languages.find((item) => item.id === languageId)
+  const selectedVariant = catalogProgramVariantForSelection(
+    program,
+    specializationId,
+  )
+  const { variant, language } = resolveCurriculumRequirements({
+    ...program,
+    selectedVariantId: selectedVariant?.id,
+    selectedLanguageId: languageId,
+    variantPolicy: 'exact',
+  })
   const sources: Array<{
     key: string
     title: string

@@ -5,8 +5,14 @@ import {
   withoutCompletedCourseOccurrences,
 } from './model'
 
-import type { IntegralizationInput } from '@pomi/planner-domain/integralization'
-import type { CourseId } from '@pomi/planner-domain/curriculum'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
+import type {
+  CatalogId,
+  CatalogProgramId,
+  CatalogProgramVariantId,
+  CourseId,
+  ProgramId,
+} from '@pomi/academic-domain/curriculum/model'
 
 const completedCourseId = 'course-1' as CourseId
 const plannedCourseId = 'course-2' as CourseId
@@ -83,14 +89,14 @@ it.each([
   (year, published, total, expected, estimated) => {
     const blocks = { mandatory: [], electives: [] }
     const program = {
-      id: 'program' as import('@pomi/planner-domain/curriculum').CatalogProgramId,
+      id: 'program' as CatalogProgramId,
       title: 'Computação',
       catalog: {
-        id: 'catalog' as import('@pomi/planner-domain/curriculum').CatalogId,
-        year: year as number,
+        id: 'catalog' as CatalogId,
+        year: year,
       },
       program: {
-        id: '42' as import('@pomi/planner-domain/curriculum').ProgramId,
+        id: '42' as ProgramId,
         code: '42',
         name: 'Computação',
       },
@@ -98,15 +104,15 @@ it.each([
       languages: [],
       variants: [
         {
-          id: 'variant' as import('@pomi/planner-domain/curriculum').CatalogProgramVariantId,
+          id: 'variant' as CatalogProgramVariantId,
           specializationId: null,
           code: '42',
           name: 'Computação',
           blocks,
           information: {
             integralizationCredits: 214,
-            integralizationSupervisedHours: total as number | null,
-            integralizationExtensionHours: published as number | null,
+            integralizationSupervisedHours: total,
+            integralizationExtensionHours: published,
             integralizationSemesters: 10,
             integralizationMaximumSemesters: 16,
             professionalDescription: null,

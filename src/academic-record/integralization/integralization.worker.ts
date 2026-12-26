@@ -1,8 +1,6 @@
 import { projectIntegralization } from '@pomi/planner-domain/integralization'
-import type {
-  IntegralizationInput,
-  SimulationPeriod,
-} from '@pomi/planner-domain/integralization'
+import type { SimulationPeriod } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 
 self.onmessage = (
   event: MessageEvent<{

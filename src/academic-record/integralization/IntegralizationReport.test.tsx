@@ -13,10 +13,8 @@ import type {
   CatalogProgramVariantId,
   CourseId,
 } from '@pomi/planner-domain/curriculum'
-import type {
-  IntegralizationInput,
-  Metric,
-} from '@pomi/planner-domain/integralization'
+import type { Metric } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import type { ReactNode } from 'react'
 import { publicQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 

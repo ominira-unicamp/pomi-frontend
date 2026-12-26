@@ -32,7 +32,7 @@ import {
   invalidateTagConsumers,
   taxonomyKeys,
 } from '@/features/tag-taxonomy/data/tagTaxonomyQueries'
-import { useOptionalAuth } from '@/auth/AuthProvider'
+import { useAdminAccess } from '@/features/administration'
 
 import { useConfirmation } from '@/components/patterns/useConfirmation'
 
@@ -55,7 +55,7 @@ export function useTaxonomyManagement({
       confirmLabel: 'Descartar alterações',
       destructive: true,
     })
-  const auth = useOptionalAuth()
+  const { auth, requireAdminAccess, getAdminAccessToken } = useAdminAccess()
   const client = useQueryClient()
   const [localSearch, setLocalSearch] = useState<TaxonomyManageSearch>({
     tagId,
@@ -177,6 +177,8 @@ export function useTaxonomyManagement({
     )
   }
   const saved = async (value: Category | Tag) => {
+    await invalidateTagConsumers(client)
+    requireAdminAccess()
     const isTag = 'categoryId' in value
     setEditor(
       isTag
@@ -209,10 +211,10 @@ export function useTaxonomyManagement({
       }
       return next
     })
-    await invalidateTagConsumers(client)
   }
   const categoryMutation = useMutation({
     mutationFn: async (input: { id?: number; name: string }) => {
+      requireAdminAccess()
       if (input.id && editor?.kind === 'category' && editor.category) {
         const current = await getCategory(input.id)
         if (current.name !== editor.category.name) {
@@ -227,14 +229,15 @@ export function useTaxonomyManagement({
         }
       }
       return input.id
-        ? updateCategory(input.id, input.name, auth.getAccessToken)
-        : createCategory(input.name, auth.getAccessToken)
+        ? updateCategory(input.id, input.name, getAdminAccessToken)
+        : createCategory(input.name, getAdminAccessToken)
     },
     onSuccess: saved,
     onError: fail,
   })
   const tagMutation = useMutation({
     mutationFn: async (input: TagInput & { id?: number }) => {
+      requireAdminAccess()
       const { id, ...body } = input
       if (id && editor?.kind === 'tag' && editor.tag) {
         const current = await getTag(id)
@@ -253,23 +256,25 @@ export function useTaxonomyManagement({
         }
       }
       return id
-        ? updateTag(id, body, auth.getAccessToken)
-        : createTag(body, auth.getAccessToken)
+        ? updateTag(id, body, getAdminAccessToken)
+        : createTag(body, getAdminAccessToken)
     },
     onSuccess: saved,
     onError: fail,
   })
   const deletion = useMutation({
     mutationFn: async () => {
+      requireAdminAccess()
       if (editor?.kind === 'tag' && editor.tag)
-        await deleteTag(editor.tag.id, auth.getAccessToken)
+        await deleteTag(editor.tag.id, getAdminAccessToken)
       else if (editor?.kind === 'category' && editor.category)
-        await deleteCategory(editor.category.id, auth.getAccessToken)
+        await deleteCategory(editor.category.id, getAdminAccessToken)
     },
     onSuccess: async () => {
+      await invalidateTagConsumers(client)
+      requireAdminAccess()
       closeEditor(true)
       setSuccess('Item excluído.')
-      await invalidateTagConsumers(client)
     },
     onError: fail,
   })

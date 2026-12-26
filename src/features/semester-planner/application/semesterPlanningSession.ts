@@ -1,7 +1,7 @@
 import { createInMemorySemesterPlanner } from '@pomi/planner-domain/semester'
 import type {
-  SemesterPlanner,
   SemesterPlannerCommand,
+  SemesterPlannerResult,
   SemesterPlannerSnapshot,
   SemesterPlannerStaticData,
   SemesterPlanningDocument,
@@ -75,21 +75,21 @@ export function createSemesterPlanningSession({
     })
     return saving
   }
-  const initialize = planner.getSnapshot().then((result) => {
+  const initialize = Promise.resolve(planner.getSnapshot()).then((result) => {
     if (result.ok && !state.snapshot)
       publish({ ...state, snapshot: result.value })
   })
-  const dispatch: SemesterPlanner['dispatch'] = (
+  const dispatch = (
     command: SemesterPlannerCommand,
-  ) => {
+  ): Promise<SemesterPlannerResult> => {
     queuedCommands += 1
     const operation = commands.then(async () => {
       await initialize
       if (!isActive())
         return { ok: false, error: { code: 'unavailable' } } as const
-      const result = await planner.dispatch(command)
+      const result = planner.dispatch(command)
       if (!result.ok || !isActive()) return result
-      const snapshot = await planner.getSnapshot()
+      const snapshot = planner.getSnapshot()
       if (!snapshot.ok) return snapshot
       sequence += 1
       const failed = state.saveStatus === 'error'
@@ -121,7 +121,7 @@ export function createSemesterPlanningSession({
           staticData: nextData,
           initialDocument: state.snapshot?.document ?? document,
         })
-        const next = await planner.getSnapshot()
+        const next = planner.getSnapshot()
         if (next.ok) publish({ ...state, snapshot: next.value })
       })
       commands = operation.then(

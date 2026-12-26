@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { withIntegralizationAvailability } from './sourceAvailability'
 import {
   buildIntegralizationInput,
   estimateAttendedPeriods,
+  historyCatalogYears,
   withoutCompletedCourseOccurrences,
 } from './model'
 import type {
-  IntegralizationInput,
   IntegralizationProjection,
   SimulationPeriod,
 } from '@pomi/planner-domain/integralization'
-import type { IntegralizationCatalogData } from './model'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
+import type {
+  IntegralizationAttempt,
+  IntegralizationCatalogData,
+} from './model'
 import type {
   CatalogProgramId,
   CatalogProgramVariantId,
@@ -18,7 +23,6 @@ import type {
   CurriculumPlannerStaticData,
   CurriculumSelection,
 } from '@pomi/planner-domain/curriculum'
-import type { StudentCourseAttempt } from '../data/studentApi'
 import { loadCurriculumSuggestions } from '@/catalog/data/curriculumSuggestionApi'
 import {
   loadPublicCatalogCourses,
@@ -50,16 +54,12 @@ export function useIntegralizationCatalog(
           .map(async (year) => {
             const catalog = catalogs.find((item) => item.year === Number(year))
             if (!catalog) return { year: Number(year), entries: [] }
-            try {
-              return {
-                year: Number(year),
-                entries:
-                  catalog.id === catalogId
-                    ? entries
-                    : await loadPublicCatalogCourses(catalog.id),
-              }
-            } catch {
-              return { year: Number(year), entries: [] }
+            return {
+              year: Number(year),
+              entries:
+                catalog.id === catalogId
+                  ? entries
+                  : await loadPublicCatalogCourses(catalog.id),
             }
           }),
       )
@@ -111,7 +111,13 @@ export function useIntegralization(
       }>,
     ) => {
       worker.terminate()
-      setComputed({ payload, ...event.data })
+      setComputed({
+        payload,
+        ...event.data,
+        result: event.data.result
+          ? withIntegralizationAvailability(event.data.result, payload.input)
+          : undefined,
+      })
     }
     worker.onerror = () => {
       worker.terminate()
@@ -139,7 +145,7 @@ export function useIntegralizationProjection({
 }: {
   data?: CurriculumPlannerStaticData
   selection?: CurriculumSelection
-  attempts: ReadonlyArray<StudentCourseAttempt>
+  attempts: ReadonlyArray<IntegralizationAttempt>
   historyAvailable: boolean
   periods?: ReadonlyArray<SimulationPeriod>
   replaceEnrollmentPeriod?: SimulationPeriod['period']
@@ -151,9 +157,7 @@ export function useIntegralizationProjection({
   )
   const catalog = useIntegralizationCatalog(
     program ? Number(program.catalog.id) : undefined,
-    attempts.flatMap((item) =>
-      item.studyPeriod ? [item.studyPeriod.year] : [],
-    ),
+    historyCatalogYears(attempts),
   )
   const expected = useIntegralizationExpectedCredits(
     selection?.catalogProgramId,

@@ -35,6 +35,7 @@ import type { Tag } from './data/tagTaxonomyApi'
 import type { ReactNode } from 'react'
 import type { TagTreeNode } from './data/tagTaxonomyTree'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
+import { useAdminAccess } from '@/features/administration'
 import {
   EmptyState,
   ErrorState,
@@ -80,6 +81,7 @@ export function TaxonomyExplorePage({
   onSearchChange: (search: TaxonomySearch) => void
 }) {
   const { categories, tags } = useTaxonomy()
+  const { isAdmin } = useAdminAccess()
   const interestState = useTaxonomyInterests()
   const { auth, student, userId, interests } = interestState
   const query = normalizeTagSearch(search.q ?? '')
@@ -133,8 +135,7 @@ export function TaxonomyExplorePage({
         title="Explorar tags"
         description="Descubra assuntos e disciplinas e navegue pelo conhecimento da comunidade."
         actions={
-          auth.initialized &&
-          auth.isAuthenticated && (
+          isAdmin && (
             <Link
               to="/taxonomia/organizar"
               search={{}}
@@ -515,8 +516,8 @@ export function TaxonomyTagPage({
   onPageChange: (page: number) => void
 }) {
   const { categories, tags } = useTaxonomy()
+  const { isAdmin } = useAdminAccess()
   const interestState = useTaxonomyInterests()
-  const { auth } = interestState
   const page = search.page ?? 1
   const tag = useQuery({
     queryKey: ['public', 'tag-taxonomy', 'tag', tagId],
@@ -603,7 +604,7 @@ export function TaxonomyTagPage({
               tagId={tagId}
               name={tag.data.name}
             />
-            {auth.initialized && auth.isAuthenticated && (
+            {isAdmin && (
               <Link
                 to="/taxonomia/organizar"
                 search={{ tagId, returnTo: { ...context, page } }}

@@ -4,7 +4,7 @@ import { memo, useState } from 'react'
 
 import { insertCourseInPeriod } from '@pomi/planner-domain/curriculum'
 import { CompactCourseCard } from './CourseCard'
-import type { Metric } from '@pomi/planner-domain/integralization'
+import type { Metric } from '@pomi/academic-domain/indicators'
 import type { CoursePrerequisiteResolver } from './CourseCard'
 import type {
   Course,

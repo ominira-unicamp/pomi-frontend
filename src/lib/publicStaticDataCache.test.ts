@@ -27,7 +27,14 @@ describe('persisted public cache compatibility', () => {
       periods,
     )
     await cache.write('semester-planner:courses', [
-      { id: 1, code: 'MC102', name: 'Algoritmos', credits: 6 },
+      {
+        id: 1,
+        code: 'MC102',
+        name: 'Algoritmos',
+        credits: 6,
+        unitId: null,
+        containedIn: [],
+      },
     ])
     await expect(cache.read('semester-planner:courses')).resolves.toHaveLength(
       1,

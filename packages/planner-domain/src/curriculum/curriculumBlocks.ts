@@ -1,3 +1,5 @@
+import { resolveCurriculumRequirements } from '@pomi/academic-domain/curriculum/requirements'
+import { courseMatchesSelector } from '@pomi/academic-domain/curriculum/electiveCredits'
 import type {
   CatalogProgramOption,
   Course,
@@ -59,13 +61,7 @@ function coursesForSelector(
   courses: ReadonlyArray<Course>,
 ) {
   if (selector.type === 'anyCourse') return courses
-  if (selector.type === 'specificCourse') {
-    return courses.filter((course) => course.id === selector.courseId)
-  }
-  const prefix = selector.prefix.trim().toUpperCase()
-  return courses.filter((course) =>
-    course.code.toUpperCase().startsWith(prefix),
-  )
+  return courses.filter((course) => courseMatchesSelector(course, selector))
 }
 
 function distinctCourses(
@@ -189,9 +185,12 @@ export function buildCurriculumGroups(
     const next: Array<CurriculumGroupDefinition> = [
       groupDefinitionFromBlocks('base', 'Base', program.baseBlocks, staticData),
     ]
-    const variant = program.variants.find(
-      (option) => option.id === snapshot.selection.catalogProgramVariantId,
-    )
+    const { variant, language } = resolveCurriculumRequirements({
+      ...program,
+      selectedVariantId: snapshot.selection.catalogProgramVariantId,
+      selectedLanguageId: snapshot.selection.languageId,
+      variantPolicy: 'exact',
+    })
     if (variant) {
       next.push(
         groupDefinitionFromBlocks(
@@ -204,9 +203,6 @@ export function buildCurriculumGroups(
         ),
       )
     }
-    const language = program.languages.find(
-      (option) => option.id === snapshot.selection.languageId,
-    )
     if (language) {
       next.push(
         groupDefinitionFromBlocks(

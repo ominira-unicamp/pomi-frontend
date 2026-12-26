@@ -1,9 +1,5 @@
-import type {
-  CurriculumPlanner,
-  CurriculumPlannerCommand,
-  CurriculumPlannerSnapshot,
-  PlannerError,
-} from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerCommand, CurriculumPlannerSnapshot, PlannerError } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlanner } from '@/integrations/planning/contracts'
 
 export class PlannerResultError extends Error {
   constructor(readonly plannerError: PlannerError) {

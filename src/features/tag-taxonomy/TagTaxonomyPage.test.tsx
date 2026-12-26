@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TaxonomyExplorePage, TaxonomyTagPage } from './TaxonomyPages'
 import { TaxonomyManagePage } from './TaxonomyManagePage'
 import type { ReactNode } from 'react'
 import { ApiError } from '@/api/errors'
+import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 const mocks = vi.hoisted(() => ({
   categories: vi.fn(),
@@ -64,13 +65,17 @@ function renderPage(page: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
-    <QueryClientProvider client={client}>{page}</QueryClientProvider>,
-  )
+  return {
+    ...render(
+      <QueryClientProvider client={client}>{page}</QueryClientProvider>,
+    ),
+    client,
+  }
 }
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  mocks.auth.sessionSubject = 'session'
   mocks.auth.initialized = true
   mocks.auth.isAuthenticated = false
   mocks.categories.mockResolvedValue([{ id: 1, name: 'Matemática' }])
@@ -80,7 +85,7 @@ beforeEach(() => {
     data: [{ id: 10, code: 'MA141', name: 'Cálculo I', credits: 6 }],
     links: { next: '/next' },
   })
-  mocks.student.mockResolvedValue({ userId: 7 })
+  mocks.student.mockResolvedValue({ userId: 7, roles: ['ADMIN'] })
   mocks.interests.mockResolvedValue([])
   mocks.updateTag.mockResolvedValue(tags[0])
   mocks.getCategory.mockResolvedValue({ id: 1, name: 'Matemática' })
@@ -152,9 +157,7 @@ describe('taxonomy journeys', () => {
   })
   it('requires login to organize taxonomy', async () => {
     renderPage(<TaxonomyManagePage />)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Entrar para contribuir' }),
-    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
     expect(mocks.auth.login).toHaveBeenCalledWith(window.location.href)
     expect(screen.queryByRole('button', { name: 'Nova tag' })).toBeNull()
   })
@@ -215,7 +218,7 @@ describe('taxonomy journeys', () => {
     await screen.findByText('Item excluído.')
     expect(mocks.deleteTag).toHaveBeenCalledExactlyOnceWith(
       3,
-      mocks.auth.getAccessToken,
+      expect.any(Function),
     )
   })
   it('marks interests directly in exploration and updates the action after refresh', async () => {
@@ -277,7 +280,7 @@ describe('taxonomy journeys', () => {
     ).toBeTruthy()
     expect(mocks.createTag).toHaveBeenCalledWith(
       { name: 'Vetores', categoryId: 1, parentTagId: 2 },
-      mocks.auth.getAccessToken,
+      expect.any(Function),
     )
     expect(screen.getByDisplayValue('Vetores')).toBeTruthy()
   })
@@ -371,9 +374,9 @@ describe('taxonomy journeys', () => {
         .getAttribute('aria-pressed'),
     ).toBe('true')
   })
-  it('allows contribution without a resolved user while explaining the interest requirement', async () => {
+  it('hides management without an admin identity while explaining the interest requirement', async () => {
     mocks.auth.isAuthenticated = true
-    mocks.student.mockResolvedValue({ userId: null })
+    mocks.student.mockResolvedValue({ userId: null, roles: [] })
     renderPage(
       <TaxonomyExplorePage
         search={{ q: 'algebra' }}
@@ -386,8 +389,8 @@ describe('taxonomy journeys', () => {
       ),
     ).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Organizar taxonomia' }),
-    ).toBeTruthy()
+      screen.queryByRole('link', { name: 'Organizar taxonomia' }),
+    ).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Adicionar interesse em Álgebra' }),
     ).toBeNull()
@@ -512,4 +515,83 @@ describe('taxonomy journeys', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false')
     expect(button.textContent).toBe('')
   })
+})
+
+it('keeps ordinary user interests available without management links', async () => {
+  mocks.auth.isAuthenticated = true
+  mocks.student.mockResolvedValue({ userId: 7, roles: [] })
+  const view = renderPage(
+    <TaxonomyExplorePage search={{}} onSearchChange={vi.fn()} />,
+  )
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Adicionar interesse em Álgebra',
+    }),
+  )
+  await screen.findByRole('button', { name: 'Remover interesse em Álgebra' })
+  expect(screen.queryByRole('link', { name: 'Organizar taxonomia' })).toBeNull()
+  view.rerender(
+    <QueryClientProvider client={view.client}>
+      <TaxonomyTagPage tagId={2} search={{}} onPageChange={vi.fn()} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('MA141')
+  expect(screen.queryByRole('link', { name: 'Editar na taxonomia' })).toBeNull()
+})
+
+it.each(['visitor', 'ordinary', 'pending', 'error'])(
+  'blocks direct management access for %s',
+  async (mode) => {
+    mocks.auth.isAuthenticated = mode !== 'visitor'
+    mocks.student.mockResolvedValue({ userId: 7, roles: [] })
+    if (mode === 'pending')
+      mocks.student.mockImplementation(() => new Promise(() => {}))
+    if (mode === 'error') mocks.student.mockRejectedValue(new Error('offline'))
+    renderPage(<TaxonomyManagePage tagId={2} />)
+    const label = {
+      visitor: 'Entre para acessar a administração',
+      ordinary: 'Acesso restrito a administradores',
+      pending: 'Verificando acesso administrativo',
+      error: 'Não foi possível verificar seu acesso',
+    }[mode]
+    await screen.findByText(label!)
+    expect(screen.queryByRole('button', { name: 'Nova tag' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Nome' })).toBeNull()
+    expect(mocks.categories).not.toHaveBeenCalled()
+    expect(mocks.tags).not.toHaveBeenCalled()
+  },
+)
+
+it('discards the administrative editor when permission is revoked', async () => {
+  mocks.auth.isAuthenticated = true
+  const view = renderPage(<TaxonomyManagePage tagId={2} />)
+  fireEvent.change(await screen.findByDisplayValue('Álgebra'), {
+    target: { value: 'Rascunho' },
+  })
+  act(() => {
+    view.client.setQueryData(privateQueryKeys.currentUser('session'), {
+      userId: 7,
+      roles: [],
+    })
+  })
+  await screen.findByText('Acesso restrito a administradores')
+  expect(screen.queryByDisplayValue('Rascunho')).toBeNull()
+  expect(mocks.updateTag).not.toHaveBeenCalled()
+})
+
+it('discards the previous session draft even when the next user is an admin', async () => {
+  mocks.auth.isAuthenticated = true
+  const view = renderPage(<TaxonomyManagePage tagId={2} />)
+  fireEvent.change(await screen.findByDisplayValue('Álgebra'), {
+    target: { value: 'Rascunho' },
+  })
+  mocks.auth.sessionSubject = 'other-admin'
+  view.rerender(
+    <QueryClientProvider client={view.client}>
+      <TaxonomyManagePage tagId={2} />
+    </QueryClientProvider>,
+  )
+  await screen.findByDisplayValue('Álgebra')
+  expect(screen.queryByDisplayValue('Rascunho')).toBeNull()
+  expect(mocks.updateTag).not.toHaveBeenCalled()
 })

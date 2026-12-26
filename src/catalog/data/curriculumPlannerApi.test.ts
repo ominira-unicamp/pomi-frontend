@@ -1,6 +1,11 @@
+import { CancelledError } from '@tanstack/query-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publicResources } from '@/lib/publicResourceCache'
-import { createApiCurriculumPlannerStaticDataSource } from '@/catalog/data/curriculumPlannerApi'
+import * as catalogResources from '@/catalog/data/publicCatalogResources'
+import {
+  createApiCurriculumPlannerStaticDataSource,
+  loadStaticData,
+} from '@/catalog/data/curriculumPlannerApi'
 
 beforeEach(() => publicResources.clear())
 
@@ -10,6 +15,33 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
   it('loads all courses and maps requirements without database ids', async () => {
     const fetchMock = vi.fn((input: string) => {
       const url = new URL(input)
+      if (url.pathname === '/data-revisions') {
+        const resource =
+          url.searchParams.getAll('resources[]').at(0) ??
+          url.searchParams.get('resources') ??
+          'courses'
+        return Promise.resolve(
+          Response.json({
+            schemaVersion: 2,
+            datasetEpoch: 'test',
+            resources: [
+              {
+                resource,
+                representationVersion: '1',
+                scopes: [
+                  {
+                    type: 'global',
+                    exists: true,
+                    revision: '1',
+                    hashSchemaVersion: 1,
+                    contentHash: 'a'.repeat(64),
+                  },
+                ],
+              },
+            ],
+          }),
+        )
+      }
       if (url.pathname === '/catalog-program') {
         return Promise.resolve(
           Response.json({
@@ -88,6 +120,8 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
                 name: 'Estruturas Formais',
                 credits: 4,
                 prefix: 'EF',
+                unitId: null,
+                containedIn: [],
               },
             ],
             quantity: 1,
@@ -106,8 +140,18 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
                 name: 'Algoritmos',
                 credits: 4,
                 prefix: 'AB',
+                unitId: null,
+                containedIn: [],
               },
-              { id: 8, code: 'CD100', name: 'Dados', credits: 4, prefix: 'CD' },
+              {
+                id: 8,
+                code: 'CD100',
+                name: 'Dados',
+                credits: 4,
+                prefix: 'CD',
+                unitId: null,
+                containedIn: [],
+              },
             ],
             quantity: 2,
             total: 3,
@@ -138,12 +182,13 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
       professionalDescription: 'Perfil profissional.',
       recognitionDescription: 'Portaria de reconhecimento.',
     })
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(result.value.courses).toHaveLength(3)
-    expect(new URL(fetchMock.mock.calls[1][0]).pathname).toBe('/courses')
-    expect(new URL(fetchMock.mock.calls[2][0]).search).toBe(
-      '?page=2&pageSize=100',
+    let dataRequests = fetchMock.mock.calls.filter(
+      ([input]) => new URL(input).pathname !== '/data-revisions',
     )
+    expect(dataRequests).toHaveLength(3)
+    expect(result.value.courses).toHaveLength(3)
+    expect(new URL(dataRequests[1][0]).pathname).toBe('/courses')
+    expect(new URL(dataRequests[2][0]).search).toBe('?page=2&pageSize=100')
     expect(
       result.value.catalogPrograms[0].baseBlocks.mandatory[0],
     ).not.toHaveProperty('id')
@@ -155,7 +200,10 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
     )
     const restored = await createApiCurriculumPlannerStaticDataSource().load()
     expect(restored.ok && restored.value).toBe(result.value)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    dataRequests = fetchMock.mock.calls.filter(
+      ([input]) => new URL(input).pathname !== '/data-revisions',
+    )
+    expect(dataRequests).toHaveLength(3)
     expect(Object.isFrozen(result.value.catalogPrograms[0].baseBlocks)).toBe(
       true,
     )
@@ -170,6 +218,39 @@ describe('createApiCurriculumPlannerStaticDataSource', () => {
     const refreshed = await createApiCurriculumPlannerStaticDataSource().load()
     expect(refreshed.ok && refreshed.value).not.toBe(result.value)
     expect(refreshed).toEqual(result)
-    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(
+      fetchMock.mock.calls.filter(
+        ([input]) => new URL(input).pathname !== '/data-revisions',
+      ),
+    ).toHaveLength(6)
+  })
+})
+
+describe('curriculum acquisition failures', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('propagates cancellation without converting it to a planner failure', async () => {
+    const error = new DOMException('Navigation changed', 'AbortError')
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(error)
+    await expect(loadStaticData(undefined, undefined, false)).rejects.toBe(
+      error,
+    )
+  })
+
+  it('preserves Query Core cancellation during invalidation', async () => {
+    const error = new CancelledError()
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(error)
+    await expect(loadStaticData(undefined, undefined, false)).rejects.toBe(
+      error,
+    )
+  })
+
+  it('preserves the acquisition failure for the public page loader', async () => {
+    const cause = new Error('Persistence conflict')
+    vi.spyOn(catalogResources, 'loadPublicPrograms').mockRejectedValue(cause)
+    await expect(loadStaticData(undefined, undefined, false)).resolves.toEqual({
+      ok: false,
+      error: { code: 'unavailable', retryable: true, cause },
+    })
   })
 })

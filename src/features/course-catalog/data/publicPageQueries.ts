@@ -1,18 +1,20 @@
-import { queryOptions } from '@tanstack/react-query'
+import { createCourseQueries, queryOptions } from '@pomi/data-client/react'
 import type { PublicLoadOptions } from '@/lib/publicResourceCache'
+import { getPublicData } from '@/catalog/data/publicCatalogResources'
 import {
   getCourseByCode,
   listAllCourses,
   listCatalogCourses,
 } from '@/catalog/data/courseCatalogApi'
 
-export const disciplineQuery = (code: string, options?: PublicLoadOptions) =>
-  queryOptions({
-    queryKey: ['public', 'course-catalog', 'course-code', code.toUpperCase()],
-    queryFn: ({ signal }) => getCourseByCode(code, options?.signal ?? signal),
-    meta: { publicResources: ['courses'] },
-    staleTime: 60_000,
-  })
+const courseQueries = createCourseQueries({
+  getCourseByCode: (code, options) =>
+    getCourseByCode(code, options?.signal, options),
+  loadPublicCourses: listAllCourses,
+  coursesView: (options) => getPublicData().coursesView(options),
+  adoptCourses: (view, options) => getPublicData().adoptCourses(view, options),
+})
+export const disciplineQuery = courseQueries.byCode
 
 export const disciplineCatalogsQuery = (
   courseId: number,
@@ -29,10 +31,4 @@ export const disciplineCatalogsQuery = (
     staleTime: 60_000,
   })
 
-export const disciplinesQuery = (options?: PublicLoadOptions) =>
-  queryOptions({
-    queryKey: ['public', 'course-catalog', 'all-courses'],
-    queryFn: ({ signal }) =>
-      listAllCourses({ ...options, signal: options?.signal ?? signal }),
-    staleTime: 30 * 60_000,
-  })
+export const disciplinesQuery = courseQueries.all

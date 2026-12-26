@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type {
-  CurriculumPlannerStoredStateV1,
-  PlannerRevision,
-} from '@pomi/planner-domain/curriculum'
+import type { PlannerRevision } from '@pomi/planner-domain/curriculum'
+import type { CurriculumPlannerStoredStateV1 } from '@/integrations/planning/contracts'
 import { createLocalStorageCurriculumPlannerStateStore } from '@/planning-drafts/data/planningPlatform'
 
 describe('createLocalStorageCurriculumPlannerStateStore', () => {

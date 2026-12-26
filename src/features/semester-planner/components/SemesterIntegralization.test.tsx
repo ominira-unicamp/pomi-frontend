@@ -5,7 +5,7 @@ import {
   SemesterIntegralization,
   semesterElectiveBalances,
 } from './SemesterIntegralization'
-import type { IntegralizationInput } from '@pomi/planner-domain/integralization'
+import type { IntegralizationInput } from '@/academic-record/integralization/model'
 import type { CourseId } from '@pomi/planner-domain/curriculum'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -89,7 +89,7 @@ describe('semester integralization', () => {
     const occurrence = {
       id: 'a',
       courseId: id(1),
-      status: 'ENROLLED',
+      status: 'ENROLLED' as const,
       evaluationMode: 'GRADE_AND_ATTENDANCE' as const,
       grade: null,
       credits: 4,
@@ -106,7 +106,7 @@ describe('semester integralization', () => {
     ).toBe('Concluído com aprovação nas disciplinas cursando')
     const approved = {
       ...input,
-      occurrences: [{ ...occurrence, status: 'APPROVED', grade: 8 }],
+      occurrences: [{ ...occurrence, status: 'APPROVED' as const, grade: 8 }],
     }
     expect(
       [

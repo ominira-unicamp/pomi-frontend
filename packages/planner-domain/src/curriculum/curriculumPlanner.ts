@@ -1,153 +1,20 @@
-declare const opaqueIdBrand: unique symbol
+import type {
+  CatalogProgramId,
+  CatalogProgramOption,
+  CatalogProgramVariantId,
+  Course,
+  CourseId,
+  CurriculumDefinition,
+  CurriculumRequirement,
+  CurriculumSelection,
+  LanguageId,
+  OpaqueId,
+} from '@pomi/academic-domain/curriculum/model'
 
-export type OpaqueId<TName extends string> = string & {
-  readonly [opaqueIdBrand]: TName
-}
+export * from '@pomi/academic-domain/curriculum/model'
 
-export type CatalogId = OpaqueId<'CatalogId'>
-export type CatalogProgramId = OpaqueId<'CatalogProgramId'>
-export type ProgramId = OpaqueId<'ProgramId'>
-export type CatalogProgramVariantId = OpaqueId<'CatalogProgramVariantId'>
-export type LanguageId = OpaqueId<'LanguageId'>
-export type CourseId = OpaqueId<'CourseId'>
 export type PlanningPeriodId = OpaqueId<'PlanningPeriodId'>
 export type PlannerRevision = OpaqueId<'PlannerRevision'>
-
-export type Course = Readonly<{
-  id: CourseId
-  code: string
-  name: string
-  credits: number
-  prefix?: string
-}>
-
-export type CatalogProgramInformation = Readonly<{
-  shift: 'DAYTIME' | 'NIGHT' | null
-  creditLimitType: 'NONE' | 'FIXED' | 'CR_FORMULA' | null
-  creditLimitFixedCredits: number | null
-  creditLimitBeforeThresholdCredits: number | null
-  creditLimitThresholdCredits: number | null
-  creditLimitCrBase: number | null
-  creditLimitCrMultiplier: number | null
-  professionalPracticeDescription: string | null
-}>
-
-export type CatalogProgramVariantInformation = Readonly<{
-  integralizationCredits: number | null
-  integralizationSupervisedHours: number | null
-  integralizationExtensionHours: number | null
-  integralizationSemesters: number | null
-  integralizationMaximumSemesters: number | null
-  professionalDescription: string | null
-  recognitionDescription: string | null
-}>
-
-export type CatalogProgramVariantOption = Readonly<{
-  id: CatalogProgramVariantId
-  specializationId: number | null
-  information?: CatalogProgramVariantInformation
-  code: string
-  name: string
-  blocks: CurriculumBlocks
-}>
-
-export type LanguageOption = Readonly<{
-  id: LanguageId
-  name: string
-  blocks: CurriculumBlocks
-}>
-
-export type CatalogProgramOption = Readonly<{
-  id: CatalogProgramId
-  title: string
-  catalog: Readonly<{
-    id: CatalogId
-    year: number
-  }>
-  program: Readonly<{
-    id: ProgramId
-    code: string
-    name: string
-  }>
-  information?: CatalogProgramInformation
-  baseBlocks: CurriculumBlocks
-  variants: ReadonlyArray<CatalogProgramVariantOption>
-  languages: ReadonlyArray<LanguageOption>
-}>
-
-export function catalogProgramVariantForSelection(
-  catalogProgram: CatalogProgramOption,
-  specializationId?: number | null,
-) {
-  if (specializationId != null)
-    return catalogProgram.variants.find(
-      (variant) => variant.specializationId === specializationId,
-    )
-  return (
-    catalogProgram.variants.find(
-      (variant) => variant.specializationId === null,
-    ) ??
-    (catalogProgram.variants.length === 1
-      ? catalogProgram.variants[0]
-      : undefined)
-  )
-}
-
-export type CurriculumSelection = Readonly<{
-  catalogProgramId?: CatalogProgramId
-  catalogProgramVariantId?: CatalogProgramVariantId
-  languageId?: LanguageId
-}>
-
-export type RequirementSource =
-  | Readonly<{ type: 'base' }>
-  | Readonly<{
-      type: 'variant'
-      catalogProgramVariantId: CatalogProgramVariantId
-    }>
-  | Readonly<{
-      type: 'language'
-      languageId: LanguageId
-    }>
-
-export type CourseSelector =
-  | Readonly<{ type: 'anyCourse' }>
-  | Readonly<{
-      type: 'prefix'
-      prefix: string
-    }>
-  | Readonly<{
-      type: 'specificCourse'
-      courseId: CourseId
-    }>
-
-export type CourseRequirement = Readonly<{
-  type: 'course'
-  source: RequirementSource
-  selector: CourseSelector
-}>
-
-export type ElectiveCreditsRequirement = Readonly<{
-  type: 'electiveCredits'
-  source: RequirementSource
-  requiredCredits: number
-  eligibleCourses: ReadonlyArray<CourseSelector>
-}>
-
-export type CurriculumRequirement =
-  | CourseRequirement
-  | ElectiveCreditsRequirement
-
-export type CurriculumBlocks = Readonly<{
-  mandatory: ReadonlyArray<CourseRequirement>
-  electives: ReadonlyArray<ElectiveCreditsRequirement>
-}>
-
-export type CurriculumDefinition = Readonly<{
-  catalogProgramId: CatalogProgramId
-  title: string
-  requirements: ReadonlyArray<CurriculumRequirement>
-}>
 
 export type PlannedCourse = Readonly<{
   type: 'course'
@@ -450,35 +317,9 @@ export type CurriculumPlannerCommand =
       courses: ReadonlyArray<CurriculumPlannerHistoryCourse>
     }>
 
-export interface CurriculumPlanner {
-  getStaticData: (
-    options?: Readonly<{ refresh?: boolean; immutable?: boolean }>,
-  ) => Promise<PlannerResult<CurriculumPlannerStaticData>>
-  getSnapshot: () => Promise<PlannerResult<CurriculumPlannerSnapshot>>
-  dispatch: (
-    command: CurriculumPlannerCommand,
-    context: PlannerCommandContext,
-  ) => Promise<PlannerResult>
-}
-
 export type CurriculumPlannerState = Readonly<{
   revision: PlannerRevision
   selection: CurriculumSelection
   plan: CurriculumPlan
   academicRecord: AcademicRecord
 }>
-
-export type CurriculumPlannerStoredStateV1 = Readonly<{
-  version: 1
-  state: CurriculumPlannerState
-}>
-
-export interface CurriculumPlannerStateStore {
-  read: () => Promise<unknown | null>
-  write: (state: CurriculumPlannerStoredStateV1) => Promise<void>
-  clear: () => Promise<void>
-}
-
-export interface CurriculumPlannerStaticDataSource {
-  load: () => Promise<PlannerResult<CurriculumPlannerStaticData>>
-}

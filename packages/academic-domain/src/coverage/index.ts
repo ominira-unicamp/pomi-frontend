@@ -11,24 +11,43 @@ export type CoverageCourse = Readonly<{
   code: string
   containedIn: ReadonlyArray<Readonly<{ all: ReadonlyArray<CoverageMember> }>>
 }>
-export type CoverageAttempt = Readonly<{
-  id: number
-  courseId: number
-  approved: boolean
-  studyPeriod: CoveragePeriod | null
-}>
+export type CoverageAttempt = Readonly<
+  {
+    id: number
+    courseId: number
+    occurrenceId?: string
+    studyPeriod: CoveragePeriod | null
+  } & (
+    | { approved: false; assumption?: never }
+    | { approved: true; assumption?: 'confirmed' | 'hypothetical' }
+  )
+>
 export type CoverageProof = Readonly<
   {
     courseId: number
     courseCode: string
   } & (
-    | { type: 'history'; attemptId: number; period: CoveragePeriod | null }
+    | {
+        type: 'history'
+        attemptId: number
+        occurrenceId?: string
+        period: CoveragePeriod | null
+      }
     | {
         type: 'containment'
         prerequisiteOnly: boolean
         members: ReadonlyArray<CoverageProof>
       }
   )
+>
+export type CoverageDerivation = Readonly<
+  | { type: 'attempt'; proof: CoverageProof; hypothetical: boolean }
+  | {
+      type: 'containment'
+      memberCourseIds: ReadonlyArray<number>
+      prerequisiteOnly: boolean
+      hypothetical: boolean
+    }
 >
 type Rule = Readonly<{
   target: number
@@ -41,14 +60,23 @@ export type CoverageIndex = Readonly<{
 }>
 export type CoverageResult = Readonly<{
   direct: ReadonlyMap<number, CoverageProof>
+  directAlternatives: ReadonlyMap<number, ReadonlyArray<CoverageProof>>
   general: ReadonlyMap<number, CoverageProof>
   prerequisites: ReadonlyMap<number, CoverageProof>
   possibleGeneral: ReadonlyMap<number, CoverageProof>
   possiblePrerequisites: ReadonlyMap<number, CoverageProof>
+  hypotheticalGeneral: ReadonlyMap<number, CoverageProof>
+  hypotheticalPrerequisites: ReadonlyMap<number, CoverageProof>
+  alternativesGeneral: ReadonlyMap<number, ReadonlyArray<CoverageDerivation>>
+  alternativesPrerequisites: ReadonlyMap<
+    number,
+    ReadonlyArray<CoverageDerivation>
+  >
 }>
 export type CourseCoverage = Readonly<{
   status: 'satisfied' | 'unknown' | 'pending'
   proof?: CoverageProof
+  hypotheticalProof?: CoverageProof
 }>
 const order = { SUMMER: 0, FIRST_SEMESTER: 1, WINTER: 2, SECOND_SEMESTER: 3 }
 export function coveragePeriodPosition(period: CoveragePeriod) {
@@ -154,6 +182,9 @@ export function calculateAcademicCoverage(
   before?: CoveragePeriod,
 ): CoverageResult {
   const direct = new Map<number, CoverageProof>()
+  const hypothetical = new Map<number, CoverageProof>()
+  const directAlternatives = new Map<number, Array<CoverageProof>>()
+  const hypotheticalProofs = new Set<CoverageProof>()
   const unknown = new Map<number, CoverageProof>()
   const sorted = [...attempts].sort(
     (a, b) => a.courseId - b.courseId || a.id - b.id,
@@ -168,24 +199,97 @@ export function calculateAcademicCoverage(
     )
       continue
     const target = before && !attempt.studyPeriod ? unknown : direct
-    if (!target.has(attempt.courseId))
-      target.set(attempt.courseId, {
-        type: 'history',
-        courseId: attempt.courseId,
-        courseCode:
-          index.courses.get(attempt.courseId) ??
-          `Disciplina ${attempt.courseId}`,
-        attemptId: attempt.id,
-        period: attempt.studyPeriod,
-      })
+    const proof: CoverageProof = {
+      type: 'history',
+      courseId: attempt.courseId,
+      courseCode:
+        index.courses.get(attempt.courseId) ?? `Disciplina ${attempt.courseId}`,
+      attemptId: attempt.id,
+      ...(attempt.occurrenceId ? { occurrenceId: attempt.occurrenceId } : {}),
+      period: attempt.studyPeriod,
+    }
+    if (attempt.assumption === 'hypothetical') {
+      hypotheticalProofs.add(proof)
+      if (before && !attempt.studyPeriod) continue
+      if (!hypothetical.has(attempt.courseId))
+        hypothetical.set(attempt.courseId, proof)
+    }
+    if (target === direct && attempt.assumption === 'hypothetical') {
+      const alternatives = directAlternatives.get(attempt.courseId) ?? []
+      alternatives.push(proof)
+      directAlternatives.set(attempt.courseId, alternatives)
+      continue
+    }
+    if (!target.has(attempt.courseId)) target.set(attempt.courseId, proof)
+    if (target === direct) {
+      const alternatives = directAlternatives.get(attempt.courseId) ?? []
+      alternatives.push(proof)
+      directAlternatives.set(attempt.courseId, alternatives)
+    }
   }
   const possible = new Map([...unknown, ...direct])
+  const general = propagate(index, direct, false)
+  const prerequisites = propagate(index, direct, true)
+  const hypotheticalSeeds = new Map([...hypothetical, ...direct])
+  const hypotheticalGeneral = hypothetical.size
+    ? propagate(index, hypotheticalSeeds, false)
+    : general
+  const hypotheticalPrerequisites = hypothetical.size
+    ? propagate(index, hypotheticalSeeds, true)
+    : prerequisites
+  const derivations = (restricted: boolean) => {
+    const accepted = restricted
+      ? hypotheticalPrerequisites
+      : hypotheticalGeneral
+    const confirmed = restricted ? prerequisites : general
+    const alternatives = new Map<number, Array<CoverageDerivation>>()
+    for (const [courseId, proofs] of directAlternatives) {
+      alternatives.set(
+        courseId,
+        proofs.map((proof) => ({
+          type: 'attempt',
+          proof,
+          hypothetical: hypotheticalProofs.has(proof),
+        })),
+      )
+    }
+    for (const rule of index.rules) {
+      if (!restricted && rule.members.some((member) => member.prerequisiteOnly))
+        continue
+      const memberCourseIds = [
+        ...new Set(rule.members.map((member) => member.courseId)),
+      ]
+      if (
+        !accepted.has(rule.target) ||
+        memberCourseIds.some((id) => !accepted.has(id))
+      )
+        continue
+      const entries = alternatives.get(rule.target) ?? []
+      entries.push({
+        type: 'containment',
+        memberCourseIds,
+        prerequisiteOnly: rule.members.some(
+          (member) => member.prerequisiteOnly,
+        ),
+        hypothetical:
+          !confirmed.has(rule.target) ||
+          memberCourseIds.some((id) => !confirmed.has(id)),
+      })
+      alternatives.set(rule.target, entries)
+    }
+    return alternatives
+  }
   return {
     direct,
-    general: propagate(index, direct, false),
-    prerequisites: propagate(index, direct, true),
+    directAlternatives,
+    general,
+    prerequisites,
     possibleGeneral: propagate(index, possible, false),
     possiblePrerequisites: propagate(index, possible, true),
+    hypotheticalGeneral,
+    hypotheticalPrerequisites,
+    alternativesGeneral: derivations(false),
+    alternativesPrerequisites: derivations(true),
   }
 }
 export function coverageForCourse(
@@ -199,10 +303,15 @@ export function coverageForCourse(
     purpose === 'general'
       ? result.possibleGeneral
       : result.possiblePrerequisites
+  const hypotheticalProof = (
+    purpose === 'general'
+      ? result.hypotheticalGeneral
+      : result.hypotheticalPrerequisites
+  ).get(courseId)
   const proof = confirmed.get(courseId)
-  if (proof) return { status: 'satisfied', proof }
+  if (proof) return { status: 'satisfied', proof, hypotheticalProof }
   const uncertain = possible.get(courseId)
   return uncertain
-    ? { status: 'unknown', proof: uncertain }
-    : { status: 'pending' }
+    ? { status: 'unknown', proof: uncertain, hypotheticalProof }
+    : { status: 'pending', hypotheticalProof }
 }

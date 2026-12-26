@@ -18,6 +18,29 @@ describe('curriculumPrerequisiteApi', () => {
   it('loads every page and maps alternatives', async () => {
     const fetchMock = vi.fn((input: string) => {
       const url = new URL(input)
+      if (url.pathname === '/data-revisions')
+        return Promise.resolve(
+          Response.json({
+            schemaVersion: 2,
+            datasetEpoch: 'prerequisites-test',
+            resources: [
+              {
+                resource: 'catalog-courses',
+                representationVersion: '1',
+                scopes: [
+                  {
+                    type: 'catalog',
+                    catalogId: 26,
+                    exists: true,
+                    revision: '1',
+                    hashSchemaVersion: 1,
+                    contentHash: 'a'.repeat(64),
+                  },
+                ],
+              },
+            ],
+          }),
+        )
       if (url.pathname === '/catalogs')
         return Promise.resolve(
           Response.json({
@@ -33,6 +56,8 @@ describe('curriculumPrerequisiteApi', () => {
           Response.json({
             data: [
               {
+                id: 2601,
+                code: 'MC102',
                 courseId: 10,
                 prerequisites: {
                   any: [
@@ -67,6 +92,8 @@ describe('curriculumPrerequisiteApi', () => {
           Response.json({
             data: [
               {
+                id: 2602,
+                code: 'MC202',
                 courseId: 12,
                 prerequisites: {
                   any: [

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { preparePrerequisiteAttempts } from '@pomi/academic-domain/prerequisite/semester'
 import { useQuery } from '@tanstack/react-query'
 import type { PrerequisiteResult } from '../model/semesterEligibility'
 import type { SemesterPlannerStaticData } from '@pomi/planner-domain/semester'
@@ -78,6 +79,10 @@ export function useSemesterEligibility({
     enabled: Boolean(period),
   })
   const catalogData = catalogQuery.data
+  const attemptIndex = useMemo(
+    () => (attempts ? preparePrerequisiteAttempts(attempts) : undefined),
+    [attempts],
+  )
   return useMemo(() => {
     const labels = new Map([
       ...(coverage.courseLabels ?? []),
@@ -97,6 +102,7 @@ export function useSemesterEligibility({
           found: Boolean(entry),
           rule: entry ? ruleFromApi(entry) : undefined,
           attempts: coverage.ready ? attempts : undefined,
+          attemptIndex: coverage.ready ? attemptIndex : undefined,
           period,
           courseLabels: labels,
           coverage: coverage.data,
@@ -223,6 +229,7 @@ export function useSemesterEligibility({
     catalogId,
     programId,
     attempts,
+    attemptIndex,
     studyPeriodId,
     catalogData,
     needsLatestCatalog,

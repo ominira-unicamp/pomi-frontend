@@ -1,9 +1,10 @@
+import { usePrivateIdentity } from '@pomi/data-client/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   calculateAcademicCoverage,
   createCoverageIndex,
-} from '@pomi/planner-domain/academic-coverage'
+} from '@pomi/academic-domain/coverage'
 import {
   isApprovedStudentCourseAttempt,
   listStudentCourseAttempts,
@@ -11,7 +12,7 @@ import {
 import type {
   CoverageCourse,
   CoveragePeriod,
-} from '@pomi/planner-domain/academic-coverage'
+} from '@pomi/academic-domain/coverage'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { loadPublicCourses } from '@/catalog/data/publicCatalogResources'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
@@ -37,13 +38,17 @@ export function useAcademicCoverage({
     data: ReturnType<typeof calculateAcademicCoverage>
     labels: ReadonlyMap<number, string>
   }>()
-  const active = enabled && Boolean(userId)
+  const identity = usePrivateIdentity(auth.sessionSubject)
+  const active = enabled && Boolean(userId && auth.sessionSubject)
   const history = useQuery({
     queryKey: privateQueryKeys.courseAttempts(
       auth.sessionSubject ?? 'unknown-session',
       userId,
     ),
-    queryFn: () => listStudentCourseAttempts(userId!, auth.getAccessToken),
+    queryFn: () =>
+      identity.withToken(auth.getAccessToken, (token) =>
+        listStudentCourseAttempts(userId!, token),
+      ),
     enabled: active,
     refetchOnWindowFocus: true,
     retry: false,
@@ -100,12 +105,7 @@ export function useAcademicCoverage({
           id: attempt.id,
           courseId: attempt.courseId,
           approved: isApprovedStudentCourseAttempt(attempt),
-          studyPeriod: attempt.studyPeriod
-            ? {
-                year: attempt.studyPeriod.year,
-                yearPeriod: attempt.studyPeriod.yearPeriod,
-              }
-            : null,
+          studyPeriod: attempt.studyPeriod,
         }))
         .sort((a, b) => a.id - b.id),
     [history.data],

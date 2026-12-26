@@ -20,7 +20,8 @@ export const curriculumCatalogQuery = (
         programId ? { programId } : undefined,
         !summary,
       )
-      if (!result.ok) throw new Error(result.error.code)
+      if (!result.ok)
+        throw new Error(result.error.code, { cause: result.error.cause })
       if (!summary) return result.value
       const latest = new Map<
         string,

@@ -1,3 +1,5 @@
+import { createStudentTransport } from '@pomi/data-client/student'
+import { isApprovedOccurrence } from '@pomi/academic-domain/occurrence/status'
 import type {
   ClassTransport,
   ClassSchedule as GeneratedClassSchedule,
@@ -19,6 +21,7 @@ import type {
   updateStudentsInput,
 } from '@ominira/pomi-sdk/generated/app'
 import {
+  getPublicData,
   loadPublicClasses,
   loadPublicMeetings,
   loadPublicStudyPeriods,
@@ -111,7 +114,7 @@ export function getStudentAcademicProfile(
   userId: number,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.students.get(userId, { getAccessToken })
+  return createStudentTransport(pomiSdk, getAccessToken).profile(userId)
 }
 
 export function patchStudentProfile(
@@ -119,10 +122,9 @@ export function patchStudentProfile(
   body: StudentProfilePatch,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.students.update(
+  return createStudentTransport(pomiSdk, getAccessToken).patchProfile(
     userId,
     body as updateStudentsInput['body'],
-    { getAccessToken },
   )
 }
 
@@ -130,16 +132,11 @@ export function listStudyPeriods() {
   return loadPublicStudyPeriods()
 }
 
-export async function getCourseEvaluationForStudyPeriod(
+export function getCourseEvaluationForStudyPeriod(
   courseId: number,
   year: number,
 ): Promise<StudentCourseEvaluationMode | null> {
-  const page = await pomiSdk.data.catalogCourses.list({
-    page: 1,
-    pageSize: 1,
-    filter: { courseId, catalogYear: year },
-  })
-  return page.data[0]?.evaluation ?? null
+  return getPublicData().getCourseEvaluationForStudyPeriod(courseId, year)
 }
 
 export function listClassesForStudentCourseAttempt(
@@ -163,10 +160,8 @@ export function listStudentCourseAttempts(
   userId: number,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.courseAttempts.listAll(
+  return createStudentTransport(pomiSdk, getAccessToken).attempts(
     userId,
-    {},
-    { getAccessToken },
   ) as unknown as Promise<ReadonlyArray<StudentCourseAttempt>>
 }
 
@@ -175,10 +170,9 @@ export function importStudentHistory(
   body: StudentHistoryImport,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.studentHistory.create(
+  return createStudentTransport(pomiSdk, getAccessToken).importHistory(
     userId,
     body as createStudentHistoryInput['body'],
-    { getAccessToken },
   )
 }
 
@@ -229,9 +223,10 @@ export function createStudentCourseAttempt(
   body: StudentCourseAttemptBody,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.courseAttempts.create(userId, body, {
-    getAccessToken,
-  })
+  return createStudentTransport(pomiSdk, getAccessToken).createAttempt(
+    userId,
+    body,
+  )
 }
 
 export function patchStudentCourseAttempt(
@@ -240,9 +235,11 @@ export function patchStudentCourseAttempt(
   body: PatchAttemptBody,
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.courseAttempts.update(userId, attemptId, body, {
-    getAccessToken,
-  })
+  return createStudentTransport(pomiSdk, getAccessToken).patchAttempt(
+    userId,
+    attemptId,
+    body,
+  )
 }
 
 export async function deleteStudentCourseAttempt(
@@ -250,20 +247,16 @@ export async function deleteStudentCourseAttempt(
   attemptId: number,
   getAccessToken: () => Promise<string>,
 ) {
-  await pomiSdk.app.courseAttempts.delete(userId, attemptId, {
-    getAccessToken,
-  })
+  await createStudentTransport(pomiSdk, getAccessToken).deleteAttempt(
+    userId,
+    attemptId,
+  )
 }
 
 export function isApprovedStudentCourseAttempt(
   attempt: Pick<StudentCourseAttempt, 'status'>,
 ) {
-  return [
-    'APPROVED',
-    'APPROVED_BY_ATTENDANCE',
-    'APPROVED_BY_PROFICIENCY',
-    'SUFFICIENT',
-  ].includes(attempt.status)
+  return isApprovedOccurrence(attempt.status)
 }
 
 export async function listCompletedCourseIds(
@@ -319,5 +312,8 @@ export function createStudentProfile(
   body: createStudentsInput['body'],
   getAccessToken: () => Promise<string>,
 ) {
-  return pomiSdk.app.students.create(userId, body, { getAccessToken })
+  return createStudentTransport(pomiSdk, getAccessToken).createProfile(
+    userId,
+    body,
+  )
 }

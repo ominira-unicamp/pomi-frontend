@@ -201,6 +201,11 @@ it('hides covered courses consistently and lists every covered guide course rega
     ],
   }
   input.eligibility.coverage = {
+    directAlternatives: new Map(),
+    hypotheticalGeneral: new Map([[1, proof]]),
+    hypotheticalPrerequisites: new Map(),
+    alternativesGeneral: new Map(),
+    alternativesPrerequisites: new Map(),
     general: new Map([[1, proof]]),
     direct: new Map(),
     prerequisites: new Map(),

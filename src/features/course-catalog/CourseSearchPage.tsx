@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery } from '@pomi/data-client/react'
+import { selectCourses } from '@pomi/data-client/courses'
 import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { disciplinesQuery } from './data/publicPageQueries'
@@ -108,19 +109,12 @@ export function CourseSearchPage({
   const filteredCourses = useMemo(() => {
     const catalogIds = new Set(catalogCoursesQuery.data?.map(({ id }) => id))
     const tagIds = new Set(tagCoursesQuery.data?.map(({ id }) => id))
-    const queryText = normalizeSearch(search.q ?? '')
-    return (coursesQuery.data ?? [])
-      .filter(
-        (course) =>
-          (search.unitId == null || course.unitId === search.unitId) &&
-          (search.catalogYear == null || catalogIds.has(course.id)) &&
-          (search.tagId == null || tagIds.has(course.id)) &&
-          (!queryText ||
-            normalizeSearch(`${course.code} ${course.name}`).includes(
-              queryText,
-            )),
-      )
-      .sort((a, b) => a.code.localeCompare(b.code))
+    return selectCourses(coursesQuery.data ?? [], {
+      unitId: search.unitId,
+      search: search.q,
+      catalogIds: search.catalogYear == null ? undefined : catalogIds,
+      tagIds: search.tagId == null ? undefined : tagIds,
+    })
   }, [
     coursesQuery.data,
     catalogCoursesQuery.data,
@@ -503,12 +497,4 @@ function FilterSelect({
       ]}
     />
   )
-}
-
-function normalizeSearch(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase()
-    .trim()
 }

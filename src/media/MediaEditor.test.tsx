@@ -33,6 +33,40 @@ vi.mock('@/media/mediaApi', () => ({
   removeMedia: mocks.removeMedia,
 }))
 
+vi.mock('@/media/imageCrop', () => ({
+  cropRegion: () => ({ size: 100, left: 0, top: 0 }),
+  renderCrop: vi
+    .fn()
+    .mockResolvedValue(
+      new File(['cropped'], 'avatar.png', { type: 'image/png' }),
+    ),
+}))
+vi.mock('@/components/patterns/ResponsiveDialog', () => ({
+  ResponsiveDialog: ({
+    open,
+    children,
+    footer,
+  }: {
+    open: boolean
+    children: React.ReactNode
+    footer: React.ReactNode
+  }) =>
+    open ? (
+      <div>
+        {children}
+        {footer}
+      </div>
+    ) : null,
+}))
+
+async function confirmCrop() {
+  fireEvent.load(await screen.findByAltText('Prévia do enquadramento'))
+  fireEvent.click(screen.getByRole('button', { name: 'Usar imagem' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Usar imagem' })).toBeNull(),
+  )
+}
+
 function editor(variant?: 'profile') {
   return (
     <MediaEditor
@@ -87,6 +121,7 @@ describe('media editor', () => {
         files: [new File(['image'], 'photo.png', { type: 'image/png' })],
       },
     })
+    await confirmCrop()
     expect(
       await screen.findByAltText('Prévia de avatar do estudante'),
     ).toBeTruthy()
@@ -151,13 +186,13 @@ describe('media editor', () => {
     fireEvent.change(input, {
       target: { files: [new File(['one'], 'one.png', { type: 'image/png' })] },
     })
-    await screen.findByAltText('Prévia de avatar do estudante')
+    await screen.findByAltText('Prévia do enquadramento')
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:preview-one'))
     fireEvent.change(input, {
       target: { files: [new File(['two'], 'two.png', { type: 'image/png' })] },
     })
-    await screen.findByAltText('Prévia de avatar do estudante')
+    await screen.findByAltText('Prévia do enquadramento')
     view.unmount()
     expect(revoke).toHaveBeenCalledWith('blob:preview-two')
   })
@@ -177,6 +212,7 @@ describe('media editor', () => {
         files: [new File(['image'], 'avatar.png', { type: 'image/png' })],
       },
     })
+    await confirmCrop()
     fireEvent.click(screen.getByRole('button', { name: 'Enviar imagem' }))
     await waitFor(() => expect(mocks.uploadMedia).toHaveBeenCalledTimes(1))
     const signal = mocks.uploadMedia.mock.calls[0]?.[3] as AbortSignal
@@ -208,6 +244,7 @@ describe('media editor', () => {
         files: [new File(['image'], 'avatar.png', { type: 'image/png' })],
       },
     })
+    await confirmCrop()
     fireEvent.click(screen.getByRole('button', { name: 'Enviar imagem' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
       'não atende aos formatos ou limites permitidos',

@@ -1,13 +1,38 @@
-import type { IntegralizationInput } from '@pomi/planner-domain/integralization'
+import { resolveCurriculumRequirements } from '@pomi/academic-domain/curriculum/requirements'
+import type { IntegralizationInput as AcademicIntegralizationInput } from '@pomi/academic-domain/integralization'
 import type {
   CatalogProgramOption,
   CourseId,
   CurriculumPlannerStaticData,
   CurriculumSelection,
 } from '@pomi/planner-domain/curriculum'
-import type { CoverageCourse } from '@pomi/planner-domain/academic-coverage'
+import type { CoverageCourse } from '@pomi/academic-domain/coverage'
 import type { CatalogCourse } from '@ominira/pomi-sdk/generated/data'
 import type { StudentCourseAttempt } from '../data/studentApi'
+
+export type IntegralizationInput = AcademicIntegralizationInput &
+  Readonly<{
+    historyAvailable: boolean
+    coverageAvailable: boolean
+  }>
+
+export function historyCatalogYears(
+  occurrences: ReadonlyArray<{
+    studyPeriod: { year: number } | null
+  }>,
+): ReadonlyArray<number> {
+  return occurrences.flatMap((item) =>
+    item.studyPeriod ? [item.studyPeriod.year] : [],
+  )
+}
+
+export type IntegralizationAttempt = Omit<
+  StudentCourseAttempt,
+  'origin' | 'studyPeriod'
+> & {
+  origin?: StudentCourseAttempt['origin']
+  studyPeriod: StudentCourseAttempt['studyPeriod'] | null
+}
 
 export type IntegralizationCatalogData = Readonly<{
   entries: ReadonlyArray<CatalogCourse>
@@ -81,7 +106,7 @@ export function buildIntegralizationInput({
 }: {
   data: CurriculumPlannerStaticData
   selection: CurriculumSelection
-  attempts: ReadonlyArray<StudentCourseAttempt>
+  attempts: ReadonlyArray<IntegralizationAttempt>
   catalog?: IntegralizationCatalogData
   historyAvailable: boolean
 }): IntegralizationInput | undefined {
@@ -89,18 +114,14 @@ export function buildIntegralizationInput({
     (item) => item.id === selection.catalogProgramId,
   )
   if (!program) return undefined
-  const variant =
-    program.variants.find(
-      (item) => item.id === selection.catalogProgramVariantId,
-    ) ?? (program.variants.length === 1 ? program.variants[0] : undefined)
-  const language = program.languages.find(
-    (item) => item.id === selection.languageId,
-  )
-  const sources = [
-    program.baseBlocks,
-    ...(variant ? [variant.blocks] : []),
-    ...(language ? [language.blocks] : []),
-  ]
+  const requirements = resolveCurriculumRequirements({
+    baseBlocks: program.baseBlocks,
+    variants: program.variants,
+    languages: program.languages,
+    selectedVariantId: selection.catalogProgramVariantId,
+    selectedLanguageId: selection.languageId,
+  })
+  const { variant, language } = requirements
   const entries = new Map(catalog?.entries.map((item) => [item.courseId, item]))
   const allCourses = new Map(data.courses.map((item) => [item.id, item]))
   for (const attempt of attempts)
@@ -129,10 +150,13 @@ export function buildIntegralizationInput({
   return {
     courses: [...allCourses.values()],
     blocks: {
-      mandatory: sources.flatMap((item) => item.mandatory),
-      electives: sources.flatMap((item) => item.electives),
+      ...requirements.blocks,
     },
-    electiveLabels: sources.flatMap((source) =>
+    electiveLabels: [
+      program.baseBlocks,
+      ...(variant ? [variant.blocks] : []),
+      ...(language ? [language.blocks] : []),
+    ].flatMap((source) =>
       source.electives.map(
         (requirement, index) =>
           `${requirement.source.type === 'base' ? 'Núcleo comum' : requirement.source.type === 'variant' ? (variant?.name ?? 'Modalidade') : (language?.name ?? 'Língua')} · Bloco eletivo ${index + 1}`,
@@ -142,7 +166,7 @@ export function buildIntegralizationInput({
     maximumSemesters:
       variant?.information?.integralizationMaximumSemesters ?? null,
     extensionHoursRequired: extensionHoursEstimated
-      ? supervisedHours! * 0.1
+      ? supervisedHours * 0.1
       : publishedExtensionHours,
     extensionHoursEstimated,
     extensionApplicable: program.catalog.year >= 2023,
@@ -159,9 +183,6 @@ export function buildIntegralizationInput({
       extensionHours: hours(entries.get(Number(course.id))),
     })),
     occurrences: attempts.map((attempt) => {
-      const facts = attempt as StudentCourseAttempt & {
-        origin?: 'REGULAR' | 'PROFICIENCY' | 'CREDIT_TRANSFER' | 'UNKNOWN'
-      }
       const historical = catalog?.historical
         .find((item) => item.year === attempt.studyPeriod?.year)
         ?.entries.find((item) => item.courseId === attempt.courseId)
@@ -173,7 +194,7 @@ export function buildIntegralizationInput({
         grade: attempt.grade,
         credits: attempt.course.credits,
         origin:
-          facts.origin ??
+          attempt.origin ??
           (attempt.status === 'APPROVED_BY_PROFICIENCY'
             ? 'PROFICIENCY'
             : 'UNKNOWN'),

@@ -1,5 +1,9 @@
 import { notFound } from '@tanstack/react-router'
 import {
+  loadCourseOfferingSchedules,
+  loadCourseOfferings,
+} from './data/courseOfferingsApi'
+import {
   disciplineCatalogsQuery,
   disciplineQuery,
   disciplinesQuery,
@@ -7,6 +11,7 @@ import {
 import { selectCatalog } from './CatalogCourseDetails'
 import type { QueryClient } from '@tanstack/react-query'
 import type { CourseSearch } from './CourseSearchPage'
+import { listCoursesInCatalog } from '@/catalog/data/courseCatalogApi'
 import { loadPublicPage } from '@/app/ssr/publicLoader'
 import { pomiSdk } from '@/api/client'
 import {
@@ -42,13 +47,10 @@ export function loadDisciplineSearch(
                 search.catalogYear,
               ],
               queryFn: () =>
-                pomiSdk.data.courses.listAll(
-                  {
-                    page: 1,
-                    pageSize: 1000,
-                    filter: { catalogYear: search.catalogYear },
-                  },
-                  { signal: options.signal },
+                listCoursesInCatalog(
+                  search.catalogYear!,
+                  options.signal,
+                  options,
                 ),
             }),
           ]
@@ -123,23 +125,13 @@ export function loadDisciplinePage(
         client.fetchQuery({
           queryKey: ['public', 'course-offerings', course.id],
           queryFn: () =>
-            pomiSdk.data.classes.listAll(
-              { page: 1, pageSize: 1000, filter: { courseId: course.id } },
-              { signal: options.signal },
-            ),
+            loadCourseOfferings(course.id, options.signal, options),
           staleTime: 60_000,
         }),
         client.fetchQuery({
           queryKey: ['public', 'course-offering-schedules', course.id],
           queryFn: () =>
-            pomiSdk.data.classSchedules.listAll(
-              {
-                page: 1,
-                pageSize: 1000,
-                filter: { course: { id: course.id } },
-              },
-              { signal: options.signal },
-            ),
+            loadCourseOfferingSchedules(course.id, options.signal, options),
           staleTime: 60_000,
         }),
       ])

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import {
   calculateAcademicCoverage,
   createCoverageIndex,
-} from '@pomi/planner-domain/academic-coverage'
+} from '@pomi/academic-domain/coverage'
 import { SemesterPrerequisiteDetails } from '@/features/semester-planner/components/SemesterEligibilityDetails'
 import { SelectedClassesPanel } from '@/features/semester-planner/components/SelectedClassesPanel'
 import { ClassesGuidePanel } from '@/features/semester-planner/components/ClassesGuidePanel'
