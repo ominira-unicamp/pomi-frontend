@@ -18,6 +18,7 @@ import { HomeDateNavigation } from './HomeDateNavigation'
 import type { ReactNode } from 'react'
 import type { ProfessorEvaluationTarget } from '@/academic-record/components/ProfessorEvaluationDialog'
 import type { StudentClassSchedule } from '@/academic-record/data/studentApi'
+import { FeedbackHomeMessages } from '@/features/feedback'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import { PageContainer, PageHeader } from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -185,6 +186,7 @@ function HomeFrame({
           ) : undefined
         }
       />
+      {auth.initialized && auth.isAuthenticated && <FeedbackHomeMessages />}
       <HomeDateNavigation
         selectedDate={daily.selectedDate}
         onDateChange={daily.onDateChange}

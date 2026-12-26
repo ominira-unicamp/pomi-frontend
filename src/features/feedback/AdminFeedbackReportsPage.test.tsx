@@ -11,6 +11,10 @@ import type { FeedbackReport } from './feedbackReportApi'
 import { AdminAccess } from '@/features/administration'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
+vi.mock('./FeedbackConversation', () => ({
+  FeedbackConversation: () => <div>Conversa do feedback</div>,
+}))
+
 const state = vi.hoisted(() => ({
   authenticated: true,
   initialized: true,
@@ -167,62 +171,33 @@ describe('feedback administration', () => {
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
-  it('marks in progress and saves only modified fields', async () => {
+  it('changes status independently from conversation messages', async () => {
     setup()
     await openFirst()
-    fireEvent.change(screen.getByLabelText('Mensagem da equipe (opcional)'), {
-      target: { value: ' Estamos verificando. ' },
-    })
+    expect(screen.queryByLabelText('Mensagem da equipe (opcional)')).toBeNull()
+    expect(screen.getByText('Conversa do feedback')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Marcar em análise' }))
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         1,
-        { status: 'IN_PROGRESS', adminMessage: 'Estamos verificando.' },
+        { status: 'IN_PROGRESS' },
         expect.any(Function),
       ),
     )
   })
-  it('reopens and removes an existing response with null', async () => {
+  it('reopens without changing the legacy message', async () => {
     setup()
     await screen.findByRole('button', { name: /Falha na inscrição/ })
     await chooseFilter('Status', 'Encerrados')
     fireEvent.click(screen.getByRole('button', { name: /Sugestão encerrada/ }))
-    expect(screen.getByText('Usuário #12')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Mensagem da equipe (opcional)'), {
-      target: { value: '' },
-    })
     fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }))
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         2,
-        { status: 'OPEN', adminMessage: null },
+        { status: 'OPEN' },
         expect.any(Function),
       ),
     )
-  })
-  it('blocks repeated submissions and preserves the draft on failure', async () => {
-    let reject!: (error: Error) => void
-    update.mockReturnValue(
-      new Promise((_, fail) => {
-        reject = fail
-      }),
-    )
-    setup()
-    await openFirst()
-    const input = screen.getByLabelText<HTMLTextAreaElement>(
-      'Mensagem da equipe (opcional)',
-    )
-    fireEvent.change(input, { target: { value: 'Resposta mantida' } })
-    const save = screen.getByRole('button', { name: 'Salvar mensagem' })
-    fireEvent.click(save)
-    fireEvent.click(save)
-    expect(update).toHaveBeenCalledTimes(1)
-    expect((save as HTMLButtonElement).disabled).toBe(true)
-    reject(new Error('offline'))
-    await screen.findByText(
-      'Não foi possível atualizar o feedback. Tente novamente.',
-    )
-    expect(input.value).toBe('Resposta mantida')
   })
   it.each([401, 403])(
     'hides and clears private reports after HTTP %s',

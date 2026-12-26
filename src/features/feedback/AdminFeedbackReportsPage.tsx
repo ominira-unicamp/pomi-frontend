@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@ominira/pomi-sdk'
+import { FeedbackConversation } from './FeedbackConversation'
 import { feedbackFeatureLabels } from './feedbackFeatures'
 import {
   listAdminFeedbackReports,
@@ -24,6 +25,7 @@ import { InlineMessage } from '@/components/patterns/InlineMessage'
 import { Field, FieldLabel } from '@/components/patterns/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -31,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { privateQueryKeys } from '@/integrations/tanstack-query/queryKeys'
 
 const statuses = {
@@ -96,14 +97,16 @@ function AdminFeedbackContent({ isAdmin }: { isAdmin: boolean }) {
   const [status, setStatus] = useState<StatusFilter>('PENDING')
   const [kind, setKind] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [newRepliesOnly, setNewRepliesOnly] = useState(false)
   const [selected, setSelected] = useState<FeedbackReport>()
   const [notice, setNotice] = useState('')
   const reports = useQuery({
     queryKey,
-    queryFn: () => listAdminFeedbackReports(auth.getAccessToken),
+    queryFn: () => listAdminFeedbackReports(auth.getAccessToken, true),
     enabled: isAdmin && !denied,
     retry: false,
     staleTime: 0,
+    refetchInterval: 30_000,
   })
   const queryDenied = accessError(reports.error)
   const blocked = denied ?? queryDenied
@@ -131,6 +134,7 @@ function AdminFeedbackContent({ isAdmin }: { isAdmin: boolean }) {
         (status === 'PENDING'
           ? report.status !== 'CLOSED'
           : report.status === status)) &&
+      (!newRepliesOnly || report.conversation?.hasUserReply === true) &&
       (kind === 'ALL' || report.kind === kind) &&
       normalize(`${report.id} ${report.title} ${report.description}`).includes(
         normalize(search),
@@ -220,6 +224,13 @@ function AdminFeedbackContent({ isAdmin }: { isAdmin: boolean }) {
           />
         </Field>
       </div>
+      <label className="mb-5 flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={newRepliesOnly}
+          onCheckedChange={(checked) => setNewRepliesOnly(checked === true)}
+        />
+        Somente com nova resposta do usuário
+      </label>
       {notice && (
         <div className="mb-4" role="status">
           <InlineMessage>{notice}</InlineMessage>
@@ -273,6 +284,11 @@ function AdminFeedbackContent({ isAdmin }: { isAdmin: boolean }) {
               </span>
               <span className="shrink-0 text-sm font-bold text-primary">
                 {statuses[report.status]}
+                {report.conversation?.hasUserReply && (
+                  <span className="mt-1 block text-xs">
+                    Nova resposta do usuário
+                  </span>
+                )}
               </span>
             </button>
           ))}
@@ -327,12 +343,10 @@ function FeedbackEditor({
   onMissing: () => void
 }) {
   const { auth } = useAdminAccess()
-  const [message, setMessage] = useState(report.adminMessage ?? '')
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
-  const changedMessage = message.trim() !== (report.adminMessage ?? '')
 
   async function save(status?: FeedbackReportStatus) {
     if (inFlight.current) return
@@ -341,7 +355,6 @@ function FeedbackEditor({
     setError('')
     const body: FeedbackReportPatch = {
       ...(status && status !== report.status ? { status } : {}),
-      ...(changedMessage ? { adminMessage: message.trim() || null } : {}),
     }
     try {
       const updated = await updateAdminFeedbackReport(
@@ -350,7 +363,6 @@ function FeedbackEditor({
         auth.getAccessToken,
       )
       setConfirming(false)
-      setMessage(updated.adminMessage ?? '')
       onSaved(updated)
     } catch (failure) {
       const denied = accessError(failure)
@@ -403,30 +415,13 @@ function FeedbackEditor({
           <dd>{formatDate(report.updatedAt)}</dd>
         </div>
       </dl>
-      <Field>
-        <FieldLabel htmlFor="admin-message">
-          Mensagem da equipe (opcional)
-        </FieldLabel>
-        <Textarea
-          id="admin-message"
-          maxLength={5000}
-          rows={5}
-          value={message}
-          disabled={saving}
-          onChange={(event) => setMessage(event.target.value)}
-          aria-describedby="admin-message-help"
-        />
-        <p id="admin-message-help" className="text-xs text-muted-foreground">
-          Visível ao autor identificado em “Meus feedbacks”. {message.length}
-          /5000 caracteres.
-        </p>
-      </Field>
+      <FeedbackConversation key={report.id} reportId={report.id} />
       {error && <InlineMessage variant="error">{error}</InlineMessage>}
       {confirming ? (
         <div className="space-y-3 rounded-md border-2 border-border p-4">
           <p className="font-bold">Encerrar este feedback?</p>
           <p className="text-sm text-muted-foreground">
-            A mensagem da equipe é opcional. Você poderá reabrir depois.
+            O usuário poderá responder e reabrir este feedback.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={saving} onClick={() => void save('CLOSED')}>
@@ -443,13 +438,6 @@ function FeedbackEditor({
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={saving || !changedMessage}
-            onClick={() => void save()}
-          >
-            Salvar mensagem
-          </Button>
           {report.status === 'OPEN' && (
             <Button
               variant="outline"

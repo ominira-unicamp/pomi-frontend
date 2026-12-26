@@ -165,6 +165,18 @@ export const privateQueryKeys = {
       ...privateQueryKeys.userSocial(sessionSubject, userId),
       'profile',
     ] as const,
+  feedbackConversation: (
+    sessionSubject: string,
+    reportId: number,
+    userId?: number,
+  ) =>
+    [
+      'private',
+      sessionSubject,
+      'feedback-conversation',
+      userId ?? 'admin',
+      reportId,
+    ] as const,
   feedbackReports: (sessionSubject: string, userId?: number | null) =>
     [
       'private',

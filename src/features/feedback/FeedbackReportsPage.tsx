@@ -1,11 +1,15 @@
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { MessageSquareText } from 'lucide-react'
+import { FeedbackConversation } from './FeedbackConversation'
 import { feedbackFeatureLabels } from './feedbackFeatures'
 
 import type {
   FeedbackReport,
   FeedbackReportStatus,
 } from '@/features/feedback/feedbackReportApi'
+import { buttonVariants } from '@/components/ui/button'
+import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { UserIdentityState } from '@/features/identity/UserIdentityState'
 import { listUserFeedbackReports } from '@/features/feedback/feedbackReportApi'
 import { useOptionalAuth } from '@/auth/AuthProvider'
@@ -81,13 +85,29 @@ function FeedbackReportCard({ report }: { report: FeedbackReport }) {
         {report.adminMessage && (
           <div className="mt-5 border-l-4 border-primary bg-muted/50 px-4 py-3">
             <p className="text-xs font-black tracking-[0.12em] text-primary uppercase">
-              Mensagem da equipe
+              Mensagem anterior da equipe
             </p>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6">
               {report.adminMessage}
             </p>
           </div>
         )}
+        {report.conversation?.pendingAction && (
+          <p className="mt-4 text-sm font-bold text-primary">
+            {report.conversation.pendingAction === 'REPLY'
+              ? 'A equipe aguarda sua resposta'
+              : 'Confirme se está tudo certo'}
+          </p>
+        )}
+        <div className="mt-4">
+          <Link
+            to="/minhas-solicitacoes"
+            className={buttonVariants({ variant: 'outline' })}
+            search={{ feedback: report.id }}
+          >
+            Abrir conversa
+          </Link>
+        </div>
       </CardContent>
     </Card>
   )
@@ -95,13 +115,15 @@ function FeedbackReportCard({ report }: { report: FeedbackReport }) {
 
 export function FeedbackReportsPage() {
   const auth = useOptionalAuth()
+  const navigate = useNavigate()
+  const { feedback } = useSearch({ from: '/minhas-solicitacoes' })
   const { userId, userQuery } = useUserContext()
   const reportsQuery = useQuery({
     queryKey: privateQueryKeys.feedbackReports(
       auth.sessionSubject ?? 'unknown-session',
       userId,
     ),
-    queryFn: () => listUserFeedbackReports(userId!, auth.getAccessToken),
+    queryFn: () => listUserFeedbackReports(userId!, auth.getAccessToken, true),
     enabled: Boolean(userId),
     retry: false,
   })
@@ -173,6 +195,28 @@ export function FeedbackReportsPage() {
             <FeedbackReportCard key={report.id} report={report} />
           ))}
         </div>
+      )}
+      {feedback && (
+        <ResponsiveDialog
+          open
+          onOpenChange={(open) => {
+            if (!open)
+              void navigate({
+                to: '/minhas-solicitacoes',
+                search: { feedback: undefined },
+              })
+          }}
+          title={`Conversa do feedback #${feedback}`}
+          description="Converse com a equipe do POMI."
+          dialogContentClassName="max-w-2xl"
+          bodyClassName="space-y-4"
+        >
+          <FeedbackConversation
+            key={`${userId}:${feedback}`}
+            reportId={feedback}
+            userId={userId}
+          />
+        </ResponsiveDialog>
       )}
       <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
         <MessageSquareText className="size-4" />
