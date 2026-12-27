@@ -12,7 +12,7 @@ import { routeTree } from '@/routeTree.gen'
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   listEvents: vi.fn(),
-  auth: { isAuthenticated: false },
+  auth: { isAuthenticated: false, initialized: true, login: vi.fn() },
 }))
 
 vi.mock('@/components/AppShell', () => ({
@@ -97,4 +97,23 @@ it('restores the agenda period from the URL and navigates between periods', asyn
   expect(
     await screen.findByRole('link', { name: 'Evento futuro' }),
   ).toBeTruthy()
+})
+
+it('preserves the canonical personal-interest filter and clears an unavailable period when returning to discovery', async () => {
+  const router = renderPath('/eventos?interest=mine&period=unavailable')
+  await screen.findByRole('heading', {
+    name: 'Entre para consultar seus interesses',
+  })
+  expect(router.state.location.search.interest).toBe('mine')
+  expect(router.state.location.search.period).toBe('unavailable')
+  expect(
+    screen
+      .getByRole('button', { name: 'De meu interesse' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: 'Todos os eventos' }))
+  await waitFor(() =>
+    expect(router.state.location.search.interest).toBeUndefined(),
+  )
+  expect(router.state.location.search.period).toBeUndefined()
 })

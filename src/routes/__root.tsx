@@ -8,6 +8,7 @@ import {
 import { Analytics } from '@vercel/analytics/react'
 import type { ReactNode } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
+import { isInvitationEntryUrl } from '@/features/groups'
 import stylesheet from '@/styles.css?url'
 
 import { WelcomeGate } from '@/workflows/onboarding'
@@ -107,7 +108,13 @@ function RouteAnalytics() {
     },
   })
 
-  return <Analytics route={route} path={path} />
+  return (
+    <Analytics
+      route={route}
+      path={path}
+      beforeSend={(event) => (isInvitationEntryUrl(event.url) ? null : event)}
+    />
+  )
 }
 
 function NotFoundPage() {

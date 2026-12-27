@@ -1,6 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
+import { interactionCollectionPrefix } from './interactionQueries'
 import type { ManagedGroupEvent, Tag } from '@ominira/pomi-sdk/generated/app'
 import {
   ContextLink as Link,
@@ -27,6 +28,7 @@ export function EventForm({ event }: { event?: ManagedGroupEvent }) {
   const navigation = useNavigationContext()
   const returnTo = readReturnTo(navigation.search.returnTo, navigation.pathname)
   const { group, own, userId, refresh } = useGroupManagement()
+  const client = useQueryClient()
   const auth = useOptionalAuth()
   const navigate = useNavigate()
   const originalStart = displayLocalDateTime(event?.startsAt ?? null)
@@ -90,10 +92,18 @@ export function EventForm({ event }: { event?: ManagedGroupEvent }) {
             auth.getAccessToken,
           )
         : groupApi.createEvent(userId, group.id, body, auth.getAccessToken),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       savedRef.current = true
       setSavedId(result.id)
       refresh()
+      if (event)
+        await client.invalidateQueries({
+          queryKey: interactionCollectionPrefix(
+            'event',
+            auth.sessionSubject,
+            userId,
+          ),
+        })
       if (event)
         void navigate({
           to: '/grupos/$groupId/gerenciar/eventos/$eventId',

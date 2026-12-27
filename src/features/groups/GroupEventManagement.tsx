@@ -1,5 +1,9 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import {
+  invalidateCommunityVisibility,
+  reconcilePublicInteractionCount,
+} from './interactionQueries'
 import type { ManagedEventsSearch } from '@/lib/navigation'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { groupApi } from '@/features/groups/data/groupApi'
@@ -180,6 +184,7 @@ export function GroupEventCreatePage() {
 
 export function GroupEventDetailPage({ eventId }: { eventId: number }) {
   const { group, own, userId, refresh } = useGroupManagement()
+  const client = useQueryClient()
   const auth = useOptionalAuth()
   const { query, allowed } = useManagedEvents()
   const event = query.data?.find((item) => item.id === eventId)
@@ -188,7 +193,15 @@ export function GroupEventDetailPage({ eventId }: { eventId: number }) {
       kind === 'publish'
         ? groupApi.publishEvent(userId, group.id, eventId, auth.getAccessToken)
         : groupApi.cancelEvent(userId, group.id, eventId, auth.getAccessToken),
-    onSuccess: refresh,
+    onSuccess: async (_result, kind) => {
+      if (kind === 'cancel')
+        await invalidateCommunityVisibility(client, { eventId })
+      else
+        await reconcilePublicInteractionCount(client, 'event', eventId).catch(
+          () => undefined,
+        )
+      refresh()
+    },
   })
   if (!allowed)
     return (

@@ -60,13 +60,22 @@ export function ProfileEditor({
   const tagsQuery = useQuery({
     queryKey: ['public', 'group-tags'],
     queryFn: () => pomiSdk.app.tags.listAll({}),
+    enabled: permissions.includes('GROUP_TAG_MANAGE'),
   })
   const update = useMutation({
     mutationFn: (body: Parameters<typeof groupApi.update>[2]) =>
       groupApi.update(userId, group.id, body, auth.getAccessToken),
-    onSuccess: (updated) => {
-      setName(updated.name)
-      setDescription(updated.description ?? '')
+    onSuccess: (updated, submitted) => {
+      if (submitted.name !== undefined)
+        setName((current) =>
+          current.trim() === submitted.name ? updated.name : current,
+        )
+      if (submitted.description !== undefined)
+        setDescription((current) =>
+          (current.trim() || null) === submitted.description
+            ? (updated.description ?? '')
+            : current,
+        )
       refresh()
     },
   })
@@ -74,6 +83,7 @@ export function ProfileEditor({
     <div className="space-y-6">
       {permissions.includes('GROUP_EDIT') && (
         <section className="border-b border-border pb-6">
+          <h3 className="mb-3 font-extrabold">Identidade</h3>
           <MediaEditor
             label="Avatar do grupo"
             variant="profile"
@@ -124,7 +134,7 @@ export function ProfileEditor({
       )}
       {permissions.includes('GROUP_EDIT') && (
         <div>
-          <h3 className="mb-2 font-extrabold">Contatos</h3>
+          <h3 className="mb-2 font-extrabold">Contatos e links</h3>
           {group.contacts.length === 0 && (
             <p className="mb-3 text-sm text-muted-foreground">
               Nenhum contato informado.
@@ -441,7 +451,7 @@ export function ProfileEditor({
       )}
       {permissions.includes('GROUP_TAG_MANAGE') && (
         <div>
-          <h3 className="mb-2 font-extrabold">Tags</h3>
+          <h3 className="mb-2 font-extrabold">Classificação</h3>
           <div className="mb-3 flex flex-wrap gap-2">
             {group.tags.map((tag) => (
               <Button
@@ -455,6 +465,23 @@ export function ProfileEditor({
               </Button>
             ))}
           </div>
+          {tagsQuery.isPending && (
+            <p className="mb-2 text-sm text-muted-foreground">
+              Carregando tags...
+            </p>
+          )}
+          {tagsQuery.isError && (
+            <div className="mb-2 space-y-2">
+              <Failure message="Não foi possível carregar as tags." />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void tagsQuery.refetch()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          )}
           <form
             className="flex flex-wrap gap-2"
             onSubmit={(event) => {
@@ -469,6 +496,7 @@ export function ProfileEditor({
             <select
               className="pomi-focus min-h-10 min-w-48 rounded-md border-2 border-input bg-background px-3 text-sm"
               aria-label="Escolher tag"
+              disabled={tagsQuery.isPending || tagsQuery.isError}
               value={selectedTagId}
               onChange={(event) => setSelectedTagId(event.target.value)}
             >
@@ -494,7 +522,7 @@ export function ProfileEditor({
       )}
       {update.isSuccess && (
         <p role="status" className="text-sm font-semibold">
-          Alterações salvas.
+          Alteração salva.
         </p>
       )}
     </div>

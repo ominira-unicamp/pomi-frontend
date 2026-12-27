@@ -210,7 +210,7 @@ describe('AppShell', () => {
     expect(profileLink.querySelector('.lucide-lock-keyhole')).toBeTruthy()
   })
 
-  it('puts the personal groups destination in the account menu', async () => {
+  it('keeps groups as the global destination', async () => {
     authState.isAuthenticated = true
     renderShell('/meus-grupos')
     expect(
@@ -224,11 +224,7 @@ describe('AppShell', () => {
       await screen.findByRole('button', { name: 'Abrir menu de Minha conta' }),
       { button: 0, ctrlKey: false },
     )
-    const ownGroups = await screen.findByRole('menuitem', {
-      name: 'Meus grupos',
-    })
-    expect(ownGroups.getAttribute('href')).toBe('/meus-grupos')
-    expect(ownGroups.getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('menuitem', { name: 'Meus grupos' })).toBeNull()
   })
 
   it('marks only the contextual primary destination as active', async () => {

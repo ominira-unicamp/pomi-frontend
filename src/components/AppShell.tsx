@@ -3,7 +3,6 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import {
   ChevronLeft,
   ChevronRight,
-  Handshake,
   Info,
   Laptop,
   LockKeyhole,
@@ -238,9 +237,6 @@ function MobileActionsMenu() {
 function AccountMenu() {
   const { initialized, isAuthenticated, profile, login, register, logout } =
     useAuth()
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  })
   const name = displayName(profile)
 
   if (!initialized) {
@@ -301,19 +297,6 @@ function AccountMenu() {
         <DropdownMenuItem asChild>
           <Link to="/perfil">
             <UserRound /> Meu perfil
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            to="/meus-grupos"
-            aria-current={
-              pathname === '/meus-grupos' ||
-              pathname.startsWith('/meus-grupos/')
-                ? 'page'
-                : undefined
-            }
-          >
-            <Handshake /> Meus grupos
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void logout()}>

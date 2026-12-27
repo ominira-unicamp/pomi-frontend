@@ -73,7 +73,7 @@ export function GroupAccessManagementPage() {
     <section className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold">Acessos e permissões</h2>
+          <h2 className="text-2xl font-extrabold">Funções e acessos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Uma pessoa pode acumular funções. As permissões concedidas por elas
             valem somente neste grupo.
@@ -133,57 +133,6 @@ export function GroupAccessManagementPage() {
           <p className="text-sm text-muted-foreground">
             Nenhuma função cadastrada.
           </p>
-        )}
-      </section>
-      <section className="space-y-3 border-t border-border pt-6">
-        <h3 className="text-lg font-extrabold">Atribuir funções a pessoas</h3>
-        <p className="text-sm text-muted-foreground">
-          Escolha uma pessoa para alterar suas funções, sem editar a definição
-          de cada função.
-        </p>
-        {members.isPending ? (
-          <LoadingState label="Carregando pessoas" />
-        ) : members.isError ? (
-          <Failure message="Não foi possível carregar as pessoas." />
-        ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {members.data
-              .filter((member) => !member.leftAt)
-              .map((member) => (
-                <li
-                  key={member.id}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div>
-                    <p className="flex items-center gap-3 font-bold">
-                      <PersonAvatar
-                        mediaId={member.avatarMediaId}
-                        name={member.studentName}
-                        size="small"
-                      />
-                      {member.studentName}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {member.roles.map((role) => role.name).join(', ') ||
-                        'Sem função de gestão'}
-                    </p>
-                  </div>
-                  <Link
-                    to="/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId"
-                    params={{
-                      groupId: String(group.id),
-                      membershipId: String(member.id),
-                    }}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      size: 'sm',
-                    })}
-                  >
-                    Gerenciar funções
-                  </Link>
-                </li>
-              ))}
-          </ul>
         )}
       </section>
     </section>
@@ -268,7 +217,7 @@ function RoleForm({ role }: { role?: GroupRole }) {
         params={{ groupId: String(group.id) }}
         className="pomi-focus text-sm font-bold text-primary hover:underline"
       >
-        ← Acessos e permissões
+        ← Funções e acessos
       </Link>
       <h2 className="text-2xl font-extrabold">
         {role ? `Função: ${role.name}` : 'Criar função'}
@@ -335,6 +284,52 @@ function RoleForm({ role }: { role?: GroupRole }) {
           </Link>
         </div>
       </form>
+      {role && (
+        <section className="space-y-3 border-t border-border pt-6">
+          <h3 className="font-extrabold">Integrantes desta função</h3>
+          {members.isPending ? (
+            <LoadingState label="Carregando integrantes" />
+          ) : members.isError ? (
+            <Failure message="Não foi possível carregar os integrantes." />
+          ) : members.data.filter(
+              (member) =>
+                !member.leftAt &&
+                member.roles.some((item) => item.id === role.id),
+            ).length ? (
+            <ul className="divide-y divide-border">
+              {members.data
+                .filter(
+                  (member) =>
+                    !member.leftAt &&
+                    member.roles.some((item) => item.id === role.id),
+                )
+                .map((member) => (
+                  <li key={member.id} className="py-3">
+                    <Link
+                      to="/grupos/$groupId/gerenciar/pessoas/$membershipId"
+                      params={{
+                        groupId: String(group.id),
+                        membershipId: String(member.id),
+                      }}
+                      className="pomi-focus inline-flex items-center gap-3 font-bold text-primary hover:underline"
+                    >
+                      <PersonAvatar
+                        mediaId={member.avatarMediaId}
+                        name={member.studentName}
+                        size="small"
+                      />
+                      {member.studentName}
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Nenhum integrante com esta função.
+            </p>
+          )}
+        </section>
+      )}
       {role && (
         <section className="border-t border-border pt-6">
           <h3 className="font-extrabold">Excluir função</h3>
@@ -403,107 +398,5 @@ export function GroupRoleDetailPage({ roleId }: { roleId: number }) {
       title="Função indisponível"
       description="Confira o endereço e tente novamente."
     />
-  )
-}
-
-export function GroupRoleAssignmentPage({
-  membershipId,
-}: {
-  membershipId: number
-}) {
-  const { group, userId, refresh } = useGroupManagement()
-  const auth = useOptionalAuth()
-  const { roles, members, allowed } = useAccessData()
-  const member = members.data?.find(
-    (item) => item.id === membershipId && !item.leftAt,
-  )
-  const update = useMutation({
-    mutationFn: ({ id, assigned }: { id: number; assigned: boolean }) =>
-      groupApi.updateMember(
-        userId,
-        group.id,
-        membershipId,
-        { roles: assigned ? { remove: [id] } : { add: [id] } },
-        auth.getAccessToken,
-      ),
-    onSuccess: refresh,
-  })
-  if (!allowed)
-    return (
-      <ErrorState
-        title="Acesso insuficiente"
-        description="Você não pode atribuir funções."
-      />
-    )
-  if (roles.isPending || members.isPending)
-    return <LoadingState label="Carregando atribuições" />
-  if (roles.isError || members.isError || !member)
-    return (
-      <ErrorState
-        title="Pessoa indisponível"
-        description="Confira o endereço ou sua permissão."
-      />
-    )
-  return (
-    <section className="max-w-2xl space-y-5">
-      <Link
-        to={accessPath}
-        params={{ groupId: String(group.id) }}
-        className="pomi-focus text-sm font-bold text-primary hover:underline"
-      >
-        ← Acessos e permissões
-      </Link>
-      <h2 className="flex items-center gap-3 text-2xl font-extrabold">
-        <PersonAvatar
-          mediaId={member.avatarMediaId}
-          name={member.studentName}
-        />
-        Funções de {member.studentName}
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Uma pessoa pode ter várias funções. Cargos públicos são administrados no
-        vínculo.
-      </p>
-      <ul className="divide-y divide-border rounded-md border border-border">
-        {roles.data.map((role) => {
-          const assigned = member.roles.some((item) => item.id === role.id)
-          return (
-            <li
-              key={role.id}
-              className="flex flex-wrap items-center justify-between gap-2 p-4"
-            >
-              <div>
-                <p className="font-bold">{role.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {role.permissions.length}{' '}
-                  {role.permissions.length === 1 ? 'permissão' : 'permissões'}
-                </p>
-              </div>
-              <Button
-                size="sm"
-                variant={assigned ? 'outline' : 'default'}
-                disabled={update.isPending}
-                onClick={() => {
-                  if (
-                    assigned &&
-                    !window.confirm(
-                      `Retirar ${role.name} de ${member.studentName}?`,
-                    )
-                  )
-                    return
-                  update.mutate({ id: role.id, assigned })
-                }}
-              >
-                {assigned ? 'Remover função' : 'Atribuir função'}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-      {update.isSuccess && <p role="status">Funções atualizadas.</p>}
-      {update.isError && (
-        <Failure message="Não foi possível alterar as funções. A última pessoa capaz de gerenciar acessos precisa manter essa capacidade." />
-      )}
-    </section>
   )
 }

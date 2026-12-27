@@ -1,4 +1,6 @@
 import { Link } from '@tanstack/react-router'
+import { GroupInvitationLinks } from './GroupInvitationLinks'
+import { GroupPositionCatalogue } from './GroupPositionCatalogue'
 import { Failure } from '@/features/groups/EditorFeedback'
 import { useGroupManagement } from '@/features/groups/GroupManagementLayout'
 import { PersonAvatar } from '@/media/IdentityImages'
@@ -11,8 +13,17 @@ import {
 
 import { SentInvitations } from '@/features/groups/SentInvitations'
 
-export function GroupPeopleManagementPage() {
-  const { group, own } = useGroupManagement()
+export function GroupPeopleManagementPage({
+  view = 'members',
+  onViewChange,
+}: {
+  view?: 'members' | 'invitations' | 'positions'
+  onViewChange?: (view: 'members' | 'invitations' | 'positions') => void
+} = {}) {
+  const { group, own, invitationSent, clearInvitationNotice } =
+    useGroupManagement()
+  const canSeeInvitations = own.permissions.includes('MEMBER_MANAGE')
+  const activeView = canSeeInvitations ? view : 'members'
   const { query, allowed } = useManagedMembers()
   const invitations = useManagedInvitations()
   if (!allowed)
@@ -28,7 +39,7 @@ export function GroupPeopleManagementPage() {
     <section className="space-y-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold">Pessoas e convites</h2>
+          <h2 className="text-2xl font-extrabold">Pessoas</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Cargos públicos descrevem a atuação. Funções de gestão definem
             acessos.
@@ -44,10 +55,53 @@ export function GroupPeopleManagementPage() {
           </Link>
         )}
       </div>
-      {own.permissions.includes('MEMBER_MANAGE') && (
-        <SentInvitations invitations={invitations} />
+      {canSeeInvitations && (
+        <nav
+          aria-label="Visões de pessoas"
+          className="flex flex-wrap gap-2 border-b border-border"
+        >
+          <button
+            type="button"
+            aria-current={activeView === 'members' ? 'page' : undefined}
+            onClick={() => {
+              clearInvitationNotice()
+              onViewChange?.('members')
+            }}
+            className={`pomi-focus px-3 py-2 text-sm font-bold ${activeView === 'members' ? 'border-b-2 border-primary text-primary' : ''}`}
+          >
+            Membros
+          </button>
+          <button
+            type="button"
+            aria-current={activeView === 'invitations' ? 'page' : undefined}
+            onClick={() => onViewChange?.('invitations')}
+            className={`pomi-focus px-3 py-2 text-sm font-bold ${activeView === 'invitations' ? 'border-b-2 border-primary text-primary' : ''}`}
+          >
+            Convites
+          </button>
+          <button
+            type="button"
+            aria-current={activeView === 'positions' ? 'page' : undefined}
+            onClick={() => onViewChange?.('positions')}
+            className={`pomi-focus px-3 py-2 text-sm font-bold ${activeView === 'positions' ? 'border-b-2 border-primary text-primary' : ''}`}
+          >
+            Cargos públicos
+          </button>
+        </nav>
       )}
-      {query.isPending ? (
+      {canSeeInvitations && activeView === 'invitations' && invitationSent && (
+        <p role="status" className="text-sm font-semibold">
+          Convite enviado.
+        </p>
+      )}
+      {activeView === 'positions' ? (
+        <GroupPositionCatalogue />
+      ) : activeView === 'invitations' ? (
+        <>
+          <SentInvitations invitations={invitations} />
+          <GroupInvitationLinks />
+        </>
+      ) : query.isPending ? (
         <LoadingState label="Carregando membros" />
       ) : query.isError ? (
         <Failure message="Não foi possível carregar os membros." />

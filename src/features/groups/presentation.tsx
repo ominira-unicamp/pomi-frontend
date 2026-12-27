@@ -1,5 +1,7 @@
 import { CalendarDays, MapPin } from 'lucide-react'
 
+import { CommunityInteraction } from './CommunityInteraction'
+import type { InteractionState } from './interactionQueries'
 import type { GroupEvent } from '@ominira/pomi-sdk/generated/app'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 
@@ -43,9 +45,11 @@ export function localDateTime(value: string | null) {
 export function EventCard({
   event,
   groupName,
+  interaction,
 }: {
   event: GroupEvent
   groupName?: string
+  interaction?: InteractionState
 }) {
   return (
     <article className="flex h-full flex-col rounded-md border-2 border-strong-border bg-card p-5">
@@ -89,6 +93,14 @@ export function EventCard({
         <p className="mt-3 text-xs text-muted-foreground">
           {event.tags.map((tag) => tag.name).join(' · ')}
         </p>
+      )}
+      {interaction && (
+        <CommunityInteraction
+          kind="event"
+          id={event.id}
+          state={interaction}
+          event={event}
+        />
       )}
     </article>
   )

@@ -62,7 +62,8 @@ export function useManagedInvitations() {
 }
 
 export function invitationStatus(invitation: ManagedGroupInvitation) {
-  if (invitation.status === 'PENDING') return 'Pendente'
+  if (invitation.status === 'PENDING')
+    return hasPendingInvitation(invitation) ? 'Pendente' : 'Expirado'
   return {
     ACCEPTED: 'Aceito',
     DECLINED: 'Recusado',

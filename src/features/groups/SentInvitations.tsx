@@ -39,26 +39,37 @@ export function SentInvitations({
             {pending.length}{' '}
             {pending.length === 1 ? 'convite pendente' : 'convites pendentes'}
           </p>
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {[...pending, ...history].map((invitation) => (
-              <li key={invitation.id} className="p-4">
-                <p className="flex items-center gap-3 font-bold">
-                  <PersonAvatar
-                    mediaId={invitation.recipientAvatarMediaId}
-                    name={invitation.recipientName}
-                    size="small"
-                  />
-                  {invitation.recipientName}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {invitationStatus(invitation)} · Enviado em{' '}
-                  {formatGroupDate(invitation.createdAt)}
-                  {hasPendingInvitation(invitation) &&
-                    ` · Válido até ${formatGroupDate(invitation.expiresAt)}`}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {[
+            { title: 'Pendentes', items: pending },
+            { title: 'Histórico', items: history },
+          ].map(
+            ({ title, items }) =>
+              items.length > 0 && (
+                <div key={title} className="mt-4">
+                  <h4 className="mb-2 font-bold">{title}</h4>
+                  <ul className="divide-y divide-border rounded-md border border-border">
+                    {items.map((invitation) => (
+                      <li key={invitation.id} className="p-4">
+                        <p className="flex items-center gap-3 font-bold">
+                          <PersonAvatar
+                            mediaId={invitation.recipientAvatarMediaId}
+                            name={invitation.recipientName}
+                            size="small"
+                          />
+                          {invitation.recipientName}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {invitationStatus(invitation)} · Enviado em{' '}
+                          {formatGroupDate(invitation.createdAt)}
+                          {hasPendingInvitation(invitation) &&
+                            ` · Válido até ${formatGroupDate(invitation.expiresAt)}`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ),
+          )}
         </>
       )}
     </section>

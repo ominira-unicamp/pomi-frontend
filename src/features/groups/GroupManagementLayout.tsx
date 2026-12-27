@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
-import { createContext, useContext, useEffect, useRef } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 import { groupApi } from './data/groupApi'
 import { canOrganizeEvents } from './groupNavigation'
@@ -22,6 +22,9 @@ type ManagementContext = {
   own: OwnGroupMembership
   userId: number
   refresh: () => void
+  invitationSent: boolean
+  markInvitationSent: () => void
+  clearInvitationNotice: () => void
 }
 const context = createContext<ManagementContext | null>(null)
 
@@ -36,6 +39,10 @@ export function GroupManagementLayout({ groupId }: { groupId: number }) {
     select: (state) => state.location.pathname,
   })
   const contentRef = useRef<HTMLDivElement>(null)
+  const [invitationNotice, setInvitationNotice] = useState<{
+    groupId: number
+    userId: number
+  }>()
   useEffect(() => {
     contentRef.current?.focus()
   }, [pathname])
@@ -124,6 +131,11 @@ export function GroupManagementLayout({ groupId }: { groupId: number }) {
     group: group.data,
     own,
     userId,
+    invitationSent:
+      invitationNotice?.groupId === groupId &&
+      invitationNotice.userId === userId,
+    markInvitationSent: () => setInvitationNotice({ groupId, userId }),
+    clearInvitationNotice: () => setInvitationNotice(undefined),
     refresh: () => {
       void queryClient.invalidateQueries({ queryKey: ['public', 'groups'] })
       void queryClient.invalidateQueries({
@@ -137,32 +149,31 @@ export function GroupManagementLayout({ groupId }: { groupId: number }) {
       })
     },
   }
-  const operationLinks = [
+  const links = [
+    { label: 'Visão geral', to: '/grupos/$groupId/gerenciar', enabled: true },
     {
       label: 'Eventos',
       to: '/grupos/$groupId/gerenciar/eventos',
       enabled: canOrganizeEvents(own.permissions),
     },
     {
-      label: 'Pessoas e convites',
+      label: 'Pessoas',
       to: '/grupos/$groupId/gerenciar/pessoas',
       enabled:
         own.permissions.includes('MEMBER_MANAGE') ||
         own.permissions.includes('ROLE_MANAGE'),
     },
-  ] as const
-  const configurationLinks = [
     {
-      label: 'Perfil',
+      label: 'Funções e acessos',
+      to: '/grupos/$groupId/gerenciar/acessos',
+      enabled: own.permissions.includes('ROLE_MANAGE'),
+    },
+    {
+      label: 'Configurações',
       to: '/grupos/$groupId/gerenciar/perfil',
       enabled:
         own.permissions.includes('GROUP_EDIT') ||
         own.permissions.includes('GROUP_TAG_MANAGE'),
-    },
-    {
-      label: 'Acessos',
-      to: '/grupos/$groupId/gerenciar/acessos',
-      enabled: own.permissions.includes('ROLE_MANAGE'),
     },
   ] as const
   return (
@@ -171,7 +182,7 @@ export function GroupManagementLayout({ groupId }: { groupId: number }) {
         <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              Espaço de trabalho
+              Gerenciamento do grupo
             </p>
             <h1 className="flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
               <GroupAvatar
@@ -193,45 +204,37 @@ export function GroupManagementLayout({ groupId }: { groupId: number }) {
               params={{ groupId: String(groupId) }}
               className="pomi-focus text-primary hover:underline"
             >
-              Perfil público
+              Ver página pública
             </Link>
           </div>
         </header>
         <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
           <nav
-            aria-label="Espaço de trabalho do grupo"
+            aria-label="Gerenciamento do grupo"
             className="flex min-w-0 flex-wrap gap-5 lg:flex-col"
           >
-            {[
-              { label: 'Operação', items: operationLinks },
-              { label: 'Configurações', items: configurationLinks },
-            ].map(({ label, items }) =>
-              items.some((item) => item.enabled) ? (
-                <div key={label} className="min-w-0 space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    {label}
-                  </p>
-                  <div className="flex flex-wrap gap-2 lg:flex-col">
-                    {items
-                      .filter((item) => item.enabled)
-                      .map((item) => (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          params={{ groupId: String(groupId) }}
-                          activeProps={{
-                            'aria-current': 'page',
-                            className: 'bg-primary text-primary-foreground',
-                          }}
-                          className="pomi-focus rounded-md border border-border px-3 py-2 text-sm font-bold hover:bg-muted"
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
-                  </div>
-                </div>
-              ) : null,
-            )}
+            <div className="flex flex-wrap gap-2 lg:flex-col">
+              {links
+                .filter((item) => item.enabled)
+                .map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    params={{ groupId: String(groupId) }}
+                    activeOptions={{
+                      exact: item.to === '/grupos/$groupId/gerenciar',
+                    }}
+                    activeProps={{
+                      'aria-current': 'page',
+                      className:
+                        'bg-primary text-primary-foreground underline underline-offset-4',
+                    }}
+                    className="pomi-focus rounded-md border border-border px-3 py-2 text-sm font-bold hover:bg-muted"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+            </div>
           </nav>
           <div
             ref={contentRef}

@@ -76,9 +76,30 @@ describe('partial group permissions', () => {
       ),
     )
     expect((await screen.findByRole('status')).textContent).toContain(
-      'Alterações salvas.',
+      'Alteração salva.',
     )
     expect(refresh).toHaveBeenCalled()
+  })
+  it('preserves an unsaved identity draft when a tag is saved', async () => {
+    renderEditor(
+      <ProfileEditor
+        group={group as never}
+        userId={7}
+        permissions={['GROUP_EDIT', 'GROUP_TAG_MANAGE']}
+        refresh={vi.fn()}
+      />,
+    )
+    const name = screen.getByRole('textbox', {
+      name: 'Nome',
+    })
+    fireEvent.change(name, { target: { value: 'Rascunho' } })
+    await screen.findByRole('option', { name: 'Cultura' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Escolher tag' }), {
+      target: { value: '3' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar tag' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(name).toHaveProperty('value', 'Rascunho')
   })
   it('lets a tag manager add a tag without exposing name editing or archive', async () => {
     renderEditor(

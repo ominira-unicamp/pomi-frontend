@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   get: vi.fn(),
   ownMemberships: vi.fn(),
+  ownPositions: vi.fn(),
+  positionOptions: vi.fn(),
+  followedGroups: vi.fn(),
+  followerCounts: vi.fn(),
   invitations: vi.fn(),
   accept: vi.fn(),
   decline: vi.fn(),
@@ -43,6 +47,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => mocks.navigate,
+  useBlocker: vi.fn(),
 }))
 vi.mock('@/auth/AuthProvider', () => ({ useOptionalAuth: () => mocks.auth }))
 vi.mock('@/features/identity', () => ({
@@ -72,6 +77,20 @@ const membership = {
 
 describe('personal group participation', () => {
   beforeEach(() => {
+    mocks.ownPositions.mockReset().mockResolvedValue(
+      membership.positions.map((position) => ({
+        ...position,
+        definitionId: null,
+        sortOrder: 0,
+      })),
+    )
+    mocks.positionOptions.mockReset().mockResolvedValue([])
+    mocks.followedGroups.mockReset().mockResolvedValue({
+      data: [],
+      links: { next: null },
+      total: 0,
+      quantity: 0,
+    })
     mocks.auth.isAuthenticated = true
     mocks.student.userId = 7
     mocks.list
@@ -182,9 +201,11 @@ describe('personal group participation', () => {
       await screen.findByRole('heading', { name: 'Meus grupos ativos' }),
     ).toBeTruthy()
     const expand = await screen.findByRole('button', {
-      name: 'Ver 3 convites',
+      name: 'Ver todos os convites',
     })
-    expect(screen.queryByRole('button', { name: 'Aceitar convite' })).toBeNull()
+    expect(
+      screen.getAllByRole('button', { name: 'Aceitar convite' }),
+    ).toHaveLength(2)
     fireEvent.click(expand)
     expect(
       screen.getAllByRole('button', { name: 'Aceitar convite' }),
@@ -212,7 +233,7 @@ describe('personal group participation', () => {
       screen.getByRole('button', { name: 'Tentar novamente' }),
     ).toBeTruthy()
   })
-  it('offers a direct event workspace link for each authorized group', async () => {
+  it('offers the overview for each authorized group', async () => {
     mocks.list.mockResolvedValue([
       { id: 42, name: 'Coletivo Cultural', avatarMediaId: 'group-avatar' },
       { id: 43, name: 'Centro Acadêmico' },
@@ -223,20 +244,17 @@ describe('personal group participation', () => {
     ])
     renderPage(<MyGroupsPage />)
     const links = await screen.findAllByRole('link', {
-      name: 'Organizar eventos',
+      name: 'Gerenciar',
     })
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/grupos/42/gerenciar/eventos',
-      '/grupos/43/gerenciar/eventos',
+      '/grupos/42/gerenciar',
+      '/grupos/43/gerenciar',
     ])
     expect(screen.getAllByRole('link', { name: 'Ver grupo' })).toHaveLength(2)
-    expect(
-      screen.getAllByRole('link', { name: 'Minha participação' }),
-    ).toHaveLength(2)
     expect(screen.queryByText('Você não tem convites pendentes.')).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Comunidade' })).toBeNull()
   })
-  it('routes member managers to people and keeps ordinary members in their own area', async () => {
+  it('offers management only to authorized members', async () => {
     mocks.ownMemberships.mockResolvedValue([
       { ...membership, id: 9, groupId: 42, permissions: ['MEMBER_MANAGE'] },
       { ...membership, id: 10, groupId: 43, permissions: [] },
@@ -247,10 +265,10 @@ describe('personal group participation', () => {
     ])
     renderPage(<MyGroupsPage />)
     expect(
-      (
-        await screen.findByRole('link', { name: 'Abrir espaço de trabalho' })
-      ).getAttribute('href'),
-    ).toBe('/grupos/42/gerenciar/pessoas')
+      (await screen.findByRole('link', { name: 'Gerenciar' })).getAttribute(
+        'href',
+      ),
+    ).toBe('/grupos/42/gerenciar')
     expect(screen.queryByRole('link', { name: 'Organizar eventos' })).toBeNull()
   })
   it('changes only the own visibility and does not offer management without permission', async () => {
@@ -295,4 +313,20 @@ describe('personal group participation', () => {
       }),
     )
   })
+  it.each(['joined', 'already_member', 'already_redeemed'] as const)(
+    'shows an accurate invitation outcome without granting access: %s',
+    async (entry) => {
+      mocks.ownMemberships.mockResolvedValue([membership])
+      renderPage(<MyGroupMembershipPage groupId={42} entry={entry} />)
+      const message =
+        entry === 'joined'
+          ? /Ingresso confirmado/
+          : entry === 'already_member'
+            ? /Este convite não alterou seus cargos ou acessos/
+            : /Nenhum cargo ou acesso foi reaplicado/
+      expect(await screen.findByText(message)).toBeTruthy()
+      expect(mocks.visibility).not.toHaveBeenCalled()
+      expect(screen.queryByRole('link', { name: 'Gerenciar grupo' })).toBeNull()
+    },
+  )
 })

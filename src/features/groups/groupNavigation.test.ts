@@ -6,27 +6,27 @@ import {
 
 describe('group workspace destinations', () => {
   it.each(['EVENT_CREATE', 'EVENT_EDIT', 'EVENT_PUBLISH'] as const)(
-    'opens events for %s without requiring another event capability',
+    'opens the overview for %s and recognizes event access',
     (permission) => {
       expect(canOrganizeEvents([permission])).toBe(true)
       expect(groupWorkspaceDestination([permission])).toBe(
-        '/grupos/$groupId/gerenciar/eventos',
+        '/grupos/$groupId/gerenciar',
       )
     },
   )
 
-  it('sends other managers to the first section they may access', () => {
+  it('opens the overview for other managers', () => {
     expect(groupWorkspaceDestination(['MEMBER_MANAGE'])).toBe(
-      '/grupos/$groupId/gerenciar/pessoas',
+      '/grupos/$groupId/gerenciar',
     )
     expect(groupWorkspaceDestination(['ROLE_MANAGE'])).toBe(
-      '/grupos/$groupId/gerenciar/acessos',
+      '/grupos/$groupId/gerenciar',
     )
     expect(groupWorkspaceDestination(['GROUP_EDIT'])).toBe(
-      '/grupos/$groupId/gerenciar/perfil',
+      '/grupos/$groupId/gerenciar',
     )
     expect(groupWorkspaceDestination(['GROUP_TAG_MANAGE'])).toBe(
-      '/grupos/$groupId/gerenciar/perfil',
+      '/grupos/$groupId/gerenciar',
     )
     expect(canOrganizeEvents(['MEMBER_MANAGE'])).toBe(false)
   })

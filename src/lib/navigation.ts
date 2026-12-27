@@ -173,8 +173,24 @@ function originSearch(
     return readCatalogSearch(search)
   if (pathname === '/situacao-do-curso') return readSituationSearch(search)
   if (pathname === '/pessoas') return readPeopleSearch(search)
-  if (pathname === '/eventos')
-    return { period: choice(search.period, ['past', 'undated']) }
+  if (pathname === '/eventos') {
+    const interest =
+      search.interest === 'mine' ||
+      search.interest === true ||
+      search.interest === 'true'
+        ? 'mine'
+        : undefined
+    return {
+      interest,
+      period: interest
+        ? choice(search.period, ['past', 'unavailable'])
+        : choice(search.period, ['past', 'undated']),
+    }
+  }
+  if (pathname === '/grupos') return { q: readText(search.q) }
+  if (pathname === '/meus-grupos') return {}
+  if (/^\/grupos\/[1-9]\d*\/gerenciar\/pessoas$/.test(pathname))
+    return { view: choice(search.view, ['invitations', 'positions']) }
   if (/^\/grupos\/[1-9]\d*\/gerenciar\/eventos$/.test(pathname))
     return readManagedEventsSearch(search)
   if (/^\/grupos\/[1-9]\d*$/.test(pathname)) return {}

@@ -3,8 +3,13 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 
 import { groupApi } from './data/groupApi'
-import { canOrganizeEvents, groupWorkspaceDestination } from './groupNavigation'
+import { GroupPositionEditor } from './GroupPositionEditor'
+import {
+  groupWorkspaceDestination
+} from './groupNavigation'
 import { formatEventDate, permissionLabels } from './presentation'
+import type {
+  readGroupEntryOutcome} from './groupNavigation';
 import { UserIdentityState } from '@/features/identity/UserIdentityState'
 import { GroupAvatar } from '@/media/IdentityImages'
 import { useOptionalAuth } from '@/auth/AuthProvider'
@@ -19,7 +24,13 @@ import { buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useUserContext } from '@/features/identity'
 
-export function MyGroupMembershipPage({ groupId }: { groupId: number }) {
+export function MyGroupMembershipPage({
+  groupId,
+  entry,
+}: {
+  groupId: number
+  entry?: ReturnType<typeof readGroupEntryOutcome>
+}) {
   const auth = useOptionalAuth()
   const { userId, userQuery } = useUserContext()
   const queryClient = useQueryClient()
@@ -130,6 +141,18 @@ export function MyGroupMembershipPage({ groupId }: { groupId: number }) {
 
   return (
     <PageContainer>
+      {entry && (
+        <p
+          role="status"
+          className="mb-4 rounded-md border border-border p-3 text-sm"
+        >
+          {entry === 'joined'
+            ? 'Ingresso confirmado. Revise seus cargos e a visibilidade abaixo.'
+            : entry === 'already_member'
+              ? 'Você já participa deste grupo. Este convite não alterou seus cargos ou acessos.'
+              : 'Seu ingresso por este link já havia sido confirmado. Nenhum cargo ou acesso foi reaplicado.'}
+        </p>
+      )}
       <Link
         to="/meus-grupos"
         className="pomi-focus mb-6 inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-primary"
@@ -211,41 +234,49 @@ export function MyGroupMembershipPage({ groupId }: { groupId: number }) {
             </p>
           )}
         </section>
-        <section aria-labelledby="positions-title">
-          <h2 id="positions-title" className="mb-3 text-xl font-extrabold">
-            Cargos públicos
-          </h2>
-          {own.positions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nenhum cargo registrado.
+        {!own.leftAt && !group.isError ? (
+          <GroupPositionEditor
+            userId={userId}
+            groupId={groupId}
+            membershipId={own.id}
+          />
+        ) : (
+          <section aria-labelledby="positions-title">
+            <h2 id="positions-title" className="mb-3 text-xl font-extrabold">
+              Cargos públicos
+            </h2>
+            {own.positions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum cargo registrado.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {own.positions.map((position) => (
+                  <li
+                    key={position.id}
+                    className="rounded-md border border-border p-3"
+                  >
+                    <strong>{position.title}</strong>
+                    {(position.startedAt || position.endedAt) && (
+                      <p className="text-sm text-muted-foreground">
+                        {position.startedAt
+                          ? formatEventDate(position.startedAt)
+                          : 'Início não informado'}{' '}
+                        até{' '}
+                        {position.endedAt
+                          ? formatEventDate(position.endedAt)
+                          : 'Fim não informado'}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Cargos descrevem sua atuação e não concedem acesso administrativo.
             </p>
-          ) : (
-            <ul className="space-y-2">
-              {own.positions.map((position) => (
-                <li
-                  key={position.id}
-                  className="rounded-md border border-border p-3"
-                >
-                  <strong>{position.title}</strong>
-                  {(position.startedAt || position.endedAt) && (
-                    <p className="text-sm text-muted-foreground">
-                      {position.startedAt
-                        ? formatEventDate(position.startedAt)
-                        : 'Início não informado'}{' '}
-                      até{' '}
-                      {position.endedAt
-                        ? formatEventDate(position.endedAt)
-                        : 'Fim não informado'}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Cargos descrevem sua atuação e não concedem acesso administrativo.
-          </p>
-        </section>
+          </section>
+        )}
         <section aria-labelledby="access-title">
           <h2 id="access-title" className="mb-3 text-xl font-extrabold">
             Acessos neste grupo
@@ -272,9 +303,7 @@ export function MyGroupMembershipPage({ groupId }: { groupId: number }) {
             params={{ groupId: String(groupId) }}
             className={buttonVariants()}
           >
-            {canOrganizeEvents(own.permissions)
-              ? 'Organizar eventos'
-              : 'Abrir espaço de trabalho'}
+            Gerenciar grupo
           </Link>
         )}
       </div>

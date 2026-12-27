@@ -45,3 +45,34 @@ export const groupMembershipsQueryOptions = (
     enabled: Boolean(userId),
     retry: false,
   })
+
+export const normalizedInteractionIds = (ids: ReadonlyArray<number>) =>
+  [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))].sort(
+    (a, b) => a - b,
+  )
+
+export const publicGroupFollowerCountsQueryOptions = (
+  ids: ReadonlyArray<number>,
+) => {
+  const normalized = normalizedInteractionIds(ids)
+  return queryOptions({
+    queryKey: ['public', 'group-follower-counts', normalized] as const,
+    queryFn: ({ signal }) => groupApi.followerCounts(normalized, signal),
+    enabled: normalized.length > 0,
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+export const publicGroupEventInterestCountsQueryOptions = (
+  ids: ReadonlyArray<number>,
+) => {
+  const normalized = normalizedInteractionIds(ids)
+  return queryOptions({
+    queryKey: ['public', 'group-event-interest-counts', normalized] as const,
+    queryFn: ({ signal }) => groupApi.interestCounts(normalized, signal),
+    enabled: normalized.length > 0,
+    staleTime: 30_000,
+    retry: false,
+  })
+}

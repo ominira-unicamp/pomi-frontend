@@ -32,6 +32,7 @@ import { Route as SituacaoDoCursoRouteImport } from './routes/situacao-do-curso'
 import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as TaxonomiaRouteImport } from './routes/taxonomia'
 import { Route as AdminFeedbacksRouteImport } from './routes/admin.feedbacks'
+import { Route as ConvitesGruposRouteImport } from './routes/convites.grupos'
 import { Route as CursosIndexRouteImport } from './routes/cursos.index'
 import { Route as CursosProgramIdRouteImport } from './routes/cursos.$programId'
 import { Route as DisciplinasIndexRouteImport } from './routes/disciplinas.index'
@@ -76,6 +77,7 @@ import { Route as GruposGroupIdGerenciarPessoasMembershipIdRouteImport } from '.
 import { Route as GruposGroupIdGerenciarPessoasConvidarRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.convidar'
 import { Route as GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRouteImport } from './routes/grupos.$groupId_.gerenciar.acessos_.atribuicoes.$membershipId'
 import { Route as GruposGroupIdGerenciarEventosEventIdEditarRouteImport } from './routes/grupos.$groupId_.gerenciar.eventos_.$eventId_.editar'
+import { Route as GruposGroupIdGerenciarPessoasLinksNovoRouteImport } from './routes/grupos.$groupId_.gerenciar.pessoas_.links.novo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -192,6 +194,11 @@ const AdminFeedbacksRoute = AdminFeedbacksRouteImport.update({
   id: '/feedbacks',
   path: '/feedbacks',
   getParentRoute: () => AdminRoute,
+} as any)
+const ConvitesGruposRoute = ConvitesGruposRouteImport.update({
+  id: '/convites/grupos',
+  path: '/convites/grupos',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CursosIndexRoute = CursosIndexRouteImport.update({
   id: '/',
@@ -436,6 +443,12 @@ const GruposGroupIdGerenciarEventosEventIdEditarRoute =
     path: '/eventos/$eventId/editar',
     getParentRoute: () => GruposGroupIdGerenciarRoute,
   } as any)
+const GruposGroupIdGerenciarPessoasLinksNovoRoute =
+  GruposGroupIdGerenciarPessoasLinksNovoRouteImport.update({
+    id: '/pessoas_/links/novo',
+    path: '/pessoas/links/novo',
+    getParentRoute: () => GruposGroupIdGerenciarRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -461,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/sobre': typeof SobreRoute
   '/taxonomia': typeof TaxonomiaRouteWithChildren
   '/admin/feedbacks': typeof AdminFeedbacksRoute
+  '/convites/grupos': typeof ConvitesGruposRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
   '/disciplinas/$courseCode': typeof DisciplinasCourseCodeRouteWithChildren
   '/editais-de-intercambio/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
@@ -505,6 +519,7 @@ export interface FileRoutesByFullPath {
   '/grupos/$groupId/gerenciar/pessoas/convidar': typeof GruposGroupIdGerenciarPessoasConvidarRoute
   '/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId': typeof GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute
   '/grupos/$groupId/gerenciar/eventos/$eventId/editar': typeof GruposGroupIdGerenciarEventosEventIdEditarRoute
+  '/grupos/$groupId/gerenciar/pessoas/links/novo': typeof GruposGroupIdGerenciarPessoasLinksNovoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -521,6 +536,7 @@ export interface FileRoutesByTo {
   '/situacao-do-curso': typeof SituacaoDoCursoRoute
   '/sobre': typeof SobreRoute
   '/admin/feedbacks': typeof AdminFeedbacksRoute
+  '/convites/grupos': typeof ConvitesGruposRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
   '/editais-de-intercambio/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
   '/eventos/$eventId': typeof EventosEventIdRoute
@@ -563,6 +579,7 @@ export interface FileRoutesByTo {
   '/grupos/$groupId/gerenciar/pessoas/convidar': typeof GruposGroupIdGerenciarPessoasConvidarRoute
   '/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId': typeof GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute
   '/grupos/$groupId/gerenciar/eventos/$eventId/editar': typeof GruposGroupIdGerenciarEventosEventIdEditarRoute
+  '/grupos/$groupId/gerenciar/pessoas/links/novo': typeof GruposGroupIdGerenciarPessoasLinksNovoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -589,6 +606,7 @@ export interface FileRoutesById {
   '/sobre': typeof SobreRoute
   '/taxonomia': typeof TaxonomiaRouteWithChildren
   '/admin/feedbacks': typeof AdminFeedbacksRoute
+  '/convites/grupos': typeof ConvitesGruposRoute
   '/cursos/$programId': typeof CursosProgramIdRoute
   '/disciplinas/$courseCode': typeof DisciplinasCourseCodeRouteWithChildren
   '/editais-de-intercambio_/configuracoes': typeof EditaisDeIntercambioConfiguracoesRoute
@@ -633,6 +651,7 @@ export interface FileRoutesById {
   '/grupos/$groupId_/gerenciar/pessoas_/convidar': typeof GruposGroupIdGerenciarPessoasConvidarRoute
   '/grupos/$groupId_/gerenciar/acessos_/atribuicoes/$membershipId': typeof GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute
   '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar': typeof GruposGroupIdGerenciarEventosEventIdEditarRoute
+  '/grupos/$groupId_/gerenciar/pessoas_/links/novo': typeof GruposGroupIdGerenciarPessoasLinksNovoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -660,6 +679,7 @@ export interface FileRouteTypes {
     | '/sobre'
     | '/taxonomia'
     | '/admin/feedbacks'
+    | '/convites/grupos'
     | '/cursos/$programId'
     | '/disciplinas/$courseCode'
     | '/editais-de-intercambio/configuracoes'
@@ -704,6 +724,7 @@ export interface FileRouteTypes {
     | '/grupos/$groupId/gerenciar/pessoas/convidar'
     | '/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId'
     | '/grupos/$groupId/gerenciar/eventos/$eventId/editar'
+    | '/grupos/$groupId/gerenciar/pessoas/links/novo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -720,6 +741,7 @@ export interface FileRouteTypes {
     | '/situacao-do-curso'
     | '/sobre'
     | '/admin/feedbacks'
+    | '/convites/grupos'
     | '/cursos/$programId'
     | '/editais-de-intercambio/configuracoes'
     | '/eventos/$eventId'
@@ -762,6 +784,7 @@ export interface FileRouteTypes {
     | '/grupos/$groupId/gerenciar/pessoas/convidar'
     | '/grupos/$groupId/gerenciar/acessos/atribuicoes/$membershipId'
     | '/grupos/$groupId/gerenciar/eventos/$eventId/editar'
+    | '/grupos/$groupId/gerenciar/pessoas/links/novo'
   id:
     | '__root__'
     | '/'
@@ -787,6 +810,7 @@ export interface FileRouteTypes {
     | '/sobre'
     | '/taxonomia'
     | '/admin/feedbacks'
+    | '/convites/grupos'
     | '/cursos/$programId'
     | '/disciplinas/$courseCode'
     | '/editais-de-intercambio_/configuracoes'
@@ -831,6 +855,7 @@ export interface FileRouteTypes {
     | '/grupos/$groupId_/gerenciar/pessoas_/convidar'
     | '/grupos/$groupId_/gerenciar/acessos_/atribuicoes/$membershipId'
     | '/grupos/$groupId_/gerenciar/eventos_/$eventId_/editar'
+    | '/grupos/$groupId_/gerenciar/pessoas_/links/novo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -856,6 +881,7 @@ export interface RootRouteChildren {
   SituacaoDoCursoRoute: typeof SituacaoDoCursoRoute
   SobreRoute: typeof SobreRoute
   TaxonomiaRoute: typeof TaxonomiaRouteWithChildren
+  ConvitesGruposRoute: typeof ConvitesGruposRoute
   EditaisDeIntercambioConfiguracoesRoute: typeof EditaisDeIntercambioConfiguracoesRoute
   PerfisPublicIdRoute: typeof PerfisPublicIdRoute
   PlanejamentosDeSemestrePlanejamentoIdRoute: typeof PlanejamentosDeSemestrePlanejamentoIdRoute
@@ -1026,6 +1052,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/feedbacks'
       preLoaderRoute: typeof AdminFeedbacksRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/convites/grupos': {
+      id: '/convites/grupos'
+      path: '/convites/grupos'
+      fullPath: '/convites/grupos'
+      preLoaderRoute: typeof ConvitesGruposRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/cursos/': {
       id: '/cursos/'
@@ -1335,6 +1368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GruposGroupIdGerenciarEventosEventIdEditarRouteImport
       parentRoute: typeof GruposGroupIdGerenciarRoute
     }
+    '/grupos/$groupId_/gerenciar/pessoas_/links/novo': {
+      id: '/grupos/$groupId_/gerenciar/pessoas_/links/novo'
+      path: '/pessoas/links/novo'
+      fullPath: '/grupos/$groupId/gerenciar/pessoas/links/novo'
+      preLoaderRoute: typeof GruposGroupIdGerenciarPessoasLinksNovoRouteImport
+      parentRoute: typeof GruposGroupIdGerenciarRoute
+    }
   }
 }
 
@@ -1418,6 +1458,7 @@ interface GruposGroupIdGerenciarRouteChildren {
   GruposGroupIdGerenciarPessoasConvidarRoute: typeof GruposGroupIdGerenciarPessoasConvidarRoute
   GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute: typeof GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute
   GruposGroupIdGerenciarEventosEventIdEditarRoute: typeof GruposGroupIdGerenciarEventosEventIdEditarRoute
+  GruposGroupIdGerenciarPessoasLinksNovoRoute: typeof GruposGroupIdGerenciarPessoasLinksNovoRoute
 }
 
 const GruposGroupIdGerenciarRouteChildren: GruposGroupIdGerenciarRouteChildren =
@@ -1443,6 +1484,8 @@ const GruposGroupIdGerenciarRouteChildren: GruposGroupIdGerenciarRouteChildren =
       GruposGroupIdGerenciarAcessosAtribuicoesMembershipIdRoute,
     GruposGroupIdGerenciarEventosEventIdEditarRoute:
       GruposGroupIdGerenciarEventosEventIdEditarRoute,
+    GruposGroupIdGerenciarPessoasLinksNovoRoute:
+      GruposGroupIdGerenciarPessoasLinksNovoRoute,
   }
 
 const GruposGroupIdGerenciarRouteWithChildren =
@@ -1568,6 +1611,7 @@ const rootRouteChildren: RootRouteChildren = {
   SituacaoDoCursoRoute: SituacaoDoCursoRoute,
   SobreRoute: SobreRoute,
   TaxonomiaRoute: TaxonomiaRouteWithChildren,
+  ConvitesGruposRoute: ConvitesGruposRoute,
   EditaisDeIntercambioConfiguracoesRoute:
     EditaisDeIntercambioConfiguracoesRoute,
   PerfisPublicIdRoute: PerfisPublicIdRoute,

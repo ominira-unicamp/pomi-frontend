@@ -6,8 +6,11 @@ import {
   groupMembershipsQueryOptions,
 } from './communityQueries'
 
+import { InteractionCount } from './CommunityInteraction'
+import { useGroupInteractions } from './interactionQueries'
+import { FollowedGroupsSection } from './PersonalCommunityCollections'
 import { groupApi } from './data/groupApi'
-import { canOrganizeEvents, groupWorkspaceDestination } from './groupNavigation'
+import { GroupsAreaHeader } from './GroupsAreaHeader'
 import { formatGroupDate } from './presentation'
 import { UserIdentityState } from '@/features/identity/UserIdentityState'
 import { GroupAvatar } from '@/media/IdentityImages'
@@ -18,7 +21,6 @@ import {
   ErrorState,
   LoadingState,
   PageContainer,
-  PageHeader,
 } from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useUserContext } from '@/features/identity'
@@ -48,6 +50,16 @@ export function MyGroupsPage() {
     ),
   )
 
+  const interactions = useGroupInteractions(
+    (memberships.data ?? [])
+      .filter(
+        (item) =>
+          !item.leftAt &&
+          groups.data?.some((group) => group.id === item.groupId),
+      )
+      .map((item) => item.groupId),
+    false,
+  )
   const accept = useMutation({
     mutationFn: (id: number) =>
       groupApi.accept(userId!, id, auth.getAccessToken),
@@ -86,6 +98,7 @@ export function MyGroupsPage() {
   if (!auth.isAuthenticated)
     return (
       <PageContainer>
+        <GroupsAreaHeader authenticated={false} />
         <AuthRequiredState
           title="Entre para ver seus grupos"
           description="Convites e vínculos são informações da sua conta."
@@ -108,7 +121,7 @@ export function MyGroupsPage() {
       new Date(invite.expiresAt).getTime() > Date.now(),
   )
   const visiblePending =
-    pending.length > 2 && !showAllInvitations ? [] : pending
+    pending.length > 2 && !showAllInvitations ? pending.slice(0, 2) : pending
   const pastInvitations = (invitations.data ?? []).filter(
     (invite) => !pending.includes(invite),
   )
@@ -118,28 +131,7 @@ export function MyGroupsPage() {
 
   return (
     <PageContainer>
-      <PageHeader
-        eyebrow="Sua comunidade"
-        title="Meus grupos"
-        description="Acesse seus grupos e continue o que você organiza com eles."
-        compact
-        actions={
-          <>
-            <Link
-              to="/grupos"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Explorar grupos
-            </Link>
-            <Link
-              to="/grupos/novo"
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-            >
-              Criar grupo
-            </Link>
-          </>
-        }
-      />
+      <GroupsAreaHeader authenticated={auth.isAuthenticated} />
       {(invitations.isPending || invitations.isError || pending.length > 0) && (
         <section className="mb-8" aria-labelledby="pending-invitations-title">
           <h2
@@ -232,7 +224,7 @@ export function MyGroupsPage() {
                 >
                   {showAllInvitations
                     ? 'Mostrar menos convites'
-                    : 'Ver ' + pending.length + ' convites'}
+                    : 'Ver todos os convites'}
                 </Button>
               )}
             </>
@@ -297,54 +289,52 @@ export function MyGroupsPage() {
                 key={item.id}
                 className="flex min-w-0 flex-col rounded-md border-2 border-strong-border bg-card p-5"
               >
-                <h3 className="flex items-center gap-3 text-xl font-extrabold leading-tight">
-                  <GroupAvatar
-                    mediaId={groupById.get(item.groupId)?.avatarMediaId}
-                    name={label(item.groupId)}
-                    size="small"
-                  />{' '}
-                  {label(item.groupId)}
+                <h3 className="text-xl font-extrabold leading-tight">
+                  <Link
+                    to="/grupos/$groupId"
+                    params={{ groupId: String(item.groupId) }}
+                    className="pomi-focus flex items-center gap-3 hover:text-primary"
+                  >
+                    <GroupAvatar
+                      mediaId={groupById.get(item.groupId)?.avatarMediaId}
+                      name={label(item.groupId)}
+                      size="small"
+                    />
+                    {label(item.groupId)}
+                  </Link>
                 </h3>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Você participa deste grupo
                   {item.joinedAt && ` desde ${formatGroupDate(item.joinedAt)}`}.
                 </p>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  {canOrganizeEvents(item.permissions) && (
-                    <Link
-                      to="/grupos/$groupId/gerenciar/eventos"
-                      params={{ groupId: String(item.groupId) }}
-                      className={buttonVariants({ size: 'sm' })}
-                    >
-                      Organizar eventos
-                    </Link>
-                  )}
-                  {!canOrganizeEvents(item.permissions) &&
-                    item.permissions.length > 0 && (
-                      <Link
-                        to={groupWorkspaceDestination(item.permissions)}
-                        params={{ groupId: String(item.groupId) }}
-                        className={buttonVariants({ size: 'sm' })}
-                      >
-                        Abrir espaço de trabalho
-                      </Link>
-                    )}
-                </div>
-                <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 text-sm">
+                {groupById.has(item.groupId) && (
+                  <div className="mt-2">
+                    <InteractionCount
+                      kind="group"
+                      state={interactions(item.groupId)}
+                    />
+                  </div>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                   <Link
                     to="/grupos/$groupId"
                     params={{ groupId: String(item.groupId) }}
-                    className="pomi-focus text-sm font-bold text-primary hover:underline"
+                    className={buttonVariants({ size: 'sm' })}
                   >
                     Ver grupo
                   </Link>
-                  <Link
-                    to="/meus-grupos/$groupId"
-                    params={{ groupId: String(item.groupId) }}
-                    className="pomi-focus text-sm font-bold text-primary hover:underline"
-                  >
-                    Minha participação
-                  </Link>
+                  {item.permissions.length > 0 && (
+                    <Link
+                      to="/grupos/$groupId/gerenciar"
+                      params={{ groupId: String(item.groupId) }}
+                      className={buttonVariants({
+                        variant: 'outline',
+                        size: 'sm',
+                      })}
+                    >
+                      Gerenciar
+                    </Link>
+                  )}
                 </div>
               </li>
             ))}
@@ -398,6 +388,7 @@ export function MyGroupsPage() {
           </ul>
         </section>
       )}
+      <FollowedGroupsSection />
     </PageContainer>
   )
 }

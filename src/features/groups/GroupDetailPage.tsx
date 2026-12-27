@@ -2,8 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ExternalLink, Mail } from 'lucide-react'
 
+import { CommunityInteraction } from './CommunityInteraction'
+import {
+  useEventInteractions,
+  useGroupInteractions,
+} from './interactionQueries'
 import { groupApi } from './data/groupApi'
-import { canOrganizeEvents } from './groupNavigation'
 import { EventCard, formatEventDate } from './presentation'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -47,6 +51,10 @@ export function GroupDetailPage({ groupId }: { groupId: number }) {
     queryFn: () => groupApi.ownMemberships(userId!, auth.getAccessToken),
     enabled: Boolean(userId),
   })
+  const groupInteractions = useGroupInteractions(group.data ? [groupId] : [])
+  const eventInteractions = useEventInteractions(
+    events.data?.map((event) => event.id) ?? [],
+  )
   const own = memberships.data?.find(
     (membership) => membership.groupId === groupId && !membership.leftAt,
   )
@@ -124,13 +132,23 @@ export function GroupDetailPage({ groupId }: { groupId: number }) {
                   params={{ groupId: String(groupId) }}
                   className={buttonVariants()}
                 >
-                  Abrir espaço de trabalho
+                  Gerenciar grupo
                 </Link>
               )}
             </div>
           )
         }
       />
+      <CommunityInteraction
+        kind="group"
+        id={groupId}
+        state={groupInteractions(groupId)}
+      />
+      {own && (
+        <p className="mb-5 text-sm font-semibold text-muted-foreground">
+          Você participa deste grupo.
+        </p>
+      )}
       {value.tags.length > 0 && (
         <div
           className="mb-8 flex flex-wrap gap-2"
@@ -160,15 +178,6 @@ export function GroupDetailPage({ groupId }: { groupId: number }) {
                 Atividades e eventos
               </h2>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {own && canOrganizeEvents(own.permissions) && (
-                  <Link
-                    to="/grupos/$groupId/gerenciar/eventos"
-                    params={{ groupId: String(groupId) }}
-                    className="pomi-focus text-sm font-bold text-primary hover:underline"
-                  >
-                    Organizar eventos
-                  </Link>
-                )}
                 <Link
                   to="/eventos"
                   className="pomi-focus text-sm font-bold text-primary hover:underline"
@@ -195,7 +204,11 @@ export function GroupDetailPage({ groupId }: { groupId: number }) {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {events.data.map((event) => (
-                  <EventCard key={event.id} event={event} />
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    interaction={eventInteractions(event.id)}
+                  />
                 ))}
               </div>
             )}

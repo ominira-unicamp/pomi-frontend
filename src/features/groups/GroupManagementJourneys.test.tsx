@@ -14,7 +14,6 @@ import {
 } from './GroupPeopleManagement'
 import {
   GroupAccessManagementPage,
-  GroupRoleAssignmentPage,
   GroupRoleDetailPage,
 } from './GroupAccessManagement'
 import type { ReactNode } from 'react'
@@ -33,6 +32,9 @@ const mocks = vi.hoisted(() => ({
     own: { id: 1, permissions: ['EVENT_CREATE'] as Array<string> },
     userId: 7,
     refresh: vi.fn(),
+    invitationSent: false,
+    markInvitationSent: vi.fn(),
+    clearInvitationNotice: vi.fn(),
   },
   events: vi.fn(),
   members: vi.fn(),
@@ -44,6 +46,9 @@ const mocks = vi.hoisted(() => ({
   invite: vi.fn(),
   managedInvitations: vi.fn(),
   updateMember: vi.fn(),
+  managedPositions: vi.fn(),
+  positionOptions: vi.fn(),
+  updateManagedPositions: vi.fn(),
   searchPeople: vi.fn(),
   tags: vi.fn(),
   navigate: vi.fn(),
@@ -90,6 +95,9 @@ vi.mock('./data/groupApi', () => ({
     invite: mocks.invite,
     managedInvitations: mocks.managedInvitations,
     updateMember: mocks.updateMember,
+    managedPositions: mocks.managedPositions,
+    positionOptions: mocks.positionOptions,
+    updateManagedPositions: mocks.updateManagedPositions,
   },
 }))
 vi.mock('@/social-profile/data/userSocialApi', () => ({
@@ -176,6 +184,11 @@ beforeEach(() => {
   mocks.invite.mockReset().mockResolvedValue({ id: 12 })
   mocks.managedInvitations.mockReset().mockResolvedValue([])
   mocks.updateMember.mockReset().mockResolvedValue(member)
+  mocks.managedPositions.mockReset().mockResolvedValue([])
+  mocks.positionOptions.mockReset().mockResolvedValue([])
+  mocks.updateManagedPositions
+    .mockReset()
+    .mockResolvedValue({ upserted: [], removedIds: [] })
   mocks.searchPeople.mockReset().mockResolvedValue({
     items: [{ publicId: 'person-2', displayName: 'Bia' }],
   })
@@ -388,7 +401,9 @@ describe('people and access management', () => {
   it('lists sent invitations and prevents inviting a person with a pending invitation', async () => {
     mocks.context.own.permissions = ['MEMBER_MANAGE']
     mocks.managedInvitations.mockResolvedValue([sentInvitation])
-    const peoplePage = renderPage(<GroupPeopleManagementPage />)
+    const peoplePage = renderPage(
+      <GroupPeopleManagementPage view="invitations" />,
+    )
     expect(await screen.findByText('Convites enviados')).toBeTruthy()
     expect(await screen.findByText('Bia')).toBeTruthy()
     expect(
@@ -398,8 +413,7 @@ describe('people and access management', () => {
 
     peoplePage.unmount()
     renderPage(<GroupInvitePage />)
-    expect(await screen.findByText('Convites enviados')).toBeTruthy()
-    expect(await screen.findByText('Bia')).toBeTruthy()
+    expect(screen.queryByText('Convites enviados')).toBeNull()
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Buscar pessoa pelo nome' }),
       { target: { value: 'Bi' } },
@@ -412,6 +426,26 @@ describe('people and access management', () => {
     ).toBe(true)
     expect(screen.queryByRole('button', { name: 'Enviar convite' })).toBeNull()
     expect(mocks.invite).not.toHaveBeenCalled()
+  })
+  it('separates pending invitations from completed and expired history', async () => {
+    mocks.context.own.permissions = ['MEMBER_MANAGE']
+    mocks.managedInvitations.mockResolvedValue([
+      sentInvitation,
+      { ...sentInvitation, id: 13, recipientName: 'Caio', status: 'ACCEPTED' },
+      {
+        ...sentInvitation,
+        id: 14,
+        recipientName: 'Dani',
+        expiresAt: '2000-01-01T00:00:00Z',
+      },
+    ])
+    renderPage(<GroupPeopleManagementPage view="invitations" />)
+    expect(
+      await screen.findByRole('heading', { name: 'Pendentes' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Histórico' })).toBeTruthy()
+    expect(screen.getByText(/Aceito · Enviado em/)).toBeTruthy()
+    expect(screen.getByText(/Expirado · Enviado em/)).toBeTruthy()
   })
   it('shows ROLE_MANAGE a readable member list and detail without membership mutations', async () => {
     mocks.context.own.permissions = ['ROLE_MANAGE']
@@ -459,8 +493,14 @@ describe('people and access management', () => {
         mocks.auth.getAccessToken,
       ),
     )
-    expect(await screen.findByText(/Pendente · Enviado em/)).toBeTruthy()
-    expect(mocks.managedInvitations).toHaveBeenCalledTimes(3)
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: '/grupos/$groupId/gerenciar/pessoas',
+          search: { view: 'invitations' },
+        }),
+      ),
+    )
   })
   it('rechecks sent invitations before posting when a different manager has already invited the person', async () => {
     mocks.context.own.permissions = ['MEMBER_MANAGE']
@@ -468,7 +508,7 @@ describe('people and access management', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValue([sentInvitation])
     renderPage(<GroupInvitePage />)
-    expect(await screen.findByText('Nenhum convite enviado.')).toBeTruthy()
+    await waitFor(() => expect(mocks.managedInvitations).toHaveBeenCalled())
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Buscar pessoa pelo nome' }),
       { target: { value: 'Bi' } },
@@ -538,9 +578,14 @@ describe('people and access management', () => {
   it('adds a public position with optional Brazilian date and time fields', async () => {
     mocks.context.own.permissions = ['MEMBER_MANAGE']
     renderPage(<GroupMemberDetailPage membershipId={9} />)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Adicionar cargo' }),
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: 'Adicionar cargo' })
+          .hasAttribute('disabled'),
+      ).toBe(false),
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar cargo' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome do cargo' }), {
       target: { value: 'Presidência' },
     })
@@ -556,27 +601,27 @@ describe('people and access management', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Salvar cargo' }))
     await waitFor(() =>
-      expect(mocks.updateMember).toHaveBeenCalledWith(
+      expect(mocks.updateManagedPositions).toHaveBeenCalledWith(
         7,
         42,
         9,
         {
-          positions: {
-            add: [
-              {
-                title: 'Presidência',
-                startedAt: expect.any(String),
-                endedAt: null,
-              },
-            ],
-          },
+          add: [
+            {
+              title: 'Presidência',
+              definitionId: null,
+              startedAt: expect.any(String),
+              endedAt: null,
+              sortOrder: 0,
+            },
+          ],
         },
         mocks.auth.getAccessToken,
       ),
     )
     expect(await screen.findByText('Cargo público salvo.')).toBeTruthy()
   })
-  it('shows role summaries first and assigns a role in a distinct context', async () => {
+  it('shows role summaries and assigns a role in the member details', async () => {
     mocks.context.own.permissions = ['ROLE_MANAGE']
     const view = renderPage(<GroupAccessManagementPage />)
     expect(await screen.findByText('Gestão')).toBeTruthy()
@@ -587,7 +632,7 @@ describe('people and access management', () => {
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <GroupRoleAssignmentPage membershipId={9} />
+        <GroupMemberDetailPage membershipId={9} />
       </QueryClientProvider>,
     )
     expect(
@@ -603,6 +648,26 @@ describe('people and access management', () => {
         mocks.auth.getAccessToken,
       ),
     )
+  })
+  it('shows assigned roles without fetching or editing roles for MEMBER_MANAGE alone', async () => {
+    mocks.context.own.permissions = ['MEMBER_MANAGE']
+    mocks.members.mockResolvedValue([
+      { ...member, roles: [{ id: 4, name: 'Gestão' }] },
+    ])
+    renderPage(<GroupMemberDetailPage membershipId={9} />)
+    expect(await screen.findByText('Gestão')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /função/ })).toBeNull()
+    expect(mocks.roles).not.toHaveBeenCalled()
+  })
+  it('does not offer role assignment for an ended membership', async () => {
+    mocks.context.own.permissions = ['ROLE_MANAGE']
+    mocks.members.mockResolvedValue([
+      { ...member, leftAt: '2026-12-01T00:00:00Z' },
+    ])
+    renderPage(<GroupMemberDetailPage membershipId={9} />)
+    expect(await screen.findByText(/Vínculo encerrado em/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /função/ })).toBeNull()
+    expect(mocks.roles).not.toHaveBeenCalled()
   })
   it('does not offer deletion while a function is assigned', async () => {
     mocks.context.own.permissions = ['ROLE_MANAGE']
@@ -625,7 +690,7 @@ describe('people and access management', () => {
       { ...member, roles: [{ id: 4, name: 'Gestão' }] },
     ])
     mocks.updateMember.mockRejectedValueOnce(new Error('last manager'))
-    renderPage(<GroupRoleAssignmentPage membershipId={9} />)
+    renderPage(<GroupMemberDetailPage membershipId={9} />)
     fireEvent.click(
       await screen.findByRole('button', { name: 'Remover função' }),
     )

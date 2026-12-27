@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { SentInvitations } from './SentInvitations'
 import { groupApi } from '@/features/groups/data/groupApi'
 import { Failure } from '@/features/groups/EditorFeedback'
 import { useGroupManagement } from '@/features/groups/GroupManagementLayout'
@@ -11,6 +10,7 @@ import { useOptionalAuth } from '@/auth/AuthProvider'
 import { ErrorState, LoadingState } from '@/components/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ResponsiveDialog } from '@/components/patterns/ResponsiveDialog'
 import { searchPeople } from '@/social-profile/data/userSocialApi'
 import {
   hasPendingInvitation,
@@ -20,8 +20,10 @@ import {
 } from '@/features/groups/peopleManagementQueries'
 
 export function GroupInvitePage() {
-  const { group, own, userId, refresh } = useGroupManagement()
+  const { group, own, userId, refresh, markInvitationSent } =
+    useGroupManagement()
   const auth = useOptionalAuth()
+  const navigate = useNavigate()
   const invitations = useManagedInvitations()
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<{
@@ -66,10 +68,13 @@ export function GroupInvitePage() {
       )
     },
     onSuccess: () => {
-      setSelected(undefined)
-      setSearch('')
-      void invitations.refetch()
       refresh()
+      markInvitationSent()
+      void navigate({
+        to: peoplePath,
+        params: { groupId: String(group.id) },
+        search: { view: 'invitations' },
+      })
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409)
@@ -95,20 +100,27 @@ export function GroupInvitePage() {
       />
     )
   return (
-    <section className="max-w-2xl space-y-5">
+    <ResponsiveDialog
+      open
+      onOpenChange={(open) => {
+        if (!open)
+          void navigate({
+            to: peoplePath,
+            params: { groupId: String(group.id) },
+          })
+      }}
+      title="Convidar pessoa"
+      description="A pessoa poderá aceitar ou recusar o convite. Ao aceitar, seu vínculo começa privado."
+      dialogContentClassName="max-h-[90dvh] overflow-y-auto"
+      bodyClassName="space-y-5"
+    >
       <Link
         to={peoplePath}
         params={{ groupId: String(group.id) }}
         className="pomi-focus text-sm font-bold text-primary hover:underline"
       >
-        ← Pessoas e convites
+        ← Pessoas
       </Link>
-      <h2 className="text-2xl font-extrabold">Convidar pessoa</h2>
-      <p className="text-sm text-muted-foreground">
-        A pessoa poderá aceitar ou recusar o convite. Ao aceitar, seu vínculo
-        começa privado.
-      </p>
-      <SentInvitations invitations={invitations} />
       <label className="block text-sm font-bold">
         Buscar pessoa pelo nome
         <Input
@@ -217,6 +229,6 @@ export function GroupInvitePage() {
           }
         />
       )}
-    </section>
+    </ResponsiveDialog>
   )
 }

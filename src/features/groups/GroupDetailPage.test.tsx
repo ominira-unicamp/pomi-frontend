@@ -115,13 +115,9 @@ describe('GroupDetailPage', () => {
     ])
     renderPage()
     expect(
-      await screen.findByRole('link', { name: 'Abrir espaço de trabalho' }),
+      await screen.findByRole('link', { name: 'Gerenciar grupo' }),
     ).toBeTruthy()
-    expect(
-      screen
-        .getByRole('link', { name: 'Organizar eventos' })
-        .getAttribute('href'),
-    ).toBe('/grupos/42/gerenciar/eventos')
+    expect(screen.queryByRole('link', { name: 'Organizar eventos' })).toBeNull()
     expect(
       screen.getByRole('link', { name: 'Minha participação' }),
     ).toBeTruthy()
@@ -177,9 +173,7 @@ describe('GroupDetailPage', () => {
     expect(
       await screen.findByRole('link', { name: 'Minha participação' }),
     ).toBeTruthy()
-    expect(
-      screen.queryByRole('link', { name: 'Abrir espaço de trabalho' }),
-    ).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Gerenciar grupo' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Organizar eventos' })).toBeNull()
   })
 })

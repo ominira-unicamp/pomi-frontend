@@ -9,18 +9,9 @@ export function canOrganizeEvents(permissions: ReadonlyArray<Permission>) {
 }
 
 export function groupWorkspaceDestination(
-  permissions: ReadonlyArray<Permission>,
+  _permissions: ReadonlyArray<Permission>,
 ) {
-  if (canOrganizeEvents(permissions))
-    return '/grupos/$groupId/gerenciar/eventos' as const
-  if (
-    permissions.includes('MEMBER_MANAGE') ||
-    permissions.includes('ROLE_MANAGE')
-  )
-    return permissions.includes('MEMBER_MANAGE')
-      ? ('/grupos/$groupId/gerenciar/pessoas' as const)
-      : ('/grupos/$groupId/gerenciar/acessos' as const)
-  return '/grupos/$groupId/gerenciar/perfil' as const
+  return '/grupos/$groupId/gerenciar' as const
 }
 
 export function eventManagementReturnTo(
@@ -31,5 +22,15 @@ export function eventManagementReturnTo(
   return destination === '/grupos/$groupId/gerenciar/eventos' &&
     origin.split('?')[0] === pathname.split('/eventos')[0] + '/eventos'
     ? origin
+    : undefined
+}
+
+export function readGroupEntryOutcome(
+  value: unknown,
+): 'joined' | 'already_member' | 'already_redeemed' | undefined {
+  return value === 'joined' ||
+    value === 'already_member' ||
+    value === 'already_redeemed'
+    ? value
     : undefined
 }

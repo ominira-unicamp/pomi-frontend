@@ -76,58 +76,27 @@ beforeEach(() => {
   mocks.tags.mockReset().mockResolvedValue([])
 })
 
-it.each(['EVENT_CREATE', 'EVENT_EDIT', 'EVENT_PUBLISH'] as const)(
-  'opens the group event list from the old management entry for %s',
+it.each([
+  'EVENT_CREATE',
+  'EVENT_EDIT',
+  'EVENT_PUBLISH',
+  'MEMBER_MANAGE',
+  'ROLE_MANAGE',
+  'GROUP_EDIT',
+] as const)(
+  'opens the neutral management overview for %s',
   async (permission) => {
     mocks.ownMemberships.mockResolvedValue([
       { id: 8, groupId: 42, leftAt: null, permissions: [permission] },
     ])
     const router = renderPath('/grupos/42/gerenciar')
-    expect(await screen.findByRole('heading', { name: 'Eventos' })).toBeTruthy()
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(
-        '/grupos/42/gerenciar/eventos',
-      ),
-    )
+    expect(
+      await screen.findByRole('heading', { name: 'Visão geral' }),
+    ).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/grupos/42/gerenciar')
     expect(
       screen.getByRole('heading', { name: 'Coletivo Cultural' }),
     ).toBeTruthy()
-  },
-)
-
-it('opens the people section for a member manager', async () => {
-  mocks.ownMemberships.mockResolvedValue([
-    { id: 8, groupId: 42, leftAt: null, permissions: ['MEMBER_MANAGE'] },
-  ])
-  const router = renderPath('/grupos/42/gerenciar')
-  expect(
-    await screen.findByRole('heading', { name: 'Pessoas e convites' }),
-  ).toBeTruthy()
-  await waitFor(() =>
-    expect(router.state.location.pathname).toBe('/grupos/42/gerenciar/pessoas'),
-  )
-  expect(screen.queryByRole('link', { name: 'Eventos' })).toBeNull()
-})
-
-it.each([
-  ['ROLE_MANAGE', '/grupos/42/gerenciar/acessos', 'Acessos e permissões'],
-  [
-    'GROUP_EDIT',
-    '/grupos/42/gerenciar/perfil',
-    'Perfil e informações públicas',
-  ],
-] as const)(
-  'opens the first authorized configuration for %s',
-  async (permission, destination, heading) => {
-    mocks.ownMemberships.mockResolvedValue([
-      { id: 8, groupId: 42, leftAt: null, permissions: [permission] },
-    ])
-    const router = renderPath('/grupos/42/gerenciar')
-    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy()
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe(destination),
-    )
-    expect(screen.queryByRole('link', { name: 'Eventos' })).toBeNull()
   },
 )
 
@@ -167,7 +136,7 @@ it('keeps the group context on a direct event-detail URL', async () => {
   )
   expect(router.state.location.pathname).toBe('/grupos/43/gerenciar/eventos/50')
   const nav = screen.getByRole('navigation', {
-    name: 'Espaço de trabalho do grupo',
+    name: 'Gerenciamento do grupo',
   })
   expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
   expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(

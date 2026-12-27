@@ -165,6 +165,10 @@ const community = vi.hoisted(() => ({
   friends: vi.fn(),
   notices: vi.fn(),
   group: vi.fn(),
+  groups: vi.fn().mockResolvedValue([{ id: 1, name: 'Centro acadêmico' }]),
+  interestCounts: vi
+    .fn()
+    .mockResolvedValue({ data: [{ eventId: 1, interestCount: 4 }] }),
   memberships: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('@/features/groups/data/groupApi', () => ({
@@ -173,6 +177,8 @@ vi.mock('@/features/groups/data/groupApi', () => ({
     invitations: community.invitations,
     ownMemberships: community.memberships,
     get: community.group,
+    list: community.groups,
+    interestCounts: community.interestCounts,
   },
 }))
 vi.mock('@/features/exchange', () => ({
@@ -979,6 +985,12 @@ describe('home resource isolation', () => {
     const date = new Date()
     const past = new Date(date.getTime() - 86_400_000).toISOString()
     const future = new Date(date.getTime() + 86_400_000).toISOString()
+    community.interestCounts.mockResolvedValue({
+      data: [
+        { eventId: 1, interestCount: 4 },
+        { eventId: 3, interestCount: 0 },
+      ],
+    })
     community.events.mockResolvedValue([
       {
         id: 1,
@@ -994,6 +1006,12 @@ describe('home resource isolation', () => {
     ])
     renderHome()
     expect(await screen.findByRole('link', { name: 'Em curso' })).toBeTruthy()
+    expect(await screen.findByText('4 pessoas interessadas')).toBeTruthy()
+    expect(await screen.findByText('0 pessoas interessadas')).toBeTruthy()
+    expect(community.interestCounts).toHaveBeenCalledWith(
+      [1, 3],
+      expect.any(AbortSignal),
+    )
     const events = screen.getByRole('region', { name: 'Próximos eventos' })
     expect(within(events).queryByText('Passado')).toBeNull()
     expect(within(events).queryByText('Sem data')).toBeNull()

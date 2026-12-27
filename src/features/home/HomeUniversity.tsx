@@ -1,24 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
 import { HomeResource } from './HomeResource'
+import type { InteractionState } from '@/features/groups'
 import type { GroupEvent } from '@ominira/pomi-sdk/generated/app'
 import { SectionHeader, SectionTitle } from '@/components/patterns/Section'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import {
+  InteractionCount,
   eventPeriod,
   publicEventsQueryOptions,
   selectHomeEvents,
+  useEventInteractions,
 } from '@/features/groups'
 import { groupApi } from '@/features/groups/data/groupApi'
 import { openExchangeNoticesQueryOptions } from '@/features/exchange'
 import { academicDateKey } from '@/academic-record/absences/studentAbsences'
 
-function EventItem({ event, now }: { event: GroupEvent; now: Date }) {
-  const organizer = useQuery({
-    queryKey: ['public', 'groups', event.groupId],
-    queryFn: () => groupApi.get(event.groupId),
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
+function EventItem({
+  event,
+  now,
+  organizerName,
+  interaction,
+}: {
+  event: GroupEvent
+  now: Date
+  organizerName?: string
+  interaction: InteractionState
+}) {
   const start = new Date(event.startsAt!)
   const ongoing = eventPeriod(event, now.getTime()) === 'ongoing'
   const daysAway = Math.ceil((start.getTime() - now.getTime()) / 86_400_000)
@@ -77,8 +84,11 @@ function EventItem({ event, now }: { event: GroupEvent; now: Date }) {
           params={{ groupId: String(event.groupId) }}
           className="pomi-focus inline-block rounded-sm text-sm text-muted-foreground underline underline-offset-4"
         >
-          {organizer.data?.name ?? 'Grupo organizador'}
+          {organizerName ?? 'Grupo organizador'}
         </Link>
+        <div>
+          <InteractionCount kind="event" state={interaction} />
+        </div>
       </div>
     </li>
   )
@@ -96,6 +106,18 @@ export function HomeUniversity({
     openExchangeNoticesQueryOptions(academicDateKey(now)),
   )
   const upcoming = selectHomeEvents(events.data ?? [], now.getTime())
+  const interactions = useEventInteractions(
+    upcoming.map((event) => event.id),
+    false,
+  )
+  const organizers = useQuery({
+    queryKey: ['public', 'groups'],
+    queryFn: groupApi.list,
+    enabled: upcoming.length > 0,
+  })
+  const organizerById = new Map(
+    organizers.data?.map((group) => [group.id, group.name]) ?? [],
+  )
   const openNotices = notices.data ?? []
   const showEvents = events.isPending || events.isError || upcoming.length > 0
   const showNotices =
@@ -131,7 +153,13 @@ export function HomeUniversity({
             <HomeResource query={events} label="os eventos">
               <ul className="divide-y divide-border/35">
                 {upcoming.map((event) => (
-                  <EventItem key={event.id} event={event} now={now} />
+                  <EventItem
+                    key={event.id}
+                    event={event}
+                    now={now}
+                    interaction={interactions(event.id)}
+                    organizerName={organizerById.get(event.groupId)}
+                  />
                 ))}
               </ul>
             </HomeResource>

@@ -58,9 +58,9 @@ it('shows only authorized management tasks and a way back to the public profile'
   renderPage()
   expect(await screen.findByText('Conteúdo da gestão')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Eventos' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Perfil público' })).toBeTruthy()
-  expect(screen.queryByRole('link', { name: 'Acessos' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Pessoas e convites' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Ver página pública' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Funções e acessos' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Pessoas' })).toBeNull()
 })
 
 it('removes the workspace when permissions are revoked during the session', async () => {

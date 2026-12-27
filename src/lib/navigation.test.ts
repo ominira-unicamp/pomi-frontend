@@ -126,6 +126,10 @@ describe('contextual return destinations', () => {
     '/grupos/12/gerenciar/eventos?status=CANCELLED',
     '/taxonomia/tags/4?q=dados&page=2',
     '/eventos?period=past',
+    '/eventos?interest=mine&period=unavailable',
+    '/grupos?q=cultural',
+    '/meus-grupos',
+    '/grupos/12/gerenciar/pessoas?view=positions',
   ])('accepts existing internal context %s', (origin) => {
     const actual = new URL(readReturnTo(origin)!, 'https://pomi.invalid')
     const expected = new URL(origin, 'https://pomi.invalid')

@@ -1,12 +1,13 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { GroupRoleAssignmentPage } from '@/features/groups'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute(
   '/grupos/$groupId_/gerenciar/acessos_/atribuicoes/$membershipId',
 )({
-  component: () => (
-    <GroupRoleAssignmentPage
-      membershipId={Number(Route.useParams().membershipId)}
-    />
-  ),
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/grupos/$groupId/gerenciar/pessoas/$membershipId',
+      params,
+      replace: true,
+    })
+  },
 })

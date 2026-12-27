@@ -2,9 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, MapPin } from 'lucide-react'
 import { useState } from 'react'
 
+import { InterestedEventsSection } from './PersonalCommunityCollections'
+import { CommunityInteraction } from './CommunityInteraction'
+import { useEventInteractions } from './interactionQueries'
 import { publicEventsQueryOptions } from './communityQueries'
 import { groupApi } from './data/groupApi'
 import { eventPeriod } from './eventTiming'
+import type { InteractionState } from './interactionQueries'
 import type { GroupEvent } from '@ominira/pomi-sdk/generated/app'
 import { ContextLink as Link } from '@/app/navigation/NavigationContext'
 import { GroupAvatar } from '@/media/IdentityImages'
@@ -17,7 +21,7 @@ import {
 } from '@/components/PageLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
 
-type AgendaView = 'upcoming' | 'past' | 'undated'
+type AgendaView = 'upcoming' | 'past' | 'undated' | 'unavailable'
 
 function eventMonth(event: GroupEvent) {
   if (!event.startsAt) return 'Data a confirmar'
@@ -52,11 +56,13 @@ function EventAgendaItem({
   groupName,
   groupAvatarMediaId,
   ongoing,
+  interaction,
 }: {
   event: GroupEvent
   groupName?: string
   groupAvatarMediaId?: string | null
   ongoing: boolean
+  interaction: InteractionState
 }) {
   const start = event.startsAt ? new Date(event.startsAt) : null
   return (
@@ -119,6 +125,12 @@ function EventAgendaItem({
             Ver evento <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
+        <CommunityInteraction
+          kind="event"
+          id={event.id}
+          state={interaction}
+          event={event}
+        />
         {event.tags.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             {event.tags.map((tag) => tag.name).join(' · ')}
@@ -132,17 +144,25 @@ function EventAgendaItem({
 export function EventsPage({
   period,
   onPeriodChange,
+  interest,
+  onInterestChange,
 }: {
+  interest?: boolean
+  onInterestChange?: (value: boolean) => void
   period?: AgendaView
   onPeriodChange?: (value: AgendaView) => void
 } = {}) {
+  const [localInterest, setLocalInterest] = useState(false)
+  const personal = interest ?? localInterest
+  const setInterest = onInterestChange ?? setLocalInterest
   const [localView, setLocalView] = useState<AgendaView>('upcoming')
   const view = period ?? localView
   const setView = onPeriodChange ?? setLocalView
-  const events = useQuery(publicEventsQueryOptions())
+  const events = useQuery({ ...publicEventsQueryOptions(), enabled: !personal })
   const groups = useQuery({
     queryKey: ['public', 'groups'],
     queryFn: groupApi.list,
+    enabled: !personal,
   })
   const groupById = new Map(
     groups.data?.map((group) => [group.id, group]) ?? [],
@@ -159,6 +179,9 @@ export function EventsPage({
   const undated = (events.data ?? []).filter((event) => !event.startsAt)
   const visible =
     view === 'upcoming' ? upcoming : view === 'past' ? past : undated
+  const interactions = useEventInteractions(
+    personal ? [] : visible.map((event) => event.id),
+  )
   const sections = new Map<string, Array<GroupEvent>>()
   for (const event of visible) {
     const title = eventMonth(event)
@@ -182,6 +205,28 @@ export function EventsPage({
         }
       />
       <div
+        className="mb-4 flex flex-wrap gap-2"
+        role="group"
+        aria-label="Seleção de eventos"
+      >
+        <Button
+          variant={!personal ? 'default' : 'outline'}
+          size="sm"
+          aria-pressed={!personal}
+          onClick={() => setInterest(false)}
+        >
+          Todos os eventos
+        </Button>
+        <Button
+          variant={personal ? 'default' : 'outline'}
+          size="sm"
+          aria-pressed={personal}
+          onClick={() => setInterest(true)}
+        >
+          De meu interesse
+        </Button>
+      </div>
+      <div
         className="mb-5 flex flex-wrap gap-2"
         role="group"
         aria-label="Período dos eventos"
@@ -194,7 +239,7 @@ export function EventsPage({
         >
           Próximos
         </Button>
-        {(past.length > 0 || view === 'past') && (
+        {(personal || past.length > 0 || view === 'past') && (
           <Button
             variant={view === 'past' ? 'default' : 'outline'}
             size="sm"
@@ -204,7 +249,7 @@ export function EventsPage({
             Anteriores
           </Button>
         )}
-        {(undated.length > 0 || view === 'undated') && (
+        {!personal && (undated.length > 0 || view === 'undated') && (
           <Button
             variant={view === 'undated' ? 'default' : 'outline'}
             size="sm"
@@ -214,8 +259,22 @@ export function EventsPage({
             Sem data
           </Button>
         )}
+        {personal && (
+          <Button
+            variant={view === 'unavailable' ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={view === 'unavailable'}
+            onClick={() => setView('unavailable')}
+          >
+            Indisponíveis
+          </Button>
+        )}
       </div>
-      {events.isPending ? (
+      {personal ? (
+        <InterestedEventsSection
+          period={view === 'past' || view === 'unavailable' ? view : 'upcoming'}
+        />
+      ) : events.isPending ? (
         <LoadingState label="Carregando agenda" />
       ) : events.isError ? (
         <ErrorState
@@ -281,6 +340,7 @@ export function EventsPage({
                   <li key={event.id}>
                     <EventAgendaItem
                       event={event}
+                      interaction={interactions(event.id)}
                       ongoing={eventPeriod(event, now) === 'ongoing'}
                       groupName={groupById.get(event.groupId)?.name}
                       groupAvatarMediaId={

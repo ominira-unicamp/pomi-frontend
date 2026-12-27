@@ -3,7 +3,10 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { CommunityInteraction } from './CommunityInteraction'
+import { useGroupInteractions } from './interactionQueries'
 import { groupApi } from './data/groupApi'
+import { GroupsAreaHeader } from './GroupsAreaHeader'
 import { GroupAvatar } from '@/media/IdentityImages'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import {
@@ -11,9 +14,7 @@ import {
   ErrorState,
   LoadingState,
   PageContainer,
-  PageHeader,
 } from '@/components/PageLayout'
-import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 export function GroupsPage({
@@ -45,32 +46,13 @@ export function GroupsPage({
     )
   }, [groups.data, search])
 
+  const interactions = useGroupInteractions(
+    visibleGroups.map((group) => group.id),
+  )
+
   return (
     <PageContainer>
-      <PageHeader
-        eyebrow="Comunidade"
-        title="Explorar grupos"
-        description="Conheça as iniciativas e os assuntos que movimentam a comunidade."
-        compact
-        actions={
-          auth.isAuthenticated && (
-            <>
-              <Link
-                to="/meus-grupos"
-                className={buttonVariants({ variant: 'default', size: 'sm' })}
-              >
-                Meus grupos
-              </Link>
-              <Link
-                to="/grupos/novo"
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                Criar grupo
-              </Link>
-            </>
-          )
-        }
-      />
+      <GroupsAreaHeader authenticated={auth.isAuthenticated} />
       <label className="mb-6 block max-w-xl space-y-2 text-sm font-bold">
         <span>Buscar grupos</span>
         <span className="relative block">
@@ -156,7 +138,7 @@ export function GroupsPage({
                   )}
                   {group.tags.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {group.tags.map((tag) => (
+                      {group.tags.slice(0, 3).map((tag) => (
                         <span
                           key={tag.id}
                           className="rounded-sm bg-muted px-2 py-1 text-xs font-bold"
@@ -164,8 +146,18 @@ export function GroupsPage({
                           {tag.name}
                         </span>
                       ))}
+                      {group.tags.length > 3 && (
+                        <span className="px-2 py-1 text-xs font-bold text-muted-foreground">
+                          +{group.tags.length - 3}
+                        </span>
+                      )}
                     </div>
                   )}
+                  <CommunityInteraction
+                    kind="group"
+                    id={group.id}
+                    state={interactions(group.id)}
+                  />
                 </article>
               </li>
             ))}

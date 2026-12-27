@@ -2,6 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CalendarDays, MapPin } from 'lucide-react'
 
+import { CommunityInteraction } from './CommunityInteraction'
+import { useEventInteractions } from './interactionQueries'
+import { PersonalEventFallback } from './PersonalCommunityCollections'
 import { groupApi } from './data/groupApi'
 import { formatEventDate } from './presentation'
 import { ContextBackLink } from '@/components/ContextBackLink'
@@ -21,6 +24,7 @@ export function EventDetailPage({ eventId }: { eventId: number }) {
     enabled: Number.isSafeInteger(eventId) && eventId > 0,
     retry: false,
   })
+  const interactions = useEventInteractions(event.data ? [eventId] : [])
   const groupId = event.data?.groupId
   const group = useQuery({
     queryKey: ['public', 'groups', groupId],
@@ -54,6 +58,7 @@ export function EventDetailPage({ eventId }: { eventId: number }) {
             onClick: () => void event.refetch(),
           }}
         />
+        <PersonalEventFallback eventId={eventId} />
       </PageContainer>
     )
 
@@ -66,7 +71,13 @@ export function EventDetailPage({ eventId }: { eventId: number }) {
         title={value.name}
         description={value.description || undefined}
       />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <CommunityInteraction
+        kind="event"
+        id={eventId}
+        state={interactions(eventId)}
+        event={value}
+      />
+      <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-5">
           <section
             aria-labelledby="event-when"

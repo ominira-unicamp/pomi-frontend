@@ -1,11 +1,17 @@
 import type {
+  acceptGroupInvitationLinkInput,
   createGroupEventInput,
   createGroupInput,
+  createGroupInvitationLinkInput,
+  createGroupPositionDefinitionInput,
   createGroupRoleInput,
+  listUserEventInterestsInput,
   updateGroupEventInput,
   updateGroupInput,
+  updateGroupPositionDefinitionInput,
   updateGroupRoleInput,
   updateManagedGroupMembershipInput,
+  updateUserGroupPositionsInput,
 } from '@ominira/pomi-sdk/generated/app'
 import { pomiSdk } from '@/api/client'
 
@@ -14,6 +20,224 @@ const context = (getAccessToken: Token) => ({ getAccessToken })
 const filter = (groupId: number) => ({ filter: { groupId } })
 
 export const groupApi = {
+  followerCounts: (ids: Array<number>, signal?: AbortSignal) =>
+    pomiSdk.app.groupCommunity.getPublicGroupFollowerCounts(
+      { filter: { groupId: { in: ids } } },
+      { signal },
+    ),
+  interestCounts: (ids: Array<number>, signal?: AbortSignal) =>
+    pomiSdk.app.groupCommunity.getPublicGroupEventInterestCounts(
+      { filter: { eventId: { in: ids } } },
+      { signal },
+    ),
+  followStates: (
+    userId: number,
+    ids: Array<number>,
+    token: Token,
+    signal?: AbortSignal,
+  ) =>
+    pomiSdk.app.groupCommunity.getUserGroupFollowStates(
+      userId,
+      { filter: { groupId: { in: ids } } },
+      { ...context(token), signal },
+    ),
+  interestStates: (
+    userId: number,
+    ids: Array<number>,
+    token: Token,
+    signal?: AbortSignal,
+  ) =>
+    pomiSdk.app.groupCommunity.getUserEventInterestStates(
+      userId,
+      { filter: { eventId: { in: ids } } },
+      { ...context(token), signal },
+    ),
+  follow: (userId: number, groupId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.followGroup(userId, groupId, context(token)),
+  unfollow: (userId: number, groupId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.unfollowGroup(userId, groupId, context(token)),
+  markInterest: (userId: number, eventId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.markEventInterest(
+      userId,
+      eventId,
+      context(token),
+    ),
+  removeInterest: (userId: number, eventId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.removeEventInterest(
+      userId,
+      eventId,
+      context(token),
+    ),
+  followedGroups: (userId: number, page: number, token: Token) =>
+    pomiSdk.app.groupCommunity.listUserGroupFollows(
+      userId,
+      { page, pageSize: 20 },
+      context(token),
+    ),
+  interestedEvents: (
+    userId: number,
+    input: Omit<listUserEventInterestsInput, 'userId'>,
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.listUserEventInterests(
+      userId,
+      input,
+      context(token),
+    ),
+  invitationLinks: (
+    userId: number,
+    groupId: number,
+    page: number,
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.listGroupInvitationLinks(
+      userId,
+      groupId,
+      { page, pageSize: 20 },
+      context(token),
+    ),
+  createInvitationLink: (
+    userId: number,
+    groupId: number,
+    body: createGroupInvitationLinkInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.createGroupInvitationLink(
+      userId,
+      groupId,
+      body,
+      context(token),
+    ),
+  revokeInvitationLink: (
+    userId: number,
+    groupId: number,
+    linkId: number,
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.revokeGroupInvitationLink(
+      userId,
+      groupId,
+      linkId,
+      context(token),
+    ),
+  publicInvitationLinkPreview: (secret: string, signal?: AbortSignal) =>
+    pomiSdk.app.groupCommunity.previewPublicGroupInvitationLink(
+      { token: secret },
+      { signal },
+    ),
+  invitationLinkPreview: (
+    userId: number,
+    secret: string,
+    page: number,
+    token: Token,
+    signal?: AbortSignal,
+  ) =>
+    pomiSdk.app.groupCommunity.previewGroupInvitationLink(
+      userId,
+      { body: { token: secret }, page, pageSize: 20 },
+      { ...context(token), signal },
+    ),
+  acceptInvitationLink: (
+    userId: number,
+    body: acceptGroupInvitationLinkInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.acceptGroupInvitationLink(
+      userId,
+      body,
+      context(token),
+    ),
+  positionDefinitions: (
+    userId: number,
+    groupId: number,
+    active: boolean,
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.listGroupPositionDefinitionsAll(
+      userId,
+      groupId,
+      { filter: { isActive: active ? 'true' : 'false' } },
+      context(token),
+    ),
+  positionOptions: (userId: number, groupId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.listGroupPositionOptionsAll(
+      userId,
+      groupId,
+      {},
+      context(token),
+    ),
+  ownPositions: (userId: number, membershipId: number, token: Token) =>
+    pomiSdk.app.groupCommunity.listUserGroupPositionsAll(
+      userId,
+      membershipId,
+      {},
+      context(token),
+    ),
+  managedPositions: (
+    userId: number,
+    groupId: number,
+    membershipId: number,
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.listManagedGroupPositionsAll(
+      userId,
+      groupId,
+      membershipId,
+      {},
+      context(token),
+    ),
+  createPositionDefinition: (
+    userId: number,
+    groupId: number,
+    body: createGroupPositionDefinitionInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.createGroupPositionDefinition(
+      userId,
+      groupId,
+      body,
+      context(token),
+    ),
+  updatePositionDefinition: (
+    userId: number,
+    groupId: number,
+    definitionId: number,
+    body: updateGroupPositionDefinitionInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.updateGroupPositionDefinition(
+      userId,
+      groupId,
+      definitionId,
+      body,
+      context(token),
+    ),
+  updateOwnPositions: (
+    userId: number,
+    membershipId: number,
+    body: updateUserGroupPositionsInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.updateUserGroupPositions(
+      userId,
+      membershipId,
+      body,
+      context(token),
+    ),
+  updateManagedPositions: (
+    userId: number,
+    groupId: number,
+    membershipId: number,
+    body: updateUserGroupPositionsInput['body'],
+    token: Token,
+  ) =>
+    pomiSdk.app.groupCommunity.updateManagedGroupPositions(
+      userId,
+      groupId,
+      membershipId,
+      body,
+      context(token),
+    ),
   list: () => pomiSdk.app.groups.listAll({}),
   get: (groupId: number) => pomiSdk.app.groups.get(groupId),
   members: (groupId: number) =>
